@@ -71,4 +71,23 @@ class AdminController extends Controller
 
         return view('admin.users-delete', compact('user'));
     }
+
+    public function eod()
+    {
+        $recaps = DailyRecap::with(['recordedBy', 'verifiedBy'])->latest('recap_date')->paginate(15);
+
+        return view('admin.eod', compact('recaps'));
+    }
+
+    public function verifyEod(Request $request, DailyRecap $dailyRecap)
+    {
+        $dailyRecap->update([
+            'verified_by' => auth()->id(),
+            'notes' => $request->filled('teacher_note')
+                ? ($dailyRecap->notes ? $dailyRecap->notes.' | Catatan Guru: '.$request->teacher_note : 'Catatan Guru: '.$request->teacher_note)
+                : $dailyRecap->notes,
+        ]);
+
+        return back()->with('success', 'Laporan Rekap Harian tanggal '.$dailyRecap->recap_date->format('d/m/Y').' berhasil diverifikasi!');
+    }
 }
