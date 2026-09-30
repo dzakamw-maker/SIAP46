@@ -7,7 +7,9 @@ use App\Models\Role;
 use App\Models\StaffAttendance;
 use App\Models\Transaction;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class AdminController extends Controller
 {
@@ -37,13 +39,36 @@ class AdminController extends Controller
         return view('admin.users', compact('users'));
     }
 
-    public function createUser()
+    public function createUser(): View
     {
-        // For now, pass roles if needed, or just return the view.
-        // I will pass the roles so the form can use them.
         $roles = Role::all();
 
         return view('admin.users-create', compact('roles'));
+    }
+
+    public function storeUser(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'full_name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'max:255', 'unique:users,username'],
+            'role_id' => ['required', 'exists:roles,id'],
+            'student_number' => ['nullable', 'string', 'max:50'],
+            'class_group' => ['nullable', 'string', 'max:50'],
+            'password' => ['required', 'string', 'min:6'],
+            'is_active' => ['required', 'boolean'],
+        ], [
+            'full_name.required' => 'Nama lengkap wajib diisi.',
+            'username.required' => 'Username wajib diisi.',
+            'username.unique' => 'Username sudah digunakan, silakan pilih username lain.',
+            'role_id.required' => 'Role wajib dipilih.',
+            'role_id.exists' => 'Role yang dipilih tidak valid.',
+            'password.required' => 'Password wajib diisi.',
+            'password.min' => 'Password minimal harus 6 karakter.',
+        ]);
+
+        User::create($validated);
+
+        return redirect()->route('admin.users')->with('success', 'User '.$validated['full_name'].' berhasil ditambahkan!');
     }
 
     public function editUser(User $user)
