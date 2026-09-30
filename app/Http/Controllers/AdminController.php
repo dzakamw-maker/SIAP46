@@ -78,7 +78,7 @@ class AdminController extends Controller
         return view('admin.users-edit', compact('user', 'roles'));
     }
 
-    public function deleteUser(User $user)
+    public function deleteUser(User $user): View|RedirectResponse
     {
         // 1. Cegah menghapus akun yang sedang digunakan (diri sendiri)
         if ($user->id === auth()->id()) {
@@ -95,6 +95,28 @@ class AdminController extends Controller
         }
 
         return view('admin.users-delete', compact('user'));
+    }
+
+    public function destroyUser(User $user): RedirectResponse
+    {
+        // 1. Cegah menghapus akun yang sedang digunakan (diri sendiri)
+        if ($user->id === auth()->id()) {
+            return redirect()->route('admin.users')->with('error', 'Anda tidak dapat menghapus akun Anda sendiri demi keamanan sistem.');
+        }
+
+        // 2. Cegah menghapus jika merupakan satu-satunya Admin
+        $user->loadMissing('role');
+        if ($user->role && $user->role->name === 'Admin') {
+            $totalAdmin = User::whereRelation('role', 'name', 'Admin')->count();
+            if ($totalAdmin <= 1) {
+                return redirect()->route('admin.users')->with('error', 'Tidak dapat menghapus user ini karena merupakan satu-satunya Admin yang tersisa di sistem.');
+            }
+        }
+
+        $fullName = $user->full_name;
+        $user->delete();
+
+        return redirect()->route('admin.users')->with('success', 'User '.$fullName.' berhasil dihapus secara permanen.');
     }
 
     public function eod()

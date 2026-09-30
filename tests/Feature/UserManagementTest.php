@@ -141,4 +141,83 @@ class UserManagementTest extends TestCase
 
         $response->assertStatus(403);
     }
+
+    public function test_admin_cannot_delete_self(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin User',
+            'username' => 'admin_test',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($admin)->delete(route('admin.users.destroy', $admin->id));
+
+        $response->assertRedirect(route('admin.users'));
+        $response->assertSessionHas('error');
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
+    public function test_admin_cannot_delete_only_remaining_admin(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $admin1 = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin One',
+            'username' => 'admin_one',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+        $admin2 = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Two',
+            'username' => 'admin_two',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($admin1)->delete(route('admin.users.destroy', $admin2->id));
+        $response->assertRedirect(route('admin.users'));
+        $response->assertSessionHas('success');
+        $this->assertDatabaseMissing('users', ['id' => $admin2->id]);
+    }
+
+    public function test_admin_guru_can_delete_setup_admin_and_setup_cannot_login(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+
+        $setupAdmin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Setup Installer',
+            'username' => 'setup',
+            'password' => 'setup123',
+            'is_active' => true,
+        ]);
+
+        $guruAdmin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Guru Pembimbing',
+            'username' => 'guru',
+            'password' => 'guru123',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($guruAdmin)->delete(route('admin.users.destroy', $setupAdmin->id));
+
+        $response->assertRedirect(route('admin.users'));
+        $response->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('users', ['username' => 'setup']);
+
+        $this->post('/logout');
+        $loginResponse = $this->post(route('login'), [
+            'username' => 'setup',
+            'password' => 'setup123',
+        ]);
+
+        $loginResponse->assertSessionHasErrors(['username']);
+        $this->assertGuest();
+    }
 }
