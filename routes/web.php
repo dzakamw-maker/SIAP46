@@ -32,8 +32,11 @@ Route::middleware('auth')->group(function () {
     });
 
     // Cashier Routes
-    Route::prefix('kasir')->middleware('role:Kasir')->group(function () {
+    Route::prefix('kasir')->middleware('role:Kasir,Admin')->group(function () {
         Route::get('/', [CashierController::class, 'dashboard'])->name('kasir.dashboard');
+        Route::post('/transactions', [CashierController::class, 'storeTransaction'])->name('kasir.transactions.store');
+        Route::get('/customers/search', [CashierController::class, 'searchCustomers'])->name('kasir.customers.search');
+        Route::get('/customers/check-default', [CashierController::class, 'checkCustomerDefault'])->name('kasir.customers.check-default');
         Route::get('/stamps', [CashierController::class, 'stamps'])->name('kasir.stamps');
         Route::get('/eod', [CashierController::class, 'eod'])->name('kasir.eod');
     });
