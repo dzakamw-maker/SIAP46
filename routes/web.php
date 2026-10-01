@@ -18,6 +18,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('admin')->middleware('role:Admin')->group(function () {
         Route::get('/', [AdminController::class, 'dashboard'])->name('admin.dashboard');
         Route::get('/transactions', [AdminController::class, 'transactions'])->name('admin.transactions');
+        Route::delete('/transactions/{transaction}', [AdminController::class, 'destroyTransaction'])->name('admin.transactions.destroy');
         Route::get('/attendance', [AdminController::class, 'attendance'])->name('admin.attendance');
         Route::get('/eod', [AdminController::class, 'eod'])->name('admin.eod');
         Route::post('/eod/{dailyRecap}/verify', [AdminController::class, 'verifyEod'])->name('admin.eod.verify');
