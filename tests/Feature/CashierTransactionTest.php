@@ -691,6 +691,58 @@ class CashierTransactionTest extends TestCase
         $response->assertSee('Default Rp 11.000', false);
     }
 
+    public function test_admin_deleting_materai_transaction_restores_exact_stock_not_just_one(): void
+    {
+        $cashier = $this->createCashierUser();
+        $admin = User::create([
+            'role_id' => Role::firstOrCreate(['name' => 'Admin'])->id,
+            'full_name' => 'Admin Sekolah',
+            'username' => 'admin_test_delete',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $type = TransactionType::firstOrCreate(
+            ['code' => 'materai'],
+            ['name' => 'Materai', 'is_active' => true]
+        );
+
+        // 1. Restock 50 pcs materai
+        StampDutyRecord::create([
+            'record_date' => today(),
+            'quantity_sold' => 0,
+            'quantity_purchased' => 50,
+            'remaining_stock' => 50,
+            'amount' => 500000,
+            'cashier_id' => $cashier->id,
+            'notes' => 'Restock 50 pcs',
+        ]);
+
+        // 2. Beli 10 pcs materai
+        $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $type->id,
+            'customer_name' => 'Pembeli 10 Materai',
+            'stamp_quantity' => 10,
+            'stamp_price' => 11000,
+        ]);
+
+        // Sisa stok saat ini harus 40 pcs
+        $this->assertEquals(40, StampDutyRecord::latest('id')->value('remaining_stock'));
+        $transaction = Transaction::latest('id')->first();
+        $this->assertEquals(110000, $transaction->amount);
+
+        // 3. Admin menghapus transaksi tersebut
+        $deleteResponse = $this->actingAs($admin)->delete(route('admin.transactions.destroy', $transaction->id));
+        $deleteResponse->assertRedirect(route('admin.transactions'));
+        $deleteResponse->assertSessionHas('success');
+
+        // Transaksi harus sudah terhapus
+        $this->assertNull(Transaction::find($transaction->id));
+
+        // Sisa stok materai HARUS kembali ke 50 pcs (bukan 41 pcs!)
+        $this->assertEquals(50, StampDutyRecord::latest('id')->value('remaining_stock'));
+    }
+
     public function test_cashier_dashboard_auto_reconciles_legacy_buggy_delete_records(): void
     {
         $cashier = $this->createCashierUser();
