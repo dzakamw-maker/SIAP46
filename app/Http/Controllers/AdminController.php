@@ -131,6 +131,8 @@ class AdminController extends Controller
         $selectedStatus = $request->query('status');
 
         $roles = Role::all();
+        $adminRoleId = $roles->firstWhere('name', 'Admin')?->id;
+        $guruRoleId = $roles->firstWhere('name', 'Guru')?->id;
 
         $users = User::with('role')
             ->when($search !== '', function ($query) use ($search) {
@@ -147,6 +149,14 @@ class AdminController extends Controller
             ->when($selectedStatus !== null && $selectedStatus !== '', function ($query) use ($selectedStatus) {
                 $query->where('is_active', (bool) $selectedStatus);
             })
+            ->orderByRaw('
+                CASE 
+                    WHEN users.id = ? THEN 0
+                    WHEN role_id = ? THEN 1
+                    WHEN role_id = ? THEN 2
+                    ELSE 3
+                END
+            ', [auth()->id() ?? 0, $adminRoleId ?? 0, $guruRoleId ?? 0])
             ->latest('id')
             ->get();
 
