@@ -150,7 +150,9 @@ class AdminController extends Controller
             ->latest('id')
             ->get();
 
-        return view('admin.users', compact('users', 'search', 'selectedRole', 'selectedStatus', 'roles'));
+        $cashierCount = User::whereRelation('role', 'name', 'Kasir')->count();
+
+        return view('admin.users', compact('users', 'search', 'selectedRole', 'selectedStatus', 'roles', 'cashierCount'));
     }
 
     public function createUser(): View
@@ -646,6 +648,35 @@ class AdminController extends Controller
         $user->delete();
 
         return redirect()->route('admin.users')->with('success', 'User '.$fullName.' berhasil dihapus secara permanen.');
+    }
+
+    public function deleteAllCashiers(): RedirectResponse
+    {
+        $kasirRole = Role::where('name', 'Kasir')->first();
+        if (! $kasirRole) {
+            return redirect()->route('admin.users')->with('error', 'Role Kasir tidak ditemukan di sistem.');
+        }
+
+        $cashiersQuery = User::where('role_id', $kasirRole->id)->where('id', '!=', auth()->id());
+        $count = $cashiersQuery->count();
+
+        if ($count === 0) {
+            return redirect()->route('admin.users')->with('error', 'Tidak ada data user dengan role Kasir untuk dihapus.');
+        }
+
+        DB::transaction(function () use ($cashiersQuery) {
+            $cashierIds = $cashiersQuery->pluck('id');
+
+            StaffAttendance::whereIn('user_id', $cashierIds)->delete();
+            Transaction::whereIn('cashier_id', $cashierIds)->delete();
+            StampDutyRecord::whereIn('cashier_id', $cashierIds)->update(['cashier_id' => null]);
+            DailyRecap::whereIn('recorded_by', $cashierIds)->update(['recorded_by' => null]);
+            DailyRecap::whereIn('verified_by', $cashierIds)->update(['verified_by' => null]);
+
+            User::whereIn('id', $cashierIds)->delete();
+        });
+
+        return redirect()->route('admin.users')->with('success', "Berhasil menghapus seluruh user dengan role Kasir ({$count} user) secara permanen.");
     }
 
     public function eod()

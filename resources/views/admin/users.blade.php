@@ -90,6 +90,21 @@
     </form>
 
     <div class="flex items-center gap-2 shrink-0">
+        <!-- Tombol Hapus Semua Kasir -->
+        @if(($cashierCount ?? 0) > 0)
+        <button 
+            type="button" 
+            onclick="openDeleteAllCashiersModal()" 
+            class="w-auto bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center shadow-sm whitespace-nowrap cursor-pointer transition-colors"
+            title="Hapus seluruh user dengan role Kasir ({{ $cashierCount }} user)"
+        >
+            <svg class="w-4 h-4 mr-1.5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            Hapus Semua Kasir ({{ $cashierCount }})
+        </button>
+        @endif
+
         <!-- Tombol Import Siswa (Excel / CSV) -->
         <button type="button" onclick="openImportModal()" class="w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium inline-flex items-center shadow-sm whitespace-nowrap cursor-pointer transition-colors">
             <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -269,6 +284,61 @@
     </div>
 </div>
 
+<!-- Modal Konfirmasi Hapus Semua Kasir -->
+<div id="deleteAllCashiersModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden transform transition-all border border-gray-100">
+        <!-- Modal Header -->
+        <div class="p-5 bg-red-50/80 border-b border-red-100 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center flex-shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-gray-900">Hapus Semua Kasir</h3>
+                    <p class="text-xs text-red-600">Tindakan permanen dan tidak dapat dibatalkan</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeDeleteAllCashiersModal()" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-white/80 transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Modal Body & Form -->
+        <form method="POST" action="{{ route('admin.users.delete-all-cashiers') }}" class="p-6">
+            @csrf
+            @method('DELETE')
+            
+            <div class="mb-5 text-sm text-gray-600 space-y-3">
+                <p>
+                    Apakah Anda yakin ingin menghapus <strong>seluruh user dengan role Kasir</strong> (total <span class="font-bold text-red-600">{{ $cashierCount ?? 0 }}</span> user)?
+                </p>
+                <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 flex items-start gap-2">
+                    <svg class="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>Akun <strong>Administrator</strong> dan user dengan role selain Kasir <strong>tetap aman dan tidak akan terhapus</strong>.</span>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
+                <button type="button" onclick="closeDeleteAllCashiersModal()" class="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer">
+                    Batal
+                </button>
+                <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    Ya, Hapus Semua Kasir
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
     window.openImportModal = function() {
         const modal = document.getElementById('importStudentModal');
@@ -284,12 +354,35 @@
         }
     };
 
+    window.openDeleteAllCashiersModal = function() {
+        const modal = document.getElementById('deleteAllCashiersModal');
+        if (modal) {
+            modal.classList.remove('hidden');
+        }
+    };
+
+    window.closeDeleteAllCashiersModal = function() {
+        const modal = document.getElementById('deleteAllCashiersModal');
+        if (modal) {
+            modal.classList.add('hidden');
+        }
+    };
+
     document.addEventListener('DOMContentLoaded', function () {
         const importModal = document.getElementById('importStudentModal');
         if (importModal) {
             importModal.addEventListener('click', function(e) {
                 if (e.target === importModal) {
                     closeImportModal();
+                }
+            });
+        }
+
+        const deleteCashiersModal = document.getElementById('deleteAllCashiersModal');
+        if (deleteCashiersModal) {
+            deleteCashiersModal.addEventListener('click', function(e) {
+                if (e.target === deleteCashiersModal) {
+                    closeDeleteAllCashiersModal();
                 }
             });
         }
