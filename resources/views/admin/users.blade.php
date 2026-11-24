@@ -89,13 +89,23 @@
         @endif
     </form>
 
-    <!-- Tombol Tambah User (Kompak / W-Auto) -->
-    <a href="{{ route('admin.users.create') }}" class="w-auto bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium inline-flex items-center shadow-sm shrink-0 whitespace-nowrap">
-        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-        </svg>
-        Tambah User Baru
-    </a>
+    <div class="flex items-center gap-2 shrink-0">
+        <!-- Tombol Import Siswa (Excel / CSV) -->
+        <button type="button" onclick="openImportModal()" class="w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium inline-flex items-center shadow-sm whitespace-nowrap cursor-pointer transition-colors">
+            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Import Siswa
+        </button>
+
+        <!-- Tombol Tambah User (Kompak / W-Auto) -->
+        <a href="{{ route('admin.users.create') }}" class="w-auto bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium inline-flex items-center shadow-sm whitespace-nowrap transition-colors">
+            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+            </svg>
+            Tambah User Baru
+        </a>
+    </div>
 </div>
 
 @php
@@ -181,8 +191,109 @@
     </div>
 </div>
 
+<!-- Modal Import Siswa (Excel / CSV) -->
+<div id="importStudentModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/50 backdrop-blur-xs transition-opacity p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-gray-100 animate-in fade-in duration-200">
+        <div class="px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold">Import Data Siswa</h3>
+                    <p class="text-xs text-emerald-100">Upload file Excel / CSV ke tabel user dengan role Kasir</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeImportModal()" class="text-white/80 hover:text-white rounded-lg p-1.5 hover:bg-white/10 transition-colors cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <form action="{{ route('admin.users.import') }}" method="POST" enctype="multipart/form-data" class="p-6">
+            @csrf
+
+            <!-- Template Download & Info Box -->
+            <div class="p-3.5 bg-emerald-50 rounded-xl border border-emerald-200 text-xs text-emerald-900 mb-5">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="font-bold flex items-center gap-1.5">
+                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        Format Kolom yang Didukung:
+                    </span>
+                    <a href="{{ route('admin.users.template') }}" class="font-bold text-emerald-700 hover:text-emerald-900 underline inline-flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                        Download Template (.csv)
+                    </a>
+                </div>
+                <p class="text-gray-600 leading-relaxed">
+                    Pastikan baris pertama berisi header: <strong>Nama Siswa</strong>, <strong>NIS</strong>, <strong>Kelas</strong>, <strong>Username</strong> <em>(opsional)</em>, <strong>Password</strong> <em>(opsional)</em>.
+                </p>
+                <div class="mt-2 pt-2 border-t border-emerald-200/60 text-[11px] text-emerald-800">
+                    💡 <em>Semua siswa yang diimport otomatis mendapat role <strong>Kasir</strong> dan status <strong>Aktif</strong>. Jika username kosong, otomatis menggunakan NIS.</em>
+                </div>
+            </div>
+
+            <!-- Upload File -->
+            <div class="mb-4">
+                <label for="import_file" class="block mb-2 text-sm font-semibold text-gray-800">
+                    Pilih File Excel / CSV <span class="text-red-500">*</span>
+                </label>
+                <input type="file" name="file" id="import_file" required accept=".xlsx,.csv,.txt"
+                    class="block w-full text-sm text-gray-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none">
+                <span class="text-[11px] text-gray-400 mt-1 block">Mendukung format Microsoft Excel (.xlsx) atau CSV (.csv). Maksimal 5 MB.</span>
+            </div>
+
+            <!-- Default Password -->
+            <div class="mb-6">
+                <label for="default_password" class="block mb-1.5 text-sm font-semibold text-gray-800">
+                    Password Default <span class="text-xs font-normal text-gray-500">(Jika tidak ada di file)</span>
+                </label>
+                <input type="text" name="default_password" id="default_password" value="password" placeholder="Minimal 6 karakter (default: password)"
+                    class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-emerald-500 focus:border-emerald-500 block w-full p-2.5 font-mono">
+                <span class="text-[11px] text-gray-400 mt-1 block">Siswa dapat login menggunakan password ini atau mengubahnya nanti.</span>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
+                <button type="button" onclick="closeImportModal()" class="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer">
+                    Batal
+                </button>
+                <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                    </svg>
+                    Mulai Import Siswa
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+    window.openImportModal = function() {
+        const modal = document.getElementById('importStudentModal');
+        if (modal) {
+            modal.classList.remove('hidden');
+        }
+    };
+
+    window.closeImportModal = function() {
+        const modal = document.getElementById('importStudentModal');
+        if (modal) {
+            modal.classList.add('hidden');
+        }
+    };
+
     document.addEventListener('DOMContentLoaded', function () {
+        const importModal = document.getElementById('importStudentModal');
+        if (importModal) {
+            importModal.addEventListener('click', function(e) {
+                if (e.target === importModal) {
+                    closeImportModal();
+                }
+            });
+        }
+
         const searchInput = document.getElementById('searchUserInput');
         const roleSelect = document.getElementById('roleFilterSelect');
         const statusSelect = document.getElementById('statusFilterSelect');

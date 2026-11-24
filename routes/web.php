@@ -24,6 +24,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/eod/{dailyRecap}/verify', [AdminController::class, 'verifyEod'])->name('admin.eod.verify');
         Route::get('/users/create', [AdminController::class, 'createUser'])->name('admin.users.create');
         Route::post('/users', [AdminController::class, 'storeUser'])->name('admin.users.store');
+        Route::get('/users/template', [AdminController::class, 'downloadUserTemplate'])->name('admin.users.template');
+        Route::post('/users/import', [AdminController::class, 'importUsers'])->name('admin.users.import');
         Route::get('/users/{user}/edit', [AdminController::class, 'editUser'])->name('admin.users.edit');
         Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('admin.users.update');
         Route::match(['put', 'patch'], '/users/{user}/edit', [AdminController::class, 'updateUser']);
