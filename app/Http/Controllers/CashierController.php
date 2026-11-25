@@ -9,11 +9,11 @@ use App\Models\StaffAttendance;
 use App\Models\StampDutyRecord;
 use App\Models\Transaction;
 use App\Models\TransactionType;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -322,9 +322,6 @@ class CashierController extends Controller
             ]
         );
 
-        $todayCount = Transaction::whereDate('transaction_date', today())->count();
-        $txNumber = $todayCount + 1;
-
         $totalPayment = $amount + $adminFee;
         $txNumber = 1;
 
@@ -332,8 +329,10 @@ class CashierController extends Controller
             $type, $customer, $amount, $adminFee, $totalPayment, $validated,
             $isMaterai, $quantityPurchased, $stampPrice, $stampsStock, &$txNumber
         ) {
-            $todayCount = Transaction::whereDate('transaction_date', today())->lockForUpdate()->count();
-            $txNumber = $todayCount + 1;
+            $maxNumber = (int) Transaction::whereDate('transaction_date', today())
+                ->lockForUpdate()
+                ->max('transaction_number');
+            $txNumber = $maxNumber + 1;
 
             $latestTxToday = Transaction::whereDate('transaction_date', today())
                 ->whereNotNull('bni_balance_after')
@@ -554,7 +553,7 @@ class CashierController extends Controller
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
         ]);
 
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = auth()->user();
         $user->update([
             'password' => $validated['password'],
@@ -586,7 +585,9 @@ class CashierController extends Controller
         foreach ($saleRecords as $sale) {
             if (preg_match('/Transaksi #(\d+)/', (string) $sale->notes, $matches)) {
                 $trxNumber = $matches[1];
-                $exists = Transaction::where('transaction_number', $trxNumber)->exists();
+                $exists = Transaction::whereDate('transaction_date', $sale->record_date)
+                    ->where('transaction_number', $trxNumber)
+                    ->exists();
                 if (! $exists) {
                     $sale->delete();
                     $needsRecount = true;
