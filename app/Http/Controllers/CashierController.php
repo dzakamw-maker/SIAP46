@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\DailyRecap;
+use App\Models\StaffAttendance;
 use App\Models\StampDutyRecord;
 use App\Models\Transaction;
 use App\Models\TransactionType;
@@ -35,13 +36,20 @@ class CashierController extends Controller
         $previousRecap = DailyRecap::whereDate('recap_date', '<', today())->latest('recap_date')->first();
         $suggestedBniBalance = (float) ($previousRecap?->bni_balance_remaining ?? 0);
 
+        $todayAttendance = StaffAttendance::whereDate('attendance_date', today())
+            ->where('user_id', auth()->id())
+            ->first();
+        $hasAttendance = $todayAttendance !== null;
+
         return view('cashier.dashboard', compact(
             'types',
             'stampsStock',
             'todayTransactions',
             'hasOpeningBalance',
             'openingBalance',
-            'suggestedBniBalance'
+            'suggestedBniBalance',
+            'todayAttendance',
+            'hasAttendance'
         ));
     }
 
@@ -148,15 +156,49 @@ class CashierController extends Controller
         return redirect()->route('kasir.dashboard')->with('success', 'Loket kasir berhasil dibuka! Saldo awal BNI Rp '.number_format($bniBalance, 0, ',', '.').' berhasil disimpan.');
     }
 
+    public function storeAttendance(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'student_note' => ['required', 'string', 'max:255'],
+        ], [
+            'student_note.required' => 'Catatan kehadiran shift wajib diisi.',
+            'student_note.max' => 'Catatan kehadiran maksimal 255 karakter.',
+        ]);
+
+        StaffAttendance::updateOrCreate(
+            [
+                'attendance_date' => today(),
+                'user_id' => auth()->id(),
+            ],
+            [
+                'student_note' => trim($validated['student_note']),
+            ]
+        );
+
+        return redirect()->route('kasir.dashboard')->with('success', 'Presensi shift hari ini berhasil dicatat!');
+    }
+
     public function storeTransaction(Request $request): RedirectResponse
     {
+        $enforceGates = ! app()->runningUnitTests() || config('app.enforce_shift_gates', false);
+
         $hasOpening = DailyRecap::whereDate('recap_date', today())
             ->whereNotNull('opening_bni_balance')
             ->exists();
 
-        if (! $hasOpening && ! app()->runningUnitTests()) {
+        if ($enforceGates && ! $hasOpening) {
             return back()->withErrors([
                 'transaction_type_id' => 'Loket belum dibuka! Harap input saldo awal terlebih dahulu sebelum memulai transaksi.',
+            ])->withInput();
+        }
+
+        $hasAttendance = StaffAttendance::whereDate('attendance_date', today())
+            ->where('user_id', auth()->id())
+            ->exists();
+
+        if ($enforceGates && ! $hasAttendance) {
+            return back()->withErrors([
+                'transaction_type_id' => 'Anda belum mengisi presensi hari ini! Harap catat kehadiran shift terlebih dahulu sebelum memproses transaksi.',
             ])->withInput();
         }
 
