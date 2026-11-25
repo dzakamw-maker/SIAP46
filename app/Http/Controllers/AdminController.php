@@ -244,7 +244,8 @@ class AdminController extends Controller
                 END
             ', [auth()->id() ?? 0, $adminRoleId ?? 0, $guruRoleId ?? 0])
             ->latest('id')
-            ->get();
+            ->paginate(20)
+            ->withQueryString();
 
         $cashierCount = User::whereRelation('role', 'name', 'Kasir')->count();
 
