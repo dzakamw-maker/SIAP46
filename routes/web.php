@@ -23,6 +23,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/attendance/{attendance}', [AdminController::class, 'updateAttendance'])->name('admin.attendance.update');
         Route::get('/eod', [AdminController::class, 'eod'])->name('admin.eod');
         Route::post('/eod/{dailyRecap}/verify', [AdminController::class, 'verifyEod'])->name('admin.eod.verify');
+        Route::post('/settings/stamp-prices', [AdminController::class, 'updateStampSettings'])->name('admin.settings.stamp-prices');
         Route::get('/users/create', [AdminController::class, 'createUser'])->name('admin.users.create');
         Route::post('/users', [AdminController::class, 'storeUser'])->name('admin.users.store');
         Route::get('/users/template', [AdminController::class, 'downloadUserTemplate'])->name('admin.users.template');

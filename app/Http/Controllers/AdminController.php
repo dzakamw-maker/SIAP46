@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\DailyRecap;
 use App\Models\Role;
+use App\Models\Setting;
 use App\Models\StaffAttendance;
 use App\Models\StampDutyRecord;
 use App\Models\Transaction;
@@ -722,11 +723,33 @@ class AdminController extends Controller
         return redirect()->route('admin.users')->with('success', "Berhasil menghapus seluruh user dengan role Kasir ({$count} user) secara permanen.");
     }
 
-    public function eod()
+    public function eod(): View
     {
         $recaps = DailyRecap::with(['recordedBy', 'verifiedBy'])->latest('recap_date')->paginate(15);
+        $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
+        $stampCostPrice = Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
 
-        return view('admin.eod', compact('recaps'));
+        return view('admin.eod', compact('recaps', 'stampSellingPrice', 'stampCostPrice'));
+    }
+
+    public function updateStampSettings(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'stamp_selling_price' => ['required', 'numeric', 'min:0'],
+            'stamp_cost_price' => ['required', 'numeric', 'min:0'],
+        ], [
+            'stamp_selling_price.required' => 'Harga jual materai wajib diisi.',
+            'stamp_selling_price.numeric' => 'Harga jual materai harus berupa angka.',
+            'stamp_selling_price.min' => 'Harga jual materai tidak boleh negatif.',
+            'stamp_cost_price.required' => 'Harga beli (modal) materai wajib diisi.',
+            'stamp_cost_price.numeric' => 'Harga beli (modal) materai harus berupa angka.',
+            'stamp_cost_price.min' => 'Harga beli (modal) materai tidak boleh negatif.',
+        ]);
+
+        Setting::setValue(Setting::STAMP_SELLING_PRICE, (int) round((float) $validated['stamp_selling_price']));
+        Setting::setValue(Setting::STAMP_COST_PRICE, (int) round((float) $validated['stamp_cost_price']));
+
+        return back()->with('success', 'Pengaturan harga jual & harga modal materai berhasil diperbarui!');
     }
 
     public function verifyEod(Request $request, DailyRecap $dailyRecap)
