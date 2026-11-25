@@ -117,11 +117,29 @@ class AdminController extends Controller
             ->with('success', "Transaksi #{$trxNumber} berhasil dihapus.");
     }
 
-    public function attendance()
+    public function attendance(): View
     {
         $attendances = StaffAttendance::with('user')->latest('attendance_date')->paginate(15);
 
         return view('admin.attendance', compact('attendances'));
+    }
+
+    public function updateAttendance(Request $request, StaffAttendance $attendance): RedirectResponse
+    {
+        $validated = $request->validate([
+            'student_note' => ['nullable', 'string', 'max:255'],
+            'teacher_note' => ['nullable', 'string', 'max:255'],
+        ], [
+            'student_note.max' => 'Catatan siswa maksimal 255 karakter.',
+            'teacher_note.max' => 'Catatan guru maksimal 255 karakter.',
+        ]);
+
+        $attendance->update([
+            'student_note' => $validated['student_note'] ?: null,
+            'teacher_note' => $validated['teacher_note'] ?: null,
+        ]);
+
+        return back()->with('success', 'Catatan presensi '.$attendance->user?->full_name.' berhasil diperbarui!');
     }
 
     public function users(Request $request): View

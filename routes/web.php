@@ -20,6 +20,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/transactions', [AdminController::class, 'transactions'])->name('admin.transactions');
         Route::delete('/transactions/{transaction}', [AdminController::class, 'destroyTransaction'])->name('admin.transactions.destroy');
         Route::get('/attendance', [AdminController::class, 'attendance'])->name('admin.attendance');
+        Route::put('/attendance/{attendance}', [AdminController::class, 'updateAttendance'])->name('admin.attendance.update');
         Route::get('/eod', [AdminController::class, 'eod'])->name('admin.eod');
         Route::post('/eod/{dailyRecap}/verify', [AdminController::class, 'verifyEod'])->name('admin.eod.verify');
         Route::get('/users/create', [AdminController::class, 'createUser'])->name('admin.users.create');
