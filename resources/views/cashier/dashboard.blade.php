@@ -224,9 +224,9 @@
                         <div>
                             <label for="stamp_price" class="block mb-2 text-sm font-medium text-gray-700">
                                 <span>Harga Jual per pcs (Rp)</span>
-                                <span class="text-xs text-orange-600 bg-orange-50 border border-orange-200 px-1.5 py-0.5 rounded font-medium ml-1">Default Rp 11.000</span>
+                                <span class="text-xs text-orange-600 bg-orange-50 border border-orange-200 px-1.5 py-0.5 rounded font-medium ml-1">Default Rp {{ number_format($stampSellingPrice ?? 11000, 0, ',', '.') }}</span>
                             </label>
-                            <input type="number" name="stamp_price" id="stamp_price" value="{{ old('stamp_price', 11000) }}" min="0" step="any" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 @error('stamp_price') border-red-500 @enderror" placeholder="11000">
+                            <input type="number" name="stamp_price" id="stamp_price" value="{{ old('stamp_price', $stampSellingPrice ?? 11000) }}" min="0" step="any" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 @error('stamp_price') border-red-500 @enderror" placeholder="{{ $stampSellingPrice ?? 11000 }}">
                             @error('stamp_price')
                                 <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
                             @enderror

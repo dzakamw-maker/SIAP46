@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\DailyRecap;
+use App\Models\Setting;
 use App\Models\StaffAttendance;
 use App\Models\StampDutyRecord;
 use App\Models\Transaction;
@@ -40,6 +41,7 @@ class CashierController extends Controller
             ->where('user_id', auth()->id())
             ->first();
         $hasAttendance = $todayAttendance !== null;
+        $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
 
         return view('cashier.dashboard', compact(
             'types',
@@ -49,7 +51,8 @@ class CashierController extends Controller
             'openingBalance',
             'suggestedBniBalance',
             'todayAttendance',
-            'hasAttendance'
+            'hasAttendance',
+            'stampSellingPrice'
         ));
     }
 
@@ -242,12 +245,13 @@ class CashierController extends Controller
         $type = $selectedType ?? TransactionType::findOrFail($validated['transaction_type_id']);
         $stampsStock = StampDutyRecord::latest('id')->value('remaining_stock') ?? 0;
 
+        $defaultStampPrice = (float) Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
         $quantityPurchased = 1;
-        $stampPrice = 11000.0;
+        $stampPrice = $defaultStampPrice;
 
         if ($isMaterai) {
             $quantityPurchased = $request->filled('stamp_quantity') ? (int) $request->input('stamp_quantity') : 1;
-            $stampPrice = $request->filled('stamp_price') ? (float) $request->input('stamp_price') : 11000.0;
+            $stampPrice = $request->filled('stamp_price') ? (float) $request->input('stamp_price') : $defaultStampPrice;
 
             if ($stampsStock <= 0) {
                 return back()->withErrors(['transaction_type_id' => 'Stok materai habis! Transaksi tidak dapat diproses.'])->withInput();
@@ -400,13 +404,14 @@ class CashierController extends Controller
         $this->reconcileStampsStockIfNeeded();
 
         $stampsStock = StampDutyRecord::latest('id')->value('remaining_stock') ?? 0;
+        $stampCostPrice = Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
         $recentRestocks = StampDutyRecord::with('cashier')
             ->where('quantity_purchased', '>', 0)
             ->latest('id')
             ->take(10)
             ->get();
 
-        return view('cashier.stamps', compact('stampsStock', 'recentRestocks'));
+        return view('cashier.stamps', compact('stampsStock', 'recentRestocks', 'stampCostPrice'));
     }
 
     public function storeStamp(Request $request): RedirectResponse
@@ -481,13 +486,15 @@ class CashierController extends Controller
         }
 
         $stampsStock = StampDutyRecord::latest('id')->value('remaining_stock') ?? 0;
+        $stampCostPrice = Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
 
         return view('cashier.eod', compact(
             'recap',
             'hasOpeningBalance',
             'bniBalanceSystem',
             'cashInSystem',
-            'stampsStock'
+            'stampsStock',
+            'stampCostPrice'
         ));
     }
 
@@ -510,7 +517,7 @@ class CashierController extends Controller
         $bniActual = (float) $validated['actual_bni_balance'];
         $cashActual = (float) $validated['actual_cash_amount'];
         $stampCount = (int) $validated['actual_stamp_count'];
-        $stampPrice = 10000;
+        $stampPrice = Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
         $stampTotalValue = $stampCount * $stampPrice;
         $grandTotal = $bniActual + $cashActual + $stampTotalValue;
 

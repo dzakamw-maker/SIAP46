@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Role;
+use App\Models\Setting;
 use App\Models\StaffAttendance;
 use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -90,5 +91,36 @@ class AdminAttendanceTest extends TestCase
         $attendance->refresh();
         $this->assertEquals('Catatan awal', $attendance->student_note);
         $this->assertNull($attendance->teacher_note);
+    }
+
+    public function test_admin_can_update_stamp_selling_and_cost_prices(): void
+    {
+        $admin = $this->createAdminUser();
+
+        $response = $this->actingAs($admin)->post(route('admin.settings.stamp-prices'), [
+            'stamp_selling_price' => 12000,
+            'stamp_cost_price' => 10500,
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+
+        $this->assertEquals(12000, Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000));
+        $this->assertEquals(10500, Setting::getInt(Setting::STAMP_COST_PRICE, 10000));
+
+        // Pastikan halaman EOD admin dan kasir serta landing page menampilkan harga baru
+        $this->actingAs($admin)->get(route('admin.eod'))
+            ->assertStatus(200)
+            ->assertSee('value="12000"', false)
+            ->assertSee('value="10500"', false);
+
+        $this->actingAs($admin)->get(route('kasir.eod'))
+            ->assertStatus(200)
+            ->assertSee('10.500');
+
+        auth()->logout();
+        $this->get(route('home'))
+            ->assertStatus(200)
+            ->assertSee('12.000');
     }
 }
