@@ -14,6 +14,16 @@
 </div>
 @endif
 
+@if($errors->any())
+<div class="mb-4 p-4 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/25 text-red-700 dark:text-red-300 text-sm">
+    <ul class="list-disc list-inside space-y-1 text-xs text-red-600 dark:text-red-400">
+        @foreach($errors->all() as $error)
+            <li>{{ $error }}</li>
+        @endforeach
+    </ul>
+</div>
+@endif
+
 <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden mb-6">
     <div class="p-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
@@ -43,10 +53,73 @@
 
 <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
     <div class="p-6">
-        <div class="mb-5">
-            <h3 class="text-lg font-semibold text-gray-800 dark:text-zinc-100">Laporan Rekonsiliasi Kasir (EOD)</h3>
-            <p class="text-sm text-gray-500 dark:text-zinc-400 mt-1">Periksa kesesuaian uang tunai di laci, saldo mutasi BNI, dan sisa materai dari kasir siswa.</p>
+        @php
+            $hasActiveFilter = !empty($startDate) || !empty($endDate) || !empty($verificationStatus);
+        @endphp
+
+        <div class="mb-5 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div>
+                <h3 class="text-lg font-semibold text-gray-800 dark:text-zinc-100">Laporan Rekonsiliasi Kasir (EOD)</h3>
+                <p class="text-sm text-gray-500 dark:text-zinc-400 mt-1">Periksa kesesuaian uang tunai di laci, saldo mutasi BNI, dan sisa materai dari kasir siswa.</p>
+            </div>
+            <x-export-buttons
+                form-id="eodFilterForm"
+                :excel-url="route('admin.eod.export', ['format' => 'excel'] + request()->except('page'))"
+                :pdf-url="route('admin.eod.export', ['format' => 'pdf'] + request()->except('page'))"
+            />
         </div>
+
+        <form id="eodFilterForm" method="GET" action="{{ route('admin.eod') }}" class="mb-5 flex flex-wrap items-end gap-2">
+            <div>
+                <label for="eodStartDate" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Dari Tanggal</label>
+                <input
+                    type="date"
+                    id="eodStartDate"
+                    name="start_date"
+                    value="{{ $startDate ?? '' }}"
+                    class="py-2 px-3 text-sm bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 shadow-sm"
+                >
+            </div>
+
+            <div>
+                <label for="eodEndDate" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Sampai Tanggal</label>
+                <input
+                    type="date"
+                    id="eodEndDate"
+                    name="end_date"
+                    value="{{ $endDate ?? '' }}"
+                    class="py-2 px-3 text-sm bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 shadow-sm"
+                >
+            </div>
+
+            <div>
+                <label for="eodStatusFilter" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Status Verifikasi</label>
+                <select
+                    name="verification_status"
+                    id="eodStatusFilter"
+                    onchange="this.form.submit()"
+                    class="py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 shadow-sm text-gray-700 dark:text-zinc-200 cursor-pointer"
+                >
+                    <option value="">Semua Status</option>
+                    <option value="verified" {{ ($verificationStatus ?? '') === 'verified' ? 'selected' : '' }}>Terverifikasi</option>
+                    <option value="pending" {{ ($verificationStatus ?? '') === 'pending' ? 'selected' : '' }}>Menunggu Verifikasi</option>
+                </select>
+            </div>
+
+            <button type="submit" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium shadow-sm transition-colors cursor-pointer">
+                Filter
+            </button>
+
+            @if($hasActiveFilter)
+                <a href="{{ route('admin.eod') }}" class="text-xs text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:underline font-medium inline-flex items-center gap-1 px-2 py-2.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    Reset
+                </a>
+                <span class="text-xs text-gray-500 dark:text-zinc-400 ml-auto">
+                    Menampilkan <strong>{{ $recaps->total() }}</strong> laporan EOD sesuai filter.
+                </span>
+            @endif
+        </form>
 
         <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">

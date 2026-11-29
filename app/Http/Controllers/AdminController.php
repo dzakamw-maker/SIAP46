@@ -1029,13 +1029,131 @@ class AdminController extends Controller
         return redirect()->route('admin.users')->with('success', "Berhasil menghapus seluruh user dengan role Kasir ({$count} user) secara permanen.");
     }
 
-    public function eod(): View
+    public function eod(Request $request): View
     {
-        $recaps = DailyRecap::with(['recordedBy', 'verifiedBy'])->latest('recap_date')->paginate(15);
+        $dateRange = $this->extractDateRange($request);
+        $verificationStatus = $this->extractVerificationStatus($request);
+
+        $recaps = $this->buildEodQuery($verificationStatus, $dateRange)
+            ->paginate(15)
+            ->withQueryString();
+
         $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
         $stampCostPrice = Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
 
-        return view('admin.eod', compact('recaps', 'stampSellingPrice', 'stampCostPrice'));
+        return view('admin.eod', [
+            'recaps' => $recaps,
+            'stampSellingPrice' => $stampSellingPrice,
+            'stampCostPrice' => $stampCostPrice,
+            'startDate' => $dateRange['start_date'],
+            'endDate' => $dateRange['end_date'],
+            'verificationStatus' => $verificationStatus,
+        ]);
+    }
+
+    public function exportEod(Request $request, string $format, ReportExportService $exporter): StreamedResponse|Response
+    {
+        $dateRange = $this->extractDateRange($request);
+        $verificationStatus = $this->extractVerificationStatus($request);
+
+        $recaps = $this->buildEodQuery($verificationStatus, $dateRange)->get();
+
+        $verifiedCount = $recaps->filter(fn (DailyRecap $recap) => $recap->verified_by !== null)->count();
+        $pendingCount = $recaps->count() - $verifiedCount;
+        $latestRecap = $recaps->first();
+
+        $filterNotes = [];
+        if ($verificationStatus === 'verified') {
+            $filterNotes[] = 'Status: Terverifikasi';
+        } elseif ($verificationStatus === 'pending') {
+            $filterNotes[] = 'Status: Menunggu Verifikasi';
+        }
+
+        $metadata = $this->formatExportMetadata(
+            $dateRange['period_label'],
+            $filterNotes,
+            $recaps->count().' hari rekap',
+        );
+
+        $dateSlug = now()->format('Y-m-d_His');
+
+        if ($format === 'excel') {
+            $headers = [
+                'No',
+                'Tanggal',
+                'Dibuka Oleh',
+                'Saldo Awal BNI',
+                'Kasir EOD',
+                'Saldo BNI Aktual',
+                'Uang Kas Fisik',
+                'Sisa Materai (pcs)',
+                'Total Valuasi',
+                'Status',
+                'Verifikator',
+                'Catatan',
+            ];
+
+            $rows = $recaps->values()->map(static function (DailyRecap $recap, int $index): array {
+                return [
+                    $index + 1,
+                    $recap->recap_date?->format('d/m/Y') ?? '-',
+                    $recap->openedBy?->full_name ?? '-',
+                    $recap->opening_bni_balance !== null ? (float) $recap->opening_bni_balance : null,
+                    $recap->recordedBy?->full_name ?? ($recap->is_closed ? 'Kasir Umum' : '-'),
+                    $recap->bni_balance_remaining !== null ? (float) $recap->bni_balance_remaining : null,
+                    $recap->cash_amount !== null ? (float) $recap->cash_amount : null,
+                    $recap->stamp_remaining_value !== null ? (int) $recap->stamp_remaining_value : null,
+                    $recap->total !== null ? (float) $recap->total : null,
+                    $recap->verified_by ? 'Terverifikasi' : 'Menunggu Verifikasi',
+                    $recap->verifiedBy?->full_name ?? '-',
+                    $recap->notes ?? '-',
+                ];
+            })->all();
+
+            $totalRow = [
+                'RINGKASAN',
+                $recaps->count().' Hari',
+                'Terverifikasi: '.$verifiedCount,
+                null,
+                'Menunggu: '.$pendingCount,
+                $latestRecap?->bni_balance_remaining !== null ? (float) $latestRecap->bni_balance_remaining : null,
+                $latestRecap?->cash_amount !== null ? (float) $latestRecap->cash_amount : null,
+                null,
+                null,
+                '',
+                '',
+                'Saldo BNI & Kas pada ringkasan adalah posisi tanggal terbaru.',
+            ];
+
+            return $exporter->downloadExcel(
+                "rekap_harian_eod_{$dateSlug}.xlsx",
+                'Laporan Rekap Harian (EOD) — SIAP46 Agen BNI 46 Sekolah',
+                $metadata,
+                $headers,
+                $rows,
+                [3, 5, 6, 8],
+                [0, 7],
+                $totalRow,
+            );
+        }
+
+        return $exporter->downloadPdf(
+            "rekap_harian_eod_{$dateSlug}.pdf",
+            'admin.exports.eod-pdf',
+            [
+                'reportTitle' => 'Laporan Rekonsiliasi Harian (End of Day)',
+                'metadata' => $metadata,
+                'recaps' => $recaps,
+                'summary' => [
+                    'count' => $recaps->count(),
+                    'verified_count' => $verifiedCount,
+                    'pending_count' => $pendingCount,
+                    'latest_bni_balance' => (float) ($latestRecap?->bni_balance_remaining ?? 0),
+                    'latest_cash_amount' => (float) ($latestRecap?->cash_amount ?? 0),
+                ],
+            ],
+            'landscape',
+        );
     }
 
     public function updateStampSettings(Request $request): RedirectResponse
@@ -1140,6 +1258,16 @@ class AdminController extends Controller
     }
 
     /**
+     * Ekstrak filter status verifikasi halaman Rekap Harian (EOD).
+     */
+    private function extractVerificationStatus(Request $request): string
+    {
+        $status = (string) $request->query('verification_status', '');
+
+        return in_array($status, ['verified', 'pending'], true) ? $status : '';
+    }
+
+    /**
      * Query terpusat untuk Laporan Transaksi (dipakai oleh tampilan web dan export).
      *
      * @param  array{transaction_type_id: ?int, cashier_id: ?int, search: string}  $filters
@@ -1191,6 +1319,22 @@ class AdminController extends Controller
                 });
             })
             ->orderByDesc('attendance_date')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Query terpusat untuk Rekap Harian EOD (dipakai oleh tampilan web dan export).
+     *
+     * @param  array{start_date: ?string, end_date: ?string, period_label: string}  $dateRange
+     */
+    private function buildEodQuery(string $verificationStatus, array $dateRange): Builder
+    {
+        return DailyRecap::with(['openedBy', 'recordedBy', 'verifiedBy'])
+            ->when($dateRange['start_date'] !== null, fn (Builder $q) => $q->whereDate('recap_date', '>=', $dateRange['start_date']))
+            ->when($dateRange['end_date'] !== null, fn (Builder $q) => $q->whereDate('recap_date', '<=', $dateRange['end_date']))
+            ->when($verificationStatus === 'verified', fn (Builder $q) => $q->whereNotNull('verified_by'))
+            ->when($verificationStatus === 'pending', fn (Builder $q) => $q->whereNull('verified_by'))
+            ->orderByDesc('recap_date')
             ->orderByDesc('id');
     }
 

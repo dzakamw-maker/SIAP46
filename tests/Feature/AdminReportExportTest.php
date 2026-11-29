@@ -69,6 +69,8 @@ class AdminReportExportTest extends TestCase
 
     #[TestWith(['admin.transactions.export', 'excel'])]
     #[TestWith(['admin.transactions.export', 'pdf'])]
+    #[TestWith(['admin.eod.export', 'excel'])]
+    #[TestWith(['admin.eod.export', 'pdf'])]
     #[TestWith(['admin.attendance.export', 'excel'])]
     #[TestWith(['admin.attendance.export', 'pdf'])]
     public function test_cashier_cannot_access_admin_export_endpoints(string $routeName, string $format): void
@@ -264,6 +266,72 @@ class AdminReportExportTest extends TestCase
         $this->assertStringStartsWith('%PDF-', $response->getContent());
     }
 
+    public function test_admin_can_filter_and_export_eod_to_excel_and_pdf(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_eod_exp', 'Guru Pembimbing');
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_eod_exp', 'Bagas Saputra', '102030', 'XI AKL 1');
+
+        DailyRecap::create([
+            'recap_date' => '2026-11-21',
+            'opening_bni_balance' => 10000000,
+            'opening_cash_balance' => 500000,
+            'bni_balance_remaining' => 8500000,
+            'cash_amount' => 2005000,
+            'stamp_remaining_value' => 15,
+            'total' => 10655000,
+            'opened_by' => $cashier->id,
+            'recorded_by' => $cashier->id,
+            'verified_by' => $admin->id,
+            'is_closed' => true,
+            'notes' => 'Rekap Terverifikasi',
+        ]);
+
+        DailyRecap::create([
+            'recap_date' => '2026-11-22',
+            'opening_bni_balance' => 8500000,
+            'opening_cash_balance' => 300000,
+            'bni_balance_remaining' => 8000000,
+            'cash_amount' => 805000,
+            'stamp_remaining_value' => 12,
+            'total' => 8925000,
+            'opened_by' => $cashier->id,
+            'recorded_by' => $cashier->id,
+            'verified_by' => null,
+            'is_closed' => true,
+            'notes' => 'Belum Dicek Guru',
+        ]);
+
+        $pageResponse = $this->actingAs($admin)->get(route('admin.eod', ['verification_status' => 'verified']));
+        $pageResponse->assertOk();
+        $pageResponse->assertSee('Rekap Terverifikasi');
+        $pageResponse->assertDontSee('Belum Dicek Guru');
+
+        $excelResponse = $this->actingAs($admin)->get(route('admin.eod.export', [
+            'format' => 'excel',
+            'verification_status' => 'verified',
+        ]));
+
+        $excelResponse->assertOk();
+        $excelResponse->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+        $rows = $this->readXlsxBinary($excelResponse->streamedContent());
+        $joined = implode("\n", array_map(static fn (array $r): string => implode(' | ', $r), $rows));
+
+        $this->assertStringContainsString('Rekap Terverifikasi', $joined);
+        $this->assertStringContainsString('8500000', $joined);
+        $this->assertStringNotContainsString('Belum Dicek Guru', $joined);
+
+        $pdfResponse = $this->actingAs($admin)->get(route('admin.eod.export', [
+            'format' => 'pdf',
+            'verification_status' => 'pending',
+        ]));
+
+        $pdfResponse->assertOk();
+        $pdfResponse->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringContainsString('rekap_harian_eod_', (string) $pdfResponse->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF-', $pdfResponse->getContent());
+    }
+
     public function test_admin_can_filter_and_export_attendance_to_excel_and_pdf(): void
     {
         $admin = $this->createUserWithRole('Admin', 'admin_att_exp', 'Guru Pembimbing');
@@ -316,5 +384,20 @@ class AdminReportExportTest extends TestCase
         $pdfResponse->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringContainsString('rekap_presensi_', (string) $pdfResponse->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('%PDF-', $pdfResponse->getContent());
+    }
+
+    public function test_export_prints_timestamp_in_wib_timezone(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_tz', 'Guru Pembimbing');
+        $this->travelTo(Carbon::create(2026, 11, 29, 13, 56, 0, 'UTC'));
+
+        $response = $this->actingAs($admin)->get(route('admin.eod.export', ['format' => 'excel']));
+
+        $response->assertOk();
+        $rows = $this->readXlsxBinary($response->streamedContent());
+        $joined = implode("\n", array_map(static fn (array $r): string => implode(' | ', $r), $rows));
+
+        $this->assertSame('Asia/Jakarta', config('app.timezone'));
+        $this->assertStringContainsString('29/11/2026 20:56 WIB', $joined);
     }
 }
