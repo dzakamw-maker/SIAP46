@@ -23,6 +23,9 @@ Route::middleware('auth')->group(function () {
             ->name('admin.transactions.export');
         Route::delete('/transactions/{transaction}', [AdminController::class, 'destroyTransaction'])->name('admin.transactions.destroy');
         Route::get('/attendance', [AdminController::class, 'attendance'])->name('admin.attendance');
+        Route::get('/attendance/export/{format}', [AdminController::class, 'exportAttendance'])
+            ->whereIn('format', ['excel', 'pdf'])
+            ->name('admin.attendance.export');
         Route::put('/attendance/{attendance}', [AdminController::class, 'updateAttendance'])->name('admin.attendance.update');
         Route::get('/eod', [AdminController::class, 'eod'])->name('admin.eod');
         Route::post('/eod/{dailyRecap}/verify', [AdminController::class, 'verifyEod'])->name('admin.eod.verify');

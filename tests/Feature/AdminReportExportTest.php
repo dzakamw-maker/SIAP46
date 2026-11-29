@@ -69,6 +69,8 @@ class AdminReportExportTest extends TestCase
 
     #[TestWith(['admin.transactions.export', 'excel'])]
     #[TestWith(['admin.transactions.export', 'pdf'])]
+    #[TestWith(['admin.attendance.export', 'excel'])]
+    #[TestWith(['admin.attendance.export', 'pdf'])]
     public function test_cashier_cannot_access_admin_export_endpoints(string $routeName, string $format): void
     {
         $cashier = $this->createUserWithRole('Kasir', 'kasir_denied', 'Kasir Siswa');
@@ -260,5 +262,59 @@ class AdminReportExportTest extends TestCase
         $response->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringContainsString('laporan_transaksi_', (string) $response->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('%PDF-', $response->getContent());
+    }
+
+    public function test_admin_can_filter_and_export_attendance_to_excel_and_pdf(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_att_exp', 'Guru Pembimbing');
+        $cashierA = $this->createUserWithRole('Kasir', 'kasir_att_a', 'Nadia Putri', '00441122', 'XI AKL 2');
+        $cashierB = $this->createUserWithRole('Kasir', 'kasir_att_b', 'Raka Wijaya', '00441199', 'XI RPL 1');
+
+        StaffAttendance::create([
+            'attendance_date' => '2026-11-24',
+            'user_id' => $cashierA->id,
+            'student_note' => 'Shift pagi tertib',
+            'teacher_note' => 'Bagus',
+        ]);
+
+        StaffAttendance::create([
+            'attendance_date' => '2026-11-24',
+            'user_id' => $cashierB->id,
+            'student_note' => 'Shift siang lancar',
+            'teacher_note' => null,
+        ]);
+
+        $pageResponse = $this->actingAs($admin)->get(route('admin.attendance', [
+            'cashier_id' => $cashierA->id,
+        ]));
+        $pageResponse->assertOk();
+        $pageResponse->assertSee('Shift pagi tertib');
+        $pageResponse->assertDontSee('Shift siang lancar');
+
+        $excelResponse = $this->actingAs($admin)->get(route('admin.attendance.export', [
+            'format' => 'excel',
+            'cashier_id' => $cashierA->id,
+        ]));
+
+        $excelResponse->assertOk();
+        $excelResponse->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+        $rows = $this->readXlsxBinary($excelResponse->streamedContent());
+        $joined = implode("\n", array_map(static fn (array $r): string => implode(' | ', $r), $rows));
+
+        $this->assertStringContainsString('Nadia Putri', $joined);
+        $this->assertStringContainsString('00441122', $joined);
+        $this->assertStringContainsString('Shift pagi tertib', $joined);
+        $this->assertStringNotContainsString('Raka Wijaya', $joined);
+
+        $pdfResponse = $this->actingAs($admin)->get(route('admin.attendance.export', [
+            'format' => 'pdf',
+            'search' => 'Nadia',
+        ]));
+
+        $pdfResponse->assertOk();
+        $pdfResponse->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringContainsString('rekap_presensi_', (string) $pdfResponse->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF-', $pdfResponse->getContent());
     }
 }

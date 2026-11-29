@@ -318,11 +318,116 @@ class AdminController extends Controller
             ->with('success', "Transaksi #{$trxNumber} berhasil dihapus.");
     }
 
-    public function attendance(): View
+    public function attendance(Request $request): View
     {
-        $attendances = StaffAttendance::with('user')->latest('attendance_date')->paginate(15);
+        $dateRange = $this->extractDateRange($request);
+        $filters = $this->extractAttendanceFilters($request);
 
-        return view('admin.attendance', compact('attendances'));
+        $attendances = $this->buildAttendanceQuery($filters, $dateRange)
+            ->paginate(15)
+            ->withQueryString();
+
+        $cashiers = User::orderBy('full_name')->get(['id', 'full_name', 'class_group']);
+
+        return view('admin.attendance', [
+            'attendances' => $attendances,
+            'cashiers' => $cashiers,
+            'startDate' => $dateRange['start_date'],
+            'endDate' => $dateRange['end_date'],
+            'selectedCashierId' => $filters['cashier_id'],
+            'search' => $filters['search'],
+        ]);
+    }
+
+    public function exportAttendance(Request $request, string $format, ReportExportService $exporter): StreamedResponse|Response
+    {
+        $dateRange = $this->extractDateRange($request);
+        $filters = $this->extractAttendanceFilters($request);
+
+        $attendances = $this->buildAttendanceQuery($filters, $dateRange)->get();
+
+        $uniqueStaffCount = $attendances->pluck('user_id')->filter()->unique()->count();
+        $evaluatedCount = $attendances->filter(fn (StaffAttendance $att) => filled($att->teacher_note))->count();
+
+        $filterNotes = [];
+        if ($filters['cashier_id'] !== null) {
+            $cashierName = User::where('id', $filters['cashier_id'])->value('full_name');
+            if ($cashierName) {
+                $filterNotes[] = 'Petugas: '.$cashierName;
+            }
+        }
+        if ($filters['search'] !== '') {
+            $filterNotes[] = 'Cari: "'.$filters['search'].'"';
+        }
+
+        $metadata = $this->formatExportMetadata(
+            $dateRange['period_label'],
+            $filterNotes,
+            $attendances->count().' presensi',
+        );
+
+        $dateSlug = now()->format('Y-m-d_His');
+
+        if ($format === 'excel') {
+            $headers = [
+                'No',
+                'Tanggal',
+                'Nama Petugas / Kasir',
+                'NIS',
+                'Kelas',
+                'Catatan Siswa',
+                'Catatan Guru',
+            ];
+
+            $rows = $attendances->values()->map(static function (StaffAttendance $att, int $index): array {
+                return [
+                    $index + 1,
+                    $att->attendance_date?->format('d/m/Y') ?? '-',
+                    $att->user?->full_name ?? '-',
+                    $att->user?->student_number ?? '-',
+                    $att->user?->class_group ?? '-',
+                    $att->student_note ?? '-',
+                    $att->teacher_note ?? '-',
+                ];
+            })->all();
+
+            $totalRow = [
+                'RINGKASAN',
+                $attendances->count().' Presensi',
+                'Petugas Unik: '.$uniqueStaffCount,
+                '',
+                '',
+                'Dinilai Guru: '.$evaluatedCount,
+                '',
+            ];
+
+            return $exporter->downloadExcel(
+                "rekap_presensi_{$dateSlug}.xlsx",
+                'Rekap Presensi Kasir — SIAP46 Agen BNI 46 Sekolah',
+                $metadata,
+                $headers,
+                $rows,
+                [],
+                [0],
+                $totalRow,
+            );
+        }
+
+        return $exporter->downloadPdf(
+            "rekap_presensi_{$dateSlug}.pdf",
+            'admin.exports.attendance-pdf',
+            [
+                'reportTitle' => 'Laporan Rekap Presensi Kasir',
+                'metadata' => $metadata,
+                'attendances' => $attendances,
+                'summary' => [
+                    'count' => $attendances->count(),
+                    'unique_staff' => $uniqueStaffCount,
+                    'evaluated_count' => $evaluatedCount,
+                ],
+            ],
+            'portrait',
+        );
     }
 
     public function updateAttendance(Request $request, StaffAttendance $attendance): RedirectResponse
@@ -1022,6 +1127,19 @@ class AdminController extends Controller
     }
 
     /**
+     * Ekstrak filter khusus halaman Rekap Presensi.
+     *
+     * @return array{cashier_id: ?int, search: string}
+     */
+    private function extractAttendanceFilters(Request $request): array
+    {
+        return [
+            'cashier_id' => $request->filled('cashier_id') ? (int) $request->query('cashier_id') : null,
+            'search' => trim((string) $request->query('search', '')),
+        ];
+    }
+
+    /**
      * Query terpusat untuk Laporan Transaksi (dipakai oleh tampilan web dan export).
      *
      * @param  array{transaction_type_id: ?int, cashier_id: ?int, search: string}  $filters
@@ -1049,6 +1167,30 @@ class AdminController extends Controller
                 });
             })
             ->orderByDesc('transaction_date')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Query terpusat untuk Rekap Presensi (dipakai oleh tampilan web dan export).
+     *
+     * @param  array{cashier_id: ?int, search: string}  $filters
+     * @param  array{start_date: ?string, end_date: ?string, period_label: string}  $dateRange
+     */
+    private function buildAttendanceQuery(array $filters, array $dateRange): Builder
+    {
+        return StaffAttendance::with('user')
+            ->when($dateRange['start_date'] !== null, fn (Builder $q) => $q->whereDate('attendance_date', '>=', $dateRange['start_date']))
+            ->when($dateRange['end_date'] !== null, fn (Builder $q) => $q->whereDate('attendance_date', '<=', $dateRange['end_date']))
+            ->when($filters['cashier_id'] !== null, fn (Builder $q) => $q->where('user_id', $filters['cashier_id']))
+            ->when($filters['search'] !== '', function (Builder $q) use ($filters) {
+                $search = $filters['search'];
+                $q->whereHas('user', function (Builder $uq) use ($search) {
+                    $uq->where('full_name', 'like', "%{$search}%")
+                        ->orWhere('class_group', 'like', "%{$search}%")
+                        ->orWhere('student_number', 'like', "%{$search}%");
+                });
+            })
+            ->orderByDesc('attendance_date')
             ->orderByDesc('id');
     }
 

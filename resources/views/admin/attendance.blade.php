@@ -24,9 +24,93 @@
 </div>
 @endif
 
+@php
+    $hasActiveFilter = !empty($startDate) || !empty($endDate) || !empty($selectedCashierId) || !empty($search);
+@endphp
+
+<div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <form id="attendanceFilterForm" method="GET" action="{{ route('admin.attendance') }}" class="flex flex-wrap items-end gap-2">
+        <div>
+            <label for="attSearchInput" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Cari Nama / Kelas</label>
+            <input
+                type="text"
+                id="attSearchInput"
+                name="search"
+                value="{{ $search ?? '' }}"
+                placeholder="Nama, NIS, kelas..."
+                class="w-44 py-2 px-3 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 shadow-sm"
+            >
+        </div>
+
+        <div>
+            <label for="attStartDate" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Dari Tanggal</label>
+            <input
+                type="date"
+                id="attStartDate"
+                name="start_date"
+                value="{{ $startDate ?? '' }}"
+                class="py-2 px-3 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 shadow-sm"
+            >
+        </div>
+
+        <div>
+            <label for="attEndDate" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Sampai Tanggal</label>
+            <input
+                type="date"
+                id="attEndDate"
+                name="end_date"
+                value="{{ $endDate ?? '' }}"
+                class="py-2 px-3 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 shadow-sm"
+            >
+        </div>
+
+        <div>
+            <label for="attCashierFilter" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Petugas Kasir</label>
+            <select
+                name="cashier_id"
+                id="attCashierFilter"
+                onchange="this.form.submit()"
+                class="py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 shadow-sm text-gray-700 dark:text-zinc-200 cursor-pointer"
+            >
+                <option value="">Semua Petugas</option>
+                @foreach($cashiers as $cashier)
+                    <option value="{{ $cashier->id }}" {{ ($selectedCashierId ?? null) == $cashier->id ? 'selected' : '' }}>
+                        {{ $cashier->full_name }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+
+        <button type="submit" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium shadow-sm transition-colors cursor-pointer">
+            Filter
+        </button>
+
+        @if($hasActiveFilter)
+            <a href="{{ route('admin.attendance') }}" class="text-xs text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:underline font-medium inline-flex items-center gap-1 px-2 py-2.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                Reset
+            </a>
+        @endif
+    </form>
+
+    <x-export-buttons
+        form-id="attendanceFilterForm"
+        :excel-url="route('admin.attendance.export', ['format' => 'excel'] + request()->except('page'))"
+        :pdf-url="route('admin.attendance.export', ['format' => 'pdf'] + request()->except('page'))"
+    />
+</div>
+
+@if($hasActiveFilter)
+<div class="mb-3 text-xs text-gray-500 dark:text-zinc-400 flex flex-wrap items-center justify-between gap-2">
+    <span>Menampilkan <strong>{{ $attendances->total() }}</strong> catatan presensi sesuai filter aktif.</span>
+    <a href="{{ route('admin.attendance') }}" class="text-teal-600 dark:text-teal-400 hover:underline font-medium">Tampilkan Semua</a>
+</div>
+@endif
+
 <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
     <div class="p-6">
-        <table class="w-full text-sm text-left">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
             <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                 <tr>
                     <th class="px-4 py-3 rounded-l-lg">Tanggal</th>
@@ -62,6 +146,7 @@
                 @endforelse
             </tbody>
         </table>
+        </div>
         
         <div class="mt-4">
             {{ $attendances->links() }}
