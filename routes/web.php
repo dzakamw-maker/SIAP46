@@ -18,6 +18,9 @@ Route::middleware('auth')->group(function () {
     Route::prefix('admin')->middleware('role:Admin')->group(function () {
         Route::get('/', [AdminController::class, 'dashboard'])->name('admin.dashboard');
         Route::get('/transactions', [AdminController::class, 'transactions'])->name('admin.transactions');
+        Route::get('/transactions/export/{format}', [AdminController::class, 'exportTransactions'])
+            ->whereIn('format', ['excel', 'pdf'])
+            ->name('admin.transactions.export');
         Route::delete('/transactions/{transaction}', [AdminController::class, 'destroyTransaction'])->name('admin.transactions.destroy');
         Route::get('/attendance', [AdminController::class, 'attendance'])->name('admin.attendance');
         Route::put('/attendance/{attendance}', [AdminController::class, 'updateAttendance'])->name('admin.attendance.update');

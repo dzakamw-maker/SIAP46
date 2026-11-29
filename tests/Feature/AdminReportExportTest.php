@@ -1,0 +1,264 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Customer;
+use App\Models\DailyRecap;
+use App\Models\Role;
+use App\Models\StaffAttendance;
+use App\Models\Transaction;
+use App\Models\TransactionType;
+use App\Models\User;
+use App\Services\SimpleSpreadsheetReader;
+use Carbon\Carbon;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
+
+class AdminReportExportTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutMiddleware(PreventRequestForgery::class);
+    }
+
+    private function createUserWithRole(string $roleName, string $username, string $fullName, ?string $nis = null, ?string $classGroup = null): User
+    {
+        $role = Role::firstOrCreate(['name' => $roleName]);
+
+        return User::create([
+            'role_id' => $role->id,
+            'full_name' => $fullName,
+            'student_number' => $nis,
+            'class_group' => $classGroup,
+            'username' => $username,
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+    }
+
+    /**
+     * @return array<int, array<int, string>>
+     */
+    private function readXlsxBinary(string $binaryContent): array
+    {
+        $tempFile = tempnam(sys_get_temp_dir(), 'siap46_xlsx_');
+        $this->assertNotFalse($tempFile);
+
+        try {
+            file_put_contents($tempFile, $binaryContent);
+
+            return SimpleSpreadsheetReader::readXlsx($tempFile);
+        } finally {
+            if (is_string($tempFile) && file_exists($tempFile)) {
+                unlink($tempFile);
+            }
+        }
+    }
+
+    public function test_guest_is_redirected_to_login_when_accessing_admin_exports(): void
+    {
+        $response = $this->get(route('admin.transactions.export', ['format' => 'excel']));
+
+        $response->assertRedirect(route('login'));
+    }
+
+    #[TestWith(['admin.transactions.export', 'excel'])]
+    #[TestWith(['admin.transactions.export', 'pdf'])]
+    public function test_cashier_cannot_access_admin_export_endpoints(string $routeName, string $format): void
+    {
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_denied', 'Kasir Siswa');
+
+        $response = $this->actingAs($cashier)->get(route($routeName, ['format' => $format]));
+
+        $response->assertForbidden();
+    }
+
+    public function test_invalid_export_format_returns_not_found(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_404', 'Guru Pembimbing');
+
+        $response = $this->actingAs($admin)->get('/admin/transactions/export/docx');
+
+        $response->assertNotFound();
+    }
+
+    public function test_transactions_filter_rejects_end_date_before_start_date(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_val', 'Guru Pembimbing');
+
+        $response = $this->actingAs($admin)
+            ->from(route('admin.transactions'))
+            ->get(route('admin.transactions', [
+                'start_date' => '2026-11-25',
+                'end_date' => '2026-11-10',
+            ]));
+
+        $response->assertRedirect(route('admin.transactions'));
+        $response->assertSessionHasErrors([
+            'end_date' => 'Tanggal akhir harus sama atau setelah tanggal awal.',
+        ]);
+    }
+
+    public function test_admin_transactions_page_filters_rows_and_preserves_query_on_export_links(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_trx_ui', 'Guru Pembimbing');
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_trx_ui', 'Siti Aminah');
+        $setorType = TransactionType::firstOrCreate(['code' => 'setor_tunai_bni'], ['name' => 'Setor Tunai BNI', 'is_active' => true]);
+        $tarikType = TransactionType::firstOrCreate(['code' => 'tarik_tunai'], ['name' => 'Tarik Tunai', 'is_active' => true]);
+
+        $customerA = Customer::create([
+            'transaction_type_id' => $setorType->id,
+            'customer_identifier' => '081234567890',
+            'customer_name' => 'Nasabah Masuk Filter',
+        ]);
+        $customerB = Customer::create([
+            'transaction_type_id' => $tarikType->id,
+            'customer_identifier' => '99887766',
+            'customer_name' => 'Nasabah Luar Filter',
+        ]);
+
+        Transaction::create([
+            'transaction_number' => 11,
+            'transaction_date' => '2026-11-15',
+            'transaction_type_id' => $setorType->id,
+            'customer_id' => $customerA->id,
+            'amount' => 150000,
+            'admin_fee' => 2500,
+            'total_payment' => 152500,
+            'bni_balance_after' => 5000000,
+            'cashier_id' => $cashier->id,
+        ]);
+
+        Transaction::create([
+            'transaction_number' => 12,
+            'transaction_date' => '2026-11-01',
+            'transaction_type_id' => $tarikType->id,
+            'customer_id' => $customerB->id,
+            'amount' => 300000,
+            'admin_fee' => 3000,
+            'total_payment' => 303000,
+            'bni_balance_after' => 5300000,
+            'cashier_id' => $cashier->id,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.transactions', [
+            'start_date' => '2026-11-10',
+            'end_date' => '2026-11-20',
+            'transaction_type_id' => $setorType->id,
+        ]));
+
+        $response->assertOk();
+        $response->assertSee('Nasabah Masuk Filter');
+        $response->assertDontSee('Nasabah Luar Filter');
+        $response->assertSee('Export Excel');
+        $response->assertSee('Export PDF');
+        $response->assertSee('/admin/transactions/export/excel?', false);
+        $response->assertSee('start_date=2026-11-10', false);
+        $response->assertSee('/admin/transactions/export/pdf?', false);
+    }
+
+    public function test_admin_can_export_filtered_transactions_to_excel_safely(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_trx_xls', 'Guru Pembimbing');
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_trx_xls', 'Andi Pratama');
+        $type = TransactionType::firstOrCreate(['code' => 'topup_dana'], ['name' => 'TOPUP-DANA', 'is_active' => true]);
+
+        $customerIn = Customer::create([
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '081200009999',
+            'customer_name' => 'Budi Santoso',
+        ]);
+        $customerOut = Customer::create([
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '089988776655',
+            'customer_name' => 'Citra Lama',
+        ]);
+
+        Transaction::create([
+            'transaction_number' => 5,
+            'transaction_date' => '2026-11-20',
+            'transaction_type_id' => $type->id,
+            'customer_id' => $customerIn->id,
+            'amount' => 100000,
+            'admin_fee' => 2000,
+            'total_payment' => 102000,
+            'bni_balance_after' => 4900000,
+            'cashier_id' => $cashier->id,
+            'notes' => '=SUM(1,2)',
+        ]);
+
+        Transaction::create([
+            'transaction_number' => 6,
+            'transaction_date' => '2026-10-15',
+            'transaction_type_id' => $type->id,
+            'customer_id' => $customerOut->id,
+            'amount' => 250000,
+            'admin_fee' => 2000,
+            'total_payment' => 252000,
+            'bni_balance_after' => 4650000,
+            'cashier_id' => $cashier->id,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.transactions.export', [
+            'format' => 'excel',
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-30',
+        ]));
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringContainsString('attachment; filename="laporan_transaksi_', (string) $response->headers->get('Content-Disposition'));
+
+        $rows = $this->readXlsxBinary($response->streamedContent());
+        $flattened = array_map(static fn (array $r): string => implode(' | ', $r), $rows);
+        $joined = implode("\n", $flattened);
+
+        $this->assertStringContainsString('Laporan Transaksi — SIAP46 Agen BNI 46 Sekolah', $joined);
+        $this->assertStringContainsString('Budi Santoso', $joined);
+        $this->assertStringContainsString('081200009999', $joined);
+        $this->assertStringContainsString('=SUM(1,2)', $joined);
+        $this->assertStringContainsString('102000', $joined);
+        $this->assertStringNotContainsString('Citra Lama', $joined);
+    }
+
+    public function test_admin_can_export_filtered_transactions_to_pdf(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_trx_pdf', 'Guru Pembimbing');
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_trx_pdf', 'Dewi Lestari');
+        $type = TransactionType::firstOrCreate(['code' => 'bayar_spp'], ['name' => 'Bayar SPP', 'is_active' => true]);
+
+        $customer = Customer::create([
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '988445651234',
+            'customer_name' => 'Rizky Ramadhan',
+        ]);
+
+        Transaction::create([
+            'transaction_number' => 1,
+            'transaction_date' => '2026-11-22',
+            'transaction_type_id' => $type->id,
+            'customer_id' => $customer->id,
+            'amount' => 450000,
+            'admin_fee' => 2500,
+            'total_payment' => 452500,
+            'bni_balance_after' => 9550000,
+            'cashier_id' => $cashier->id,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.transactions.export', [
+            'format' => 'pdf',
+            'start_date' => '2026-11-20',
+            'end_date' => '2026-11-25',
+        ]));
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringContainsString('laporan_transaksi_', (string) $response->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+    }
+}

@@ -8,10 +8,15 @@ use App\Models\Setting;
 use App\Models\StaffAttendance;
 use App\Models\StampDutyRecord;
 use App\Models\Transaction;
+use App\Models\TransactionType;
 use App\Models\User;
+use App\Services\ReportExportService;
 use App\Services\SimpleSpreadsheetReader;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -55,11 +60,139 @@ class AdminController extends Controller
         ));
     }
 
-    public function transactions(): View
+    public function transactions(Request $request): View
     {
-        $transactions = Transaction::with(['customer', 'cashier', 'transactionType'])->latest()->paginate(15);
+        $dateRange = $this->extractDateRange($request);
+        $filters = $this->extractTransactionFilters($request);
 
-        return view('admin.transactions', compact('transactions'));
+        $transactions = $this->buildTransactionsQuery($filters, $dateRange)
+            ->paginate(15)
+            ->withQueryString();
+
+        $transactionTypes = TransactionType::orderBy('name')->get(['id', 'name']);
+        $cashiers = User::orderBy('full_name')->get(['id', 'full_name', 'class_group']);
+
+        return view('admin.transactions', [
+            'transactions' => $transactions,
+            'transactionTypes' => $transactionTypes,
+            'cashiers' => $cashiers,
+            'startDate' => $dateRange['start_date'],
+            'endDate' => $dateRange['end_date'],
+            'selectedTypeId' => $filters['transaction_type_id'],
+            'selectedCashierId' => $filters['cashier_id'],
+            'search' => $filters['search'],
+        ]);
+    }
+
+    public function exportTransactions(Request $request, string $format, ReportExportService $exporter): StreamedResponse|Response
+    {
+        $dateRange = $this->extractDateRange($request);
+        $filters = $this->extractTransactionFilters($request);
+
+        $transactions = $this->buildTransactionsQuery($filters, $dateRange)->get();
+
+        $totalAmount = (float) $transactions->sum('amount');
+        $totalAdminFee = (float) $transactions->sum('admin_fee');
+        $totalPayment = (float) $transactions->sum('total_payment');
+
+        $filterNotes = [];
+        if ($filters['transaction_type_id'] !== null) {
+            $typeName = TransactionType::where('id', $filters['transaction_type_id'])->value('name');
+            if ($typeName) {
+                $filterNotes[] = 'Jenis: '.$typeName;
+            }
+        }
+        if ($filters['cashier_id'] !== null) {
+            $cashierName = User::where('id', $filters['cashier_id'])->value('full_name');
+            if ($cashierName) {
+                $filterNotes[] = 'Kasir: '.$cashierName;
+            }
+        }
+        if ($filters['search'] !== '') {
+            $filterNotes[] = 'Cari: "'.$filters['search'].'"';
+        }
+
+        $metadata = $this->formatExportMetadata(
+            $dateRange['period_label'],
+            $filterNotes,
+            $transactions->count().' transaksi',
+        );
+
+        $dateSlug = now()->format('Y-m-d_His');
+
+        if ($format === 'excel') {
+            $headers = [
+                'No. Trx',
+                'Tanggal',
+                'Nama Nasabah',
+                'No. Rekening / ID',
+                'Jenis Transaksi',
+                'Kasir',
+                'Nominal',
+                'Biaya Admin',
+                'Total Bayar',
+                'Saldo BNI Setelah',
+                'Catatan',
+            ];
+
+            $rows = $transactions->map(static function (Transaction $trx): array {
+                return [
+                    '#'.$trx->transaction_number,
+                    $trx->transaction_date?->format('d/m/Y') ?? '-',
+                    $trx->customer?->customer_name ?? '-',
+                    $trx->customer?->customer_identifier ?? '-',
+                    $trx->transactionType?->name ?? '-',
+                    $trx->cashier?->full_name ?? '-',
+                    (float) $trx->amount,
+                    (float) $trx->admin_fee,
+                    (float) $trx->total_payment,
+                    $trx->bni_balance_after !== null ? (float) $trx->bni_balance_after : null,
+                    $trx->notes ?? '-',
+                ];
+            })->all();
+
+            $totalRow = [
+                'TOTAL',
+                '',
+                $transactions->count().' Transaksi',
+                '',
+                '',
+                '',
+                $totalAmount,
+                $totalAdminFee,
+                $totalPayment,
+                null,
+                '',
+            ];
+
+            return $exporter->downloadExcel(
+                "laporan_transaksi_{$dateSlug}.xlsx",
+                'Laporan Transaksi — SIAP46 Agen BNI 46 Sekolah',
+                $metadata,
+                $headers,
+                $rows,
+                [6, 7, 8, 9],
+                [],
+                $totalRow,
+            );
+        }
+
+        return $exporter->downloadPdf(
+            "laporan_transaksi_{$dateSlug}.pdf",
+            'admin.exports.transactions-pdf',
+            [
+                'reportTitle' => 'Laporan Transaksi Agen BNI 46',
+                'metadata' => $metadata,
+                'transactions' => $transactions,
+                'summary' => [
+                    'count' => $transactions->count(),
+                    'total_amount' => $totalAmount,
+                    'total_admin_fee' => $totalAdminFee,
+                    'total_payment' => $totalPayment,
+                ],
+            ],
+            'landscape',
+        );
     }
 
     public function destroyTransaction(Transaction $transaction): RedirectResponse
@@ -830,5 +963,116 @@ class AdminController extends Controller
         ]);
 
         return back()->with('success', 'Laporan Rekap Harian tanggal '.$dailyRecap->recap_date->format('d/m/Y').' berhasil diverifikasi!');
+    }
+
+    /**
+     * Validasi dan normalisasi rentang tanggal filter laporan.
+     *
+     * @return array{start_date: ?string, end_date: ?string, period_label: string}
+     */
+    private function extractDateRange(Request $request): array
+    {
+        $rules = [
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+        ];
+
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $rules['end_date'][] = 'after_or_equal:start_date';
+        }
+
+        $validated = $request->validate($rules, [
+            'start_date.date' => 'Format tanggal awal tidak valid.',
+            'end_date.date' => 'Format tanggal akhir tidak valid.',
+            'end_date.after_or_equal' => 'Tanggal akhir harus sama atau setelah tanggal awal.',
+        ]);
+
+        $startDate = ! empty($validated['start_date']) ? Carbon::parse($validated['start_date'])->toDateString() : null;
+        $endDate = ! empty($validated['end_date']) ? Carbon::parse($validated['end_date'])->toDateString() : null;
+
+        if ($startDate !== null && $endDate !== null) {
+            $periodLabel = Carbon::parse($startDate)->format('d/m/Y').' - '.Carbon::parse($endDate)->format('d/m/Y');
+        } elseif ($startDate !== null) {
+            $periodLabel = 'Mulai '.Carbon::parse($startDate)->format('d/m/Y');
+        } elseif ($endDate !== null) {
+            $periodLabel = 'Sampai '.Carbon::parse($endDate)->format('d/m/Y');
+        } else {
+            $periodLabel = 'Semua Periode';
+        }
+
+        return [
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'period_label' => $periodLabel,
+        ];
+    }
+
+    /**
+     * Ekstrak filter khusus halaman Laporan Transaksi.
+     *
+     * @return array{transaction_type_id: ?int, cashier_id: ?int, search: string}
+     */
+    private function extractTransactionFilters(Request $request): array
+    {
+        return [
+            'transaction_type_id' => $request->filled('transaction_type_id') ? (int) $request->query('transaction_type_id') : null,
+            'cashier_id' => $request->filled('cashier_id') ? (int) $request->query('cashier_id') : null,
+            'search' => trim((string) $request->query('search', '')),
+        ];
+    }
+
+    /**
+     * Query terpusat untuk Laporan Transaksi (dipakai oleh tampilan web dan export).
+     *
+     * @param  array{transaction_type_id: ?int, cashier_id: ?int, search: string}  $filters
+     * @param  array{start_date: ?string, end_date: ?string, period_label: string}  $dateRange
+     */
+    private function buildTransactionsQuery(array $filters, array $dateRange): Builder
+    {
+        return Transaction::with(['customer', 'cashier', 'transactionType'])
+            ->when($dateRange['start_date'] !== null, fn (Builder $q) => $q->whereDate('transaction_date', '>=', $dateRange['start_date']))
+            ->when($dateRange['end_date'] !== null, fn (Builder $q) => $q->whereDate('transaction_date', '<=', $dateRange['end_date']))
+            ->when($filters['transaction_type_id'] !== null, fn (Builder $q) => $q->where('transaction_type_id', $filters['transaction_type_id']))
+            ->when($filters['cashier_id'] !== null, fn (Builder $q) => $q->where('cashier_id', $filters['cashier_id']))
+            ->when($filters['search'] !== '', function (Builder $q) use ($filters) {
+                $search = $filters['search'];
+                $q->where(function (Builder $sub) use ($search) {
+                    $sub->whereHas('customer', function (Builder $cq) use ($search) {
+                        $cq->where('customer_name', 'like', "%{$search}%")
+                            ->orWhere('customer_identifier', 'like', "%{$search}%");
+                    });
+
+                    $numericSearch = ltrim($search, '#');
+                    if ($numericSearch !== '' && ctype_digit($numericSearch)) {
+                        $sub->orWhere('transaction_number', (int) $numericSearch);
+                    }
+                });
+            })
+            ->orderByDesc('transaction_date')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Susun metadata seragam untuk header file Excel dan PDF.
+     *
+     * @param  array<int, string>  $filterNotes
+     * @return array<string, string>
+     */
+    private function formatExportMetadata(string $periodLabel, array $filterNotes, string $countLabel): array
+    {
+        $timezoneLabel = match (config('app.timezone')) {
+            'Asia/Jakarta' => 'WIB',
+            'Asia/Makassar' => 'WITA',
+            'Asia/Jayapura' => 'WIT',
+            default => now()->format('T'),
+        };
+
+        return [
+            'Periode' => $periodLabel,
+            'Filter Aktif' => empty($filterNotes) ? 'Semua Data' : implode(' | ', $filterNotes),
+            'Jumlah Data' => $countLabel,
+            'Dicetak Oleh' => auth()->user()?->full_name ?? 'Administrator',
+            'Waktu Cetak' => now()->format('d/m/Y H:i').' '.$timezoneLabel,
+        ];
     }
 }
