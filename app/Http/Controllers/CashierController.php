@@ -10,9 +10,11 @@ use App\Models\StampDutyRecord;
 use App\Models\Transaction;
 use App\Models\TransactionType;
 use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -320,10 +322,11 @@ class CashierController extends Controller
 
         $totalPayment = $amount + $adminFee;
         $txNumber = 1;
+        $createdTransaction = null;
 
         DB::transaction(function () use (
             $type, $customer, $amount, $adminFee, $totalPayment, $validated,
-            $isMaterai, $quantityPurchased, $stampPrice, $stampsStock, &$txNumber
+            $isMaterai, $quantityPurchased, $stampPrice, $stampsStock, &$txNumber, &$createdTransaction
         ) {
             $maxNumber = (int) Transaction::whereDate('transaction_date', today())
                 ->lockForUpdate()
@@ -358,7 +361,7 @@ class CashierController extends Controller
                 }
             }
 
-            Transaction::create([
+            $createdTransaction = Transaction::create([
                 'transaction_number' => $txNumber,
                 'transaction_date' => today(),
                 'transaction_type_id' => $type->id,
@@ -391,7 +394,24 @@ class CashierController extends Controller
             }
         });
 
-        return redirect()->route('kasir.dashboard')->with('success', 'Transaksi #'.$txNumber.' ('.$type->name.') atas nama '.$customer->customer_name.' berhasil diproses!');
+        return redirect()->route('kasir.dashboard')
+            ->with('success', 'Transaksi #'.$txNumber.' ('.$type->name.') atas nama '.$customer->customer_name.' berhasil diproses!')
+            ->with('receipt_transaction_id', $createdTransaction?->id);
+    }
+
+    public function downloadReceipt(Transaction $transaction): Response
+    {
+        $transaction->loadMissing(['customer', 'transactionType', 'cashier']);
+
+        $dateSlug = $transaction->transaction_date?->format('Ymd') ?? now()->format('Ymd');
+        $trxNumber = $transaction->transaction_number ?? $transaction->id;
+        $filename = "struk_siap46_{$dateSlug}_trx{$trxNumber}.pdf";
+
+        return Pdf::loadView('cashier.receipt-pdf', [
+            'transaction' => $transaction,
+        ])
+            ->setPaper([0, 0, 226.77, 460], 'portrait')
+            ->download($filename);
     }
 
     public function stamps(): View

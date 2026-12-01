@@ -953,4 +953,28 @@ class CashierTransactionTest extends TestCase
         $tx = Transaction::latest('id')->first();
         $this->assertEquals(25000, (float) $tx->amount);
     }
+
+    public function test_cashier_can_download_pdf_receipt_after_transaction(): void
+    {
+        $cashier = $this->createCashierUser();
+        $type = TransactionType::where('code', 'setor_tunai_bni')->firstOrFail();
+
+        $storeResponse = $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '0123456789',
+            'customer_name' => 'Nasabah Struk PDF',
+            'amount' => 100000,
+            'notes' => 'Setor tabungan siswa',
+        ]);
+
+        $tx = Transaction::latest('id')->first();
+        $storeResponse->assertRedirect(route('kasir.dashboard'));
+        $storeResponse->assertSessionHas('receipt_transaction_id', $tx->id);
+
+        $receiptResponse = $this->actingAs($cashier)->get(route('kasir.transactions.receipt', $tx->id));
+        $receiptResponse->assertOk();
+        $receiptResponse->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringContainsString('struk_siap46_', (string) $receiptResponse->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF-', $receiptResponse->getContent());
+    }
 }

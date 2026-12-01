@@ -4,13 +4,21 @@
 
 @section('cashier_content')
 @if(session('success'))
-<div class="mb-6 p-4 rounded-xl bg-green-50 dark:bg-emerald-500/10 border border-green-200 dark:border-emerald-500/25 text-green-700 dark:text-emerald-300 text-sm flex items-center justify-between shadow-sm">
+<div class="mb-6 p-4 rounded-xl bg-green-50 dark:bg-emerald-500/10 border border-green-200 dark:border-emerald-500/25 text-green-700 dark:text-emerald-300 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
     <div class="flex items-center">
-        <svg class="w-5 h-5 mr-3 text-green-500 dark:text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg class="w-5 h-5 mr-3 text-green-500 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
         </svg>
         <span class="font-medium">{{ session('success') }}</span>
     </div>
+    @if(session('receipt_transaction_id'))
+        <a href="{{ route('kasir.transactions.receipt', session('receipt_transaction_id')) }}" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors whitespace-nowrap shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Download Struk PDF
+        </a>
+    @endif
 </div>
 @endif
 
@@ -249,8 +257,8 @@
                         <input type="text" name="notes" id="notes" value="{{ old('notes') }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5" placeholder="{{ $initialIsSpp ? 'Contoh: SPP Bulan Oktober / Kelas XI RPL 1' : 'Contoh: Transaksi reguler / transfer via kartu BNI' }}">
                     </div>
 
-                    <!-- Total Pembayaran Banner -->
-                    <div class="mb-6 p-4 bg-orange-50 dark:bg-orange-500/10 rounded-xl border border-orange-100 dark:border-orange-500/25 shadow-2xs">
+                    <!-- Total Pembayaran Banner & Kalkulator Kembalian -->
+                    <div class="mb-6 p-4 bg-orange-50 dark:bg-orange-500/10 rounded-xl border border-orange-100 dark:border-orange-500/25 shadow-2xs space-y-4">
                         <div class="flex justify-between items-center">
                             <div>
                                 <span class="text-xs text-orange-700 dark:text-orange-300 uppercase tracking-wider font-semibold block">Total Pembayaran Customer</span>
@@ -258,10 +266,27 @@
                             </div>
                             <span id="totalDisplay" class="text-2xl font-black text-orange-600 dark:text-orange-400">Rp 0</span>
                         </div>
+
+                        <div class="pt-3 border-t border-orange-200/70 dark:border-orange-500/20 grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label for="cash_received" class="text-xs font-medium text-gray-700 dark:text-zinc-300">Uang Diterima (Rp) <span class="text-[11px] text-gray-400 font-normal">(Kalkulator Bantu)</span></label>
+                                    <button type="button" onclick="fillExactCash()" class="text-[11px] font-semibold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer">Uang Pas</button>
+                                </div>
+                                <input type="number" id="cash_received" min="0" step="any" placeholder="Contoh: 100000" class="bg-white dark:bg-zinc-950/70 border border-orange-200 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2 font-mono">
+                            </div>
+                            <div class="bg-white/80 dark:bg-zinc-900/70 rounded-lg px-3.5 py-2 border border-orange-200/70 dark:border-zinc-700 flex items-center justify-between">
+                                <span id="changeLabel" class="text-xs font-medium text-gray-600 dark:text-zinc-300">Kembalian:</span>
+                                <span id="changeDisplay" class="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400">Rp 0</span>
+                            </div>
+                            <p id="changeHelperNote" class="hidden sm:col-span-2 text-[11px] text-amber-700 dark:text-amber-300">
+                                Mode Tarik Tunai: serahkan tunai sebesar <strong>Nominal</strong> ke nasabah, kalkulator di atas menghitung kembalian dari <strong>Biaya Admin</strong> yang diterima.
+                            </p>
+                        </div>
                     </div>
 
                     <div class="flex justify-end space-x-3">
-                        <button type="reset" onclick="setTimeout(() => { updateTotal(); syncTransactionType(); }, 50)" class="text-gray-600 dark:text-zinc-200 bg-white dark:bg-zinc-800 hover:bg-gray-100 dark:hover:bg-zinc-700 focus:ring-4 focus:outline-none focus:ring-gray-200 dark:focus:ring-zinc-700 rounded-lg border border-gray-200 dark:border-zinc-700 text-sm font-medium px-5 py-2.5 transition-colors cursor-pointer">
+                        <button type="reset" onclick="setTimeout(() => { const cr = document.getElementById('cash_received'); if (cr) cr.value = ''; syncTransactionType(); }, 50)" class="text-gray-600 dark:text-zinc-200 bg-white dark:bg-zinc-800 hover:bg-gray-100 dark:hover:bg-zinc-700 focus:ring-4 focus:outline-none focus:ring-gray-200 dark:focus:ring-zinc-700 rounded-lg border border-gray-200 dark:border-zinc-700 text-sm font-medium px-5 py-2.5 transition-colors cursor-pointer">
                             Batal
                         </button>
                         @if(! $hasOpeningBalance)
@@ -320,9 +345,14 @@
                             <span class="font-bold text-gray-800 dark:text-zinc-100">#{{ $tx->transaction_number }} • {{ $tx->transactionType?->name }}</span>
                             <span class="font-bold text-orange-600 dark:text-orange-400">Rp {{ number_format($tx->total_payment, 0, ',', '.') }}</span>
                         </div>
-                        <div class="flex justify-between text-gray-500 dark:text-zinc-400 text-[11px]">
+                        <div class="flex justify-between items-center text-gray-500 dark:text-zinc-400 text-[11px]">
                             <span class="truncate max-w-[140px]">{{ $tx->customer?->customer_name }} ({{ $tx->customer?->customer_identifier }})</span>
-                            <span class="text-gray-400 dark:text-zinc-500">{{ $tx->created_at->format('H:i') }}</span>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="text-gray-400 dark:text-zinc-500">{{ $tx->created_at->format('H:i') }}</span>
+                                <a href="{{ route('kasir.transactions.receipt', $tx->id) }}" class="text-orange-600 dark:text-orange-400 hover:underline font-semibold" title="Download Struk PDF">
+                                    Struk PDF
+                                </a>
+                            </div>
                         </div>
                     </div>
                 @empty
@@ -536,6 +566,10 @@
     const materaiAmountWrapper = document.getElementById('materaiAmountWrapper');
     const totalDisplay = document.getElementById('totalDisplay');
     const totalSubtitle = document.getElementById('totalSubtitle');
+    const cashReceivedInput = document.getElementById('cash_received');
+    const changeLabel = document.getElementById('changeLabel');
+    const changeDisplay = document.getElementById('changeDisplay');
+    const changeHelperNote = document.getElementById('changeHelperNote');
 
     function checkIsMaterai(option) {
         if (!option) return false;
@@ -550,6 +584,64 @@
         const text = (option.textContent || option.innerText || '').toLowerCase();
         return code.includes('spp') || text.includes('spp');
     }
+
+    function checkIsTarik(option) {
+        if (!option) return false;
+        return option.getAttribute('data-tarik') === '1';
+    }
+
+    function getDueFromCustomer() {
+        const selectedOption = typeSelect ? typeSelect.options[typeSelect.selectedIndex] : null;
+        if (checkIsMaterai(selectedOption)) {
+            const qty = parseFloat(stampQtyInput ? stampQtyInput.value : 0) || 0;
+            const price = parseFloat(stampPriceInput ? stampPriceInput.value : 0) || 0;
+            return qty * price;
+        }
+        if (checkIsTarik(selectedOption)) {
+            return parseFloat(adminFeeInput ? adminFeeInput.value : 0) || 0;
+        }
+        const amount = parseFloat(amountInput ? amountInput.value : 0) || 0;
+        const fee = parseFloat(adminFeeInput ? adminFeeInput.value : 0) || 0;
+        return amount + fee;
+    }
+
+    function updateChange() {
+        if (!changeDisplay) return;
+        const due = getDueFromCustomer();
+        const received = parseFloat(cashReceivedInput ? cashReceivedInput.value : '') || 0;
+        const selectedOption = typeSelect ? typeSelect.options[typeSelect.selectedIndex] : null;
+        const isTarik = checkIsTarik(selectedOption);
+
+        if (changeHelperNote) {
+            changeHelperNote.classList.toggle('hidden', !isTarik);
+        }
+
+        changeDisplay.classList.remove('text-emerald-600', 'dark:text-emerald-400', 'text-red-600', 'dark:text-red-400', 'text-gray-500', 'dark:text-zinc-400');
+
+        if (!cashReceivedInput || cashReceivedInput.value === '') {
+            if (changeLabel) changeLabel.textContent = 'Kembalian:';
+            changeDisplay.textContent = 'Rp 0';
+            changeDisplay.classList.add('text-gray-500', 'dark:text-zinc-400');
+            return;
+        }
+
+        const diff = received - due;
+        if (diff >= 0) {
+            if (changeLabel) changeLabel.textContent = 'Kembalian:';
+            changeDisplay.textContent = 'Rp ' + Math.round(diff).toLocaleString('id-ID');
+            changeDisplay.classList.add('text-emerald-600', 'dark:text-emerald-400');
+        } else {
+            if (changeLabel) changeLabel.textContent = 'Uang Kurang:';
+            changeDisplay.textContent = 'Rp ' + Math.round(Math.abs(diff)).toLocaleString('id-ID');
+            changeDisplay.classList.add('text-red-600', 'dark:text-red-400');
+        }
+    }
+
+    window.fillExactCash = function() {
+        if (!cashReceivedInput) return;
+        cashReceivedInput.value = getDueFromCustomer();
+        updateChange();
+    };
 
     // 2. Kalkulasi Live Total Pembayaran
     function updateTotal() {
@@ -579,10 +671,15 @@
                 totalSubtitle.textContent = '(Nominal + Biaya Admin)';
             }
         }
+
+        updateChange();
     }
 
     amountInput.addEventListener('input', updateTotal);
     adminFeeInput.addEventListener('input', updateTotal);
+    if (cashReceivedInput) {
+        cashReceivedInput.addEventListener('input', updateChange);
+    }
     if (stampQtyInput) {
         stampQtyInput.addEventListener('input', updateTotal);
     }
