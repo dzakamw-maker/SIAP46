@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\DailyRecap;
 use App\Models\Role;
 use App\Models\Setting;
+use App\Models\StaffAttendance;
 use App\Models\Transaction;
 use App\Models\TransactionType;
 use App\Models\User;
@@ -310,5 +311,32 @@ class CashierOpeningBalanceAndEodTest extends TestCase
         ]);
         $blockedEod->assertSessionHasErrors(['actual_bni_balance']);
         $this->assertEquals(1502500, (float) $recap->fresh()->cash_amount);
+    }
+
+    public function test_submitting_eod_automatically_records_checkout_time_for_checked_in_cashier(): void
+    {
+        $this->travelTo('2026-12-01 07:45:00');
+        $cashier = $this->createCashierUser('kasir_eod_out', 'Kasir EOD Pulang');
+
+        $this->actingAs($cashier)->post(route('kasir.opening-balance.store'), [
+            'opening_bni_balance' => 3000000,
+            'opening_cash_balance' => 500000,
+        ]);
+
+        $this->actingAs($cashier)->post(route('kasir.attendance.store'), [
+            'student_note' => 'Bertugas sampai sore',
+        ]);
+
+        $this->travelTo('2026-12-01 15:30:00');
+        $this->actingAs($cashier)->post(route('kasir.eod.store'), [
+            'actual_bni_balance' => 3000000,
+            'actual_cash_amount' => 500000,
+            'actual_stamp_count' => 0,
+        ])->assertRedirect(route('kasir.eod'));
+
+        $attendance = StaffAttendance::where('user_id', $cashier->id)->firstOrFail();
+        $this->assertSame('2026-12-01 07:45:00', $attendance->checked_in_at?->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-01 15:30:00', $attendance->checked_out_at?->format('Y-m-d H:i:s'));
+        $this->assertSame('7j 45m', $attendance->formattedShiftDuration());
     }
 }

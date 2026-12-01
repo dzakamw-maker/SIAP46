@@ -100,35 +100,72 @@
 </div>
 @endif
 
-@if($hasAttendance)
+@if($hasAttendance && ($hasCheckedOut ?? false))
+<!-- Banner Status Shift Selesai -->
+<div class="mb-6 p-4 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+    <div class="flex items-start gap-3">
+        <svg class="w-5 h-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <div>
+            <span class="font-bold text-slate-900 dark:text-zinc-100">Shift Kasir Hari Ini Selesai</span>
+            <p class="text-xs text-slate-600 dark:text-zinc-300 mt-0.5">
+                Masuk: <strong>{{ $todayAttendance->formattedCheckInTime() }}</strong>
+                • Pulang: <strong>{{ $todayAttendance->formattedCheckOutTime() }}</strong>
+                • Durasi: <strong>{{ $todayAttendance->formattedShiftDuration() }}</strong>
+                @if(filled($todayAttendance->student_note))
+                    • Catatan: <strong>{{ $todayAttendance->student_note }}</strong>
+                @endif
+            </p>
+            <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                Input transaksi baru untuk akun Anda hari ini telah dikunci setelah presensi pulang.
+            </p>
+        </div>
+    </div>
+    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 whitespace-nowrap self-start sm:self-center">
+        Sudah Pulang
+    </span>
+</div>
+@elseif($hasAttendance)
 <!-- Banner Status Presensi Kasir Aktif -->
 <div class="mb-6 p-4 rounded-xl bg-teal-50 dark:bg-teal-500/10 border border-teal-200 dark:border-teal-500/25 text-teal-900 dark:text-teal-200 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
     <div class="flex items-start gap-3">
         <svg class="w-5 h-5 text-teal-600 dark:text-teal-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
         <div>
             <span class="font-bold text-teal-800 dark:text-teal-300">Presensi Shift Hari Ini Tercatat</span>
             <p class="text-xs text-teal-700 dark:text-teal-200/80 mt-0.5">
-                Catatan Shift: <strong>{{ $todayAttendance->student_note }}</strong>
+                Jam Masuk: <strong>{{ $todayAttendance->formattedCheckInTime() }}</strong>
+                @if(filled($todayAttendance->student_note))
+                    • Catatan Shift: <strong>{{ $todayAttendance->student_note }}</strong>
+                @endif
             </p>
         </div>
     </div>
-    <button type="button" onclick="openAttendanceModal()" class="inline-flex items-center justify-center px-3.5 py-1.5 bg-white dark:bg-zinc-800 hover:bg-teal-100 dark:hover:bg-zinc-700 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30 text-xs font-semibold rounded-lg shadow-2xs transition-colors whitespace-nowrap cursor-pointer">
-        Ubah Catatan Shift
-    </button>
+    <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="openAttendanceModal()" class="inline-flex items-center justify-center px-3.5 py-1.5 bg-white dark:bg-zinc-800 hover:bg-teal-100 dark:hover:bg-zinc-700 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30 text-xs font-semibold rounded-lg shadow-2xs transition-colors whitespace-nowrap cursor-pointer">
+            Ubah Catatan
+        </button>
+        <button type="button" onclick="openCheckoutModal()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors whitespace-nowrap cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            Presensi Pulang
+        </button>
+    </div>
 </div>
 @else
 <!-- Banner Peringatan Wajib Presensi -->
 <div class="mb-6 p-4 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/25 text-blue-900 dark:text-blue-200 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
     <div class="flex items-start gap-3">
         <svg class="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
         <div>
             <span class="font-bold text-blue-800 dark:text-blue-300">Presensi Shift Anda Belum Tercatat Hari Ini</span>
             <p class="text-xs text-blue-700 dark:text-blue-200/80 mt-0.5">
-                Setiap kasir wajib mencatat kehadiran &amp; catatan shift sebelum dapat memproses transaksi.
+                Setiap kasir wajib mencatat presensi jam masuk sebelum dapat memproses transaksi.
             </p>
         </div>
     </div>
@@ -320,6 +357,10 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
                             </svg>
                             Isi Presensi Dahulu
+                        </button>
+                        @elseif($hasCheckedOut ?? false)
+                        <button type="button" disabled class="text-slate-400 dark:text-zinc-500 bg-slate-200 dark:bg-zinc-800 font-medium rounded-lg text-sm px-6 py-2.5 cursor-not-allowed">
+                            Shift Selesai (Sudah Presensi Pulang)
                         </button>
                         @else
                         <button type="submit" class="text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:outline-none focus:ring-orange-300 font-medium rounded-lg text-sm px-6 py-2.5 shadow-sm transition-all hover:scale-[1.01] cursor-pointer">
@@ -528,7 +569,7 @@
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                 </div>
                 <div>
@@ -544,19 +585,39 @@
         <form action="{{ route('kasir.attendance.store') }}" method="POST" class="p-6">
             @csrf
 
+            <div class="mb-4 p-4 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/25 text-center">
+                @if(! $hasAttendance)
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300 block">Jam Masuk Otomatis ({{ \App\Models\StaffAttendance::timezoneLabel() }})</span>
+                    <div class="mt-1 text-3xl font-extrabold font-mono tracking-tight text-blue-950 dark:text-white">
+                        <span data-live-clock="time">{{ now()->format('H:i:s') }}</span>
+                    </div>
+                    <span class="text-[11px] text-blue-700/80 dark:text-blue-200/75 mt-1 block">
+                        Jam masuk akan dicatat otomatis oleh server saat Anda menekan Simpan Presensi.
+                    </span>
+                @else
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300 block">Jam Masuk Tercatat</span>
+                    <div class="mt-1 text-2xl font-extrabold font-mono tracking-tight text-teal-950 dark:text-white">
+                        {{ $todayAttendance->formattedCheckInTime() }}
+                    </div>
+                    <span class="text-[11px] text-teal-700/80 dark:text-teal-200/75 mt-1 block">
+                        Jam masuk tidak berubah saat Anda memperbarui catatan shift.
+                    </span>
+                @endif
+            </div>
+
             <div class="mb-5">
                 <label for="attendance_student_note" class="block mb-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200">
-                    Catatan Kehadiran / Shift <span class="text-red-500">*</span>
+                    Catatan Kehadiran / Shift <span class="text-xs text-gray-400 dark:text-zinc-500 font-normal">(Opsional)</span>
                 </label>
-                <textarea name="student_note" id="attendance_student_note" rows="3" maxlength="255" required
+                <textarea name="student_note" id="attendance_student_note" rows="3" maxlength="255"
                     placeholder="Contoh: Hadir bertugas shift pagi, kondisi loket dan printer siap."
                     class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5">{{ old('student_note', $todayAttendance?->student_note) }}</textarea>
-                <span class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1 block">Wajib diisi sebelum memproses transaksi pada shift hari ini.</span>
+                <span class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1 block">Boleh dikosongkan. Wajib mencatat presensi masuk sebelum memproses transaksi hari ini.</span>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-zinc-800">
                 <button type="button" onclick="closeAttendanceModal()" class="px-4 py-2 text-sm font-medium text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-lg transition-colors cursor-pointer">
-                    Nanti Saja
+                    {{ $hasAttendance ? 'Batal' : 'Nanti Saja' }}
                 </button>
                 <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -568,6 +629,74 @@
         </form>
     </div>
 </div>
+
+@if($hasAttendance && ! ($hasCheckedOut ?? false))
+<!-- Modal Konfirmasi Presensi Pulang -->
+<div id="checkoutModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/50 dark:bg-black/75 backdrop-blur-xs transition-opacity p-4">
+    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100 dark:border-zinc-800">
+        <div class="px-6 py-5 bg-gradient-to-r from-amber-600 to-orange-600 text-white flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold">Konfirmasi Presensi Pulang</h3>
+                    <p class="text-xs text-amber-100">{{ auth()->user()->full_name }} • {{ now()->translatedFormat('d F Y') }}</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeCheckoutModal()" class="text-white/80 hover:text-white rounded-lg p-1.5 hover:bg-white/10 transition-colors cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <form action="{{ route('kasir.attendance.checkout') }}" method="POST" class="p-6">
+            @csrf
+
+            <div class="mb-4 grid grid-cols-3 gap-2 text-center">
+                <div class="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800/70 border border-gray-200 dark:border-zinc-700">
+                    <span class="text-[10px] uppercase tracking-wider text-gray-500 dark:text-zinc-400 block">Jam Masuk</span>
+                    <span class="text-sm font-bold font-mono text-gray-900 dark:text-zinc-100 mt-0.5 block">{{ $todayAttendance->formattedCheckInTime(false) }}</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30">
+                    <span class="text-[10px] uppercase tracking-wider text-amber-700 dark:text-amber-300 block">Jam Pulang</span>
+                    <span data-live-clock="time" class="text-sm font-bold font-mono text-amber-900 dark:text-amber-200 mt-0.5 block">{{ now()->format('H:i:s') }}</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800/70 border border-gray-200 dark:border-zinc-700">
+                    <span class="text-[10px] uppercase tracking-wider text-gray-500 dark:text-zinc-400 block">Durasi</span>
+                    <span id="checkoutDurationPreview" class="text-sm font-bold font-mono text-gray-900 dark:text-zinc-100 mt-0.5 block">-</span>
+                </div>
+            </div>
+
+            <div class="mb-4 p-3 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-xs text-amber-800 dark:text-amber-200">
+                <strong>Perhatian:</strong> Setelah mengonfirmasi Presensi Pulang, input transaksi baru untuk akun Anda hari ini akan dikunci.
+            </div>
+
+            <div class="mb-5">
+                <label for="checkout_student_note" class="block mb-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200">
+                    Catatan Akhir Shift <span class="text-xs text-gray-400 dark:text-zinc-500 font-normal">(Opsional)</span>
+                </label>
+                <textarea name="student_note" id="checkout_student_note" rows="2" maxlength="255"
+                    placeholder="Contoh: Shift selesai, uang laci dan bukti transaksi diserahterimakan ke shift siang."
+                    class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-amber-500 focus:border-amber-500 block w-full p-2.5">{{ old('student_note', $todayAttendance->student_note) }}</textarea>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-zinc-800">
+                <button type="button" onclick="closeCheckoutModal()" class="px-4 py-2 text-sm font-medium text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-lg transition-colors cursor-pointer">
+                    Batal
+                </button>
+                <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    Konfirmasi Pulang
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
 
 <script>
     // 1. Elemen DOM Utama
@@ -933,6 +1062,13 @@
             return false;
         }
 
+        const hasCheckedOut = {{ ($hasCheckedOut ?? false) ? 'true' : 'false' }};
+        if (hasCheckedOut) {
+            alert('Anda sudah mencatat presensi pulang hari ini. Input transaksi telah dikunci.');
+            event.preventDefault();
+            return false;
+        }
+
         const selectedOption = typeSelect.options[typeSelect.selectedIndex];
         const isMaterai = checkIsMaterai(selectedOption);
         const isSpp = checkIsSpp(selectedOption);
@@ -1048,7 +1184,55 @@
         }
     };
 
+    window.openCheckoutModal = function() {
+        const modal = document.getElementById('checkoutModal');
+        if (modal) {
+            updateLiveClocks();
+            modal.classList.remove('hidden');
+        }
+    };
+
+    window.closeCheckoutModal = function() {
+        const modal = document.getElementById('checkoutModal');
+        if (modal) {
+            modal.classList.add('hidden');
+        }
+    };
+
+    const serverNowMs = {{ now()->getTimestampMs() }};
+    const clockOffsetMs = serverNowMs - Date.now();
+    const checkInMs = {{ $todayAttendance?->checked_in_at?->getTimestampMs() ?? 'null' }};
+    const appTimeZone = @json(config('app.timezone', 'Asia/Jakarta'));
+
+    function updateLiveClocks() {
+        const currentMs = Date.now() + clockOffsetMs;
+        const formattedTime = new Intl.DateTimeFormat('en-GB', {
+            timeZone: appTimeZone,
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false,
+        }).format(new Date(currentMs));
+
+        document.querySelectorAll('[data-live-clock="time"]').forEach(function(el) {
+            el.textContent = formattedTime;
+        });
+
+        const durationEl = document.getElementById('checkoutDurationPreview');
+        if (durationEl && checkInMs !== null && currentMs >= checkInMs) {
+            const totalMinutes = Math.floor((currentMs - checkInMs) / 60000);
+            const hours = Math.floor(totalMinutes / 60);
+            const minutes = totalMinutes % 60;
+            durationEl.textContent = hours > 0 ? `${hours}j ${minutes}m` : `${minutes}m`;
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
+        if (document.querySelector('[data-live-clock="time"]')) {
+            updateLiveClocks();
+            setInterval(updateLiveClocks, 1000);
+        }
+
         const openingModal = document.getElementById('openingBalanceModal');
         if (openingModal) {
             openingModal.addEventListener('click', function(e) {
@@ -1063,6 +1247,15 @@
             attendanceModal.addEventListener('click', function(e) {
                 if (e.target === attendanceModal) {
                     closeAttendanceModal();
+                }
+            });
+        }
+
+        const checkoutModal = document.getElementById('checkoutModal');
+        if (checkoutModal) {
+            checkoutModal.addEventListener('click', function(e) {
+                if (e.target === checkoutModal) {
+                    closeCheckoutModal();
                 }
             });
         }

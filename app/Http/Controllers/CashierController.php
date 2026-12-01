@@ -43,6 +43,7 @@ class CashierController extends Controller
             ->where('user_id', auth()->id())
             ->first();
         $hasAttendance = $todayAttendance !== null;
+        $hasCheckedOut = $todayAttendance?->hasCheckedOut() ?? false;
         $isTodayEodVerified = $openingBalance !== null && $openingBalance->verified_by !== null;
         $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
 
@@ -55,6 +56,7 @@ class CashierController extends Controller
             'suggestedBniBalance',
             'todayAttendance',
             'hasAttendance',
+            'hasCheckedOut',
             'isTodayEodVerified',
             'stampSellingPrice'
         ));
@@ -172,23 +174,81 @@ class CashierController extends Controller
     public function storeAttendance(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'student_note' => ['required', 'string', 'max:255'],
+            'student_note' => ['nullable', 'string', 'max:255'],
         ], [
-            'student_note.required' => 'Catatan kehadiran shift wajib diisi.',
             'student_note.max' => 'Catatan kehadiran maksimal 255 karakter.',
         ]);
 
-        StaffAttendance::updateOrCreate(
+        $existing = StaffAttendance::whereDate('attendance_date', today())
+            ->where('user_id', auth()->id())
+            ->first();
+
+        if ($existing && $existing->hasCheckedOut()) {
+            return back()->withErrors([
+                'student_note' => 'Shift Anda hari ini sudah selesai. Hubungi Guru Pembimbing jika perlu mengubah catatan presensi.',
+            ]);
+        }
+
+        $rawNote = trim((string) ($validated['student_note'] ?? ''));
+        $note = $rawNote !== '' ? $rawNote : null;
+        $isFirstCheckIn = $existing === null;
+
+        $attendance = StaffAttendance::updateOrCreate(
             [
                 'attendance_date' => today(),
                 'user_id' => auth()->id(),
             ],
             [
-                'student_note' => trim($validated['student_note']),
+                'checked_in_at' => $existing?->checked_in_at ?? now(),
+                'student_note' => $note,
             ]
         );
 
-        return redirect()->route('kasir.dashboard')->with('success', 'Presensi shift hari ini berhasil dicatat!');
+        $message = $isFirstCheckIn
+            ? 'Presensi masuk berhasil dicatat pada pukul '.$attendance->formattedCheckInTime().'!'
+            : 'Catatan shift hari ini berhasil diperbarui!';
+
+        return redirect()->route('kasir.dashboard')->with('success', $message);
+    }
+
+    public function checkoutAttendance(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'student_note' => ['nullable', 'string', 'max:255'],
+        ], [
+            'student_note.max' => 'Catatan kehadiran maksimal 255 karakter.',
+        ]);
+
+        $attendance = StaffAttendance::whereDate('attendance_date', today())
+            ->where('user_id', auth()->id())
+            ->first();
+
+        if (! $attendance) {
+            return back()->withErrors([
+                'student_note' => 'Anda belum mencatat presensi masuk hari ini.',
+            ]);
+        }
+
+        if ($attendance->hasCheckedOut()) {
+            return redirect()->route('kasir.dashboard')
+                ->with('success', 'Presensi pulang hari ini sudah tercatat pada pukul '.$attendance->formattedCheckOutTime().'.');
+        }
+
+        $updates = [
+            'checked_out_at' => now(),
+        ];
+
+        if ($request->exists('student_note')) {
+            $rawNote = trim((string) ($validated['student_note'] ?? ''));
+            $updates['student_note'] = $rawNote !== '' ? $rawNote : null;
+        }
+
+        $attendance->update($updates);
+
+        return redirect()->route('kasir.dashboard')->with(
+            'success',
+            'Presensi pulang berhasil dicatat pada pukul '.$attendance->formattedCheckOutTime().' (Durasi shift: '.$attendance->formattedShiftDuration().').'
+        );
     }
 
     public function storeTransaction(Request $request): RedirectResponse
@@ -211,13 +271,19 @@ class CashierController extends Controller
             ])->withInput();
         }
 
-        $hasAttendance = StaffAttendance::whereDate('attendance_date', today())
+        $todayAttendance = StaffAttendance::whereDate('attendance_date', today())
             ->where('user_id', auth()->id())
-            ->exists();
+            ->first();
 
-        if ($enforceGates && ! $hasAttendance) {
+        if ($enforceGates && ! $todayAttendance) {
             return back()->withErrors([
                 'transaction_type_id' => 'Anda belum mengisi presensi hari ini! Harap catat kehadiran shift terlebih dahulu sebelum memproses transaksi.',
+            ])->withInput();
+        }
+
+        if ($enforceGates && $todayAttendance?->hasCheckedOut()) {
+            return back()->withErrors([
+                'transaction_type_id' => 'Anda sudah melakukan presensi pulang hari ini. Transaksi baru tidak dapat diproses.',
             ])->withInput();
         }
 
@@ -547,6 +613,16 @@ class CashierController extends Controller
                 'is_closed' => true,
             ]
         );
+
+        $todayAttendance = StaffAttendance::whereDate('attendance_date', today())
+            ->where('user_id', auth()->id())
+            ->first();
+
+        if ($todayAttendance && ! $todayAttendance->hasCheckedOut()) {
+            $todayAttendance->update([
+                'checked_out_at' => now(),
+            ]);
+        }
 
         return redirect()->route('kasir.eod')->with('success', 'Laporan Rekap Harian (EOD) berhasil dikirim dan tersimpan! Menunggu verifikasi dari Guru Pembimbing.');
     }
