@@ -93,6 +93,53 @@ class AdminAttendanceTest extends TestCase
         $this->assertNull($attendance->teacher_note);
     }
 
+    public function test_admin_can_update_shift_times_and_rejects_invalid_time_order(): void
+    {
+        $admin = $this->createAdminUser();
+        $cashier = $this->createCashierUser();
+
+        $attendance = StaffAttendance::create([
+            'attendance_date' => '2026-12-01',
+            'user_id' => $cashier->id,
+            'checked_in_at' => '2026-12-01 07:40:00',
+            'checked_out_at' => null,
+            'student_note' => 'Lupa klik pulang',
+        ]);
+
+        $response = $this->actingAs($admin)->put(route('admin.attendance.update', $attendance->id), [
+            'checked_in_time' => '07:30',
+            'checked_out_time' => '12:45',
+            'student_note' => 'Shift pagi selesai',
+            'teacher_note' => 'Jam pulang dilengkapi guru.',
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+
+        $attendance->refresh();
+        $this->assertSame('2026-12-01 07:30:00', $attendance->checked_in_at?->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-01 12:45:00', $attendance->checked_out_at?->format('Y-m-d H:i:s'));
+        $this->assertSame('5j 15m', $attendance->formattedShiftDuration());
+
+        // Jam pulang lebih awal dari jam masuk ditolak
+        $invalidOrder = $this->actingAs($admin)->put(route('admin.attendance.update', $attendance->id), [
+            'checked_in_time' => '13:00',
+            'checked_out_time' => '12:00',
+        ]);
+        $invalidOrder->assertSessionHasErrors(['checked_out_time' => 'Jam pulang tidak boleh lebih awal dari jam masuk.']);
+
+        // Jam pulang tanpa jam masuk ditolak
+        $missingCheckIn = $this->actingAs($admin)->put(route('admin.attendance.update', $attendance->id), [
+            'checked_in_time' => '',
+            'checked_out_time' => '12:00',
+        ]);
+        $missingCheckIn->assertSessionHasErrors(['checked_out_time' => 'Jam masuk harus diisi terlebih dahulu sebelum mengisi jam pulang.']);
+
+        $attendance->refresh();
+        $this->assertSame('2026-12-01 07:30:00', $attendance->checked_in_at?->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-01 12:45:00', $attendance->checked_out_at?->format('Y-m-d H:i:s'));
+    }
+
     public function test_admin_can_update_stamp_selling_and_cost_prices(): void
     {
         $admin = $this->createAdminUser();

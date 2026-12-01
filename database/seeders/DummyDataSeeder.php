@@ -96,14 +96,27 @@ class DummyDataSeeder extends Seeder
                     ]);
                 }
 
+                $isOpenToday = (bool) ($dayPlan['is_open_today'] ?? false);
+                $attendanceCount = count($dayPlan['attendances']);
+
                 foreach ($dayPlan['attendances'] as $att) {
+                    $checkedInAt = $date->copy()->setTime($att['hour'], $att['minute']);
+                    $checkedOutAt = null;
+                    if (! $isOpenToday) {
+                        $checkedOutAt = ($attendanceCount > 1 && $att['hour'] < 11)
+                            ? $date->copy()->setTime(12, 30)
+                            : $date->copy()->setTime(16, 5);
+                    }
+
                     StaffAttendance::create([
                         'attendance_date' => $dateString,
                         'user_id' => $att['user']->id,
+                        'checked_in_at' => $checkedInAt,
+                        'checked_out_at' => $checkedOutAt,
                         'student_note' => $att['student_note'],
                         'teacher_note' => $att['teacher_note'],
-                        'created_at' => $date->copy()->setTime($att['hour'], $att['minute']),
-                        'updated_at' => $date->copy()->setTime($att['hour'], $att['minute']),
+                        'created_at' => $checkedInAt,
+                        'updated_at' => $checkedOutAt ?? $checkedInAt,
                     ]);
                 }
 

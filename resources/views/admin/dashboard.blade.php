@@ -89,20 +89,35 @@
                     </div>
                     <div class="p-6 space-y-4">
                         @forelse($todayAttendances as $att)
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center">
-                                    <div class="h-10 w-10 rounded-full bg-teal-100 dark:bg-teal-500/20 flex items-center justify-center text-teal-800 dark:text-teal-300 font-bold">
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="flex items-center min-w-0">
+                                    <div class="h-10 w-10 rounded-full bg-teal-100 dark:bg-teal-500/20 flex items-center justify-center text-teal-800 dark:text-teal-300 font-bold shrink-0">
                                         {{ strtoupper(substr($att->user?->full_name ?? 'K', 0, 2)) }}
                                     </div>
-                                    <div class="ml-3">
-                                        <p class="text-sm font-medium text-gray-900 dark:text-zinc-100">{{ $att->user?->full_name }}</p>
-                                        <p class="text-xs text-gray-500 dark:text-zinc-400">{{ $att->student_note ?? 'Hadir' }}</p>
+                                    <div class="ml-3 min-w-0">
+                                        <p class="text-sm font-medium text-gray-900 dark:text-zinc-100 truncate">{{ $att->user?->full_name }}</p>
+                                        <p class="text-xs text-gray-500 dark:text-zinc-400">
+                                            Masuk: <span class="font-medium text-gray-700 dark:text-zinc-300">{{ $att->formattedCheckInTime() }}</span>
+                                            @if($att->hasCheckedOut())
+                                                • Pulang: <span class="font-medium text-gray-700 dark:text-zinc-300">{{ $att->formattedCheckOutTime() }}</span> ({{ $att->formattedShiftDuration() }})
+                                            @endif
+                                        </p>
+                                        @if(filled($att->student_note))
+                                            <p class="text-[11px] text-gray-400 dark:text-zinc-500 truncate">{{ $att->student_note }}</p>
+                                        @endif
                                     </div>
                                 </div>
-                                <span class="inline-flex items-center bg-green-100 dark:bg-emerald-500/15 text-green-800 dark:text-emerald-300 text-xs font-medium px-2.5 py-0.5 rounded-full">
-                                    <span class="w-2 h-2 mr-1 bg-green-500 rounded-full"></span>
-                                    Hadir
-                                </span>
+                                @if($att->hasCheckedOut())
+                                    <span class="inline-flex items-center bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 text-xs font-medium px-2.5 py-0.5 rounded-full shrink-0">
+                                        <span class="w-2 h-2 mr-1 bg-slate-500 rounded-full"></span>
+                                        Selesai
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center bg-green-100 dark:bg-emerald-500/15 text-green-800 dark:text-emerald-300 text-xs font-medium px-2.5 py-0.5 rounded-full shrink-0">
+                                        <span class="w-2 h-2 mr-1 bg-green-500 rounded-full"></span>
+                                        Bertugas
+                                    </span>
+                                @endif
                             </div>
                         @empty
                             <p class="text-center text-sm text-gray-400 dark:text-zinc-500 py-4">Belum ada kasir yang presensi hari ini</p>

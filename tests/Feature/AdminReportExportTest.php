@@ -341,6 +341,8 @@ class AdminReportExportTest extends TestCase
         StaffAttendance::create([
             'attendance_date' => '2026-11-24',
             'user_id' => $cashierA->id,
+            'checked_in_at' => '2026-11-24 07:30:00',
+            'checked_out_at' => '2026-11-24 12:25:00',
             'student_note' => 'Shift pagi tertib',
             'teacher_note' => 'Bagus',
         ]);
@@ -348,6 +350,8 @@ class AdminReportExportTest extends TestCase
         StaffAttendance::create([
             'attendance_date' => '2026-11-24',
             'user_id' => $cashierB->id,
+            'checked_in_at' => '2026-11-24 12:30:00',
+            'checked_out_at' => null,
             'student_note' => 'Shift siang lancar',
             'teacher_note' => null,
         ]);
@@ -356,6 +360,9 @@ class AdminReportExportTest extends TestCase
             'cashier_id' => $cashierA->id,
         ]));
         $pageResponse->assertOk();
+        $pageResponse->assertSee('07:30 WIB');
+        $pageResponse->assertSee('12:25 WIB');
+        $pageResponse->assertSee('4j 55m');
         $pageResponse->assertSee('Shift pagi tertib');
         $pageResponse->assertDontSee('Shift siang lancar');
 
@@ -372,6 +379,9 @@ class AdminReportExportTest extends TestCase
 
         $this->assertStringContainsString('Nadia Putri', $joined);
         $this->assertStringContainsString('00441122', $joined);
+        $this->assertStringContainsString('07:30 WIB', $joined);
+        $this->assertStringContainsString('12:25 WIB', $joined);
+        $this->assertStringContainsString('4j 55m', $joined);
         $this->assertStringContainsString('Shift pagi tertib', $joined);
         $this->assertStringNotContainsString('Raka Wijaya', $joined);
 

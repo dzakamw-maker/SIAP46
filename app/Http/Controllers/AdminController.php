@@ -349,6 +349,7 @@ class AdminController extends Controller
 
         $uniqueStaffCount = $attendances->pluck('user_id')->filter()->unique()->count();
         $evaluatedCount = $attendances->filter(fn (StaffAttendance $att) => filled($att->teacher_note))->count();
+        $checkedOutCount = $attendances->filter(fn (StaffAttendance $att) => $att->hasCheckedOut())->count();
 
         $filterNotes = [];
         if ($filters['cashier_id'] !== null) {
@@ -376,6 +377,9 @@ class AdminController extends Controller
                 'Nama Petugas / Kasir',
                 'NIS',
                 'Kelas',
+                'Jam Masuk',
+                'Jam Pulang',
+                'Durasi Shift',
                 'Catatan Siswa',
                 'Catatan Guru',
             ];
@@ -387,6 +391,9 @@ class AdminController extends Controller
                     $att->user?->full_name ?? '-',
                     $att->user?->student_number ?? '-',
                     $att->user?->class_group ?? '-',
+                    $att->formattedCheckInTime(),
+                    $att->formattedCheckOutTime(),
+                    $att->formattedShiftDuration(),
                     $att->student_note ?? '-',
                     $att->teacher_note ?? '-',
                 ];
@@ -397,6 +404,9 @@ class AdminController extends Controller
                 $attendances->count().' Presensi',
                 'Petugas Unik: '.$uniqueStaffCount,
                 '',
+                '',
+                '',
+                'Selesai Shift: '.$checkedOutCount,
                 '',
                 'Dinilai Guru: '.$evaluatedCount,
                 '',
@@ -425,28 +435,64 @@ class AdminController extends Controller
                     'count' => $attendances->count(),
                     'unique_staff' => $uniqueStaffCount,
                     'evaluated_count' => $evaluatedCount,
+                    'checked_out_count' => $checkedOutCount,
                 ],
             ],
-            'portrait',
+            'landscape',
         );
     }
 
     public function updateAttendance(Request $request, StaffAttendance $attendance): RedirectResponse
     {
         $validated = $request->validate([
+            'checked_in_time' => ['nullable', 'date_format:H:i'],
+            'checked_out_time' => ['nullable', 'date_format:H:i'],
             'student_note' => ['nullable', 'string', 'max:255'],
             'teacher_note' => ['nullable', 'string', 'max:255'],
         ], [
+            'checked_in_time.date_format' => 'Format jam masuk harus JJ:MM (contoh 07:30).',
+            'checked_out_time.date_format' => 'Format jam pulang harus JJ:MM (contoh 12:30).',
             'student_note.max' => 'Catatan siswa maksimal 255 karakter.',
             'teacher_note.max' => 'Catatan guru maksimal 255 karakter.',
         ]);
 
+        $dateStr = $attendance->attendance_date?->format('Y-m-d') ?? today()->format('Y-m-d');
+        $timezone = config('app.timezone');
+
+        $checkedInAt = $attendance->checked_in_at;
+        if ($request->exists('checked_in_time')) {
+            $checkedInAt = filled($validated['checked_in_time'] ?? null)
+                ? Carbon::createFromFormat('Y-m-d H:i', $dateStr.' '.$validated['checked_in_time'], $timezone)
+                : null;
+        }
+
+        $checkedOutAt = $attendance->checked_out_at;
+        if ($request->exists('checked_out_time')) {
+            $checkedOutAt = filled($validated['checked_out_time'] ?? null)
+                ? Carbon::createFromFormat('Y-m-d H:i', $dateStr.' '.$validated['checked_out_time'], $timezone)
+                : null;
+        }
+
+        if ($checkedOutAt !== null && $checkedInAt === null) {
+            return back()->withErrors([
+                'checked_out_time' => 'Jam masuk harus diisi terlebih dahulu sebelum mengisi jam pulang.',
+            ]);
+        }
+
+        if ($checkedInAt !== null && $checkedOutAt !== null && $checkedOutAt->lt($checkedInAt)) {
+            return back()->withErrors([
+                'checked_out_time' => 'Jam pulang tidak boleh lebih awal dari jam masuk.',
+            ]);
+        }
+
         $attendance->update([
-            'student_note' => $validated['student_note'] ?: null,
-            'teacher_note' => $validated['teacher_note'] ?: null,
+            'checked_in_at' => $checkedInAt,
+            'checked_out_at' => $checkedOutAt,
+            'student_note' => filled($validated['student_note'] ?? null) ? trim($validated['student_note']) : null,
+            'teacher_note' => filled($validated['teacher_note'] ?? null) ? trim($validated['teacher_note']) : null,
         ]);
 
-        return back()->with('success', 'Catatan presensi '.$attendance->user?->full_name.' berhasil diperbarui!');
+        return back()->with('success', 'Data presensi '.$attendance->user?->full_name.' berhasil diperbarui!');
     }
 
     public function users(Request $request): View

@@ -116,6 +116,9 @@
                     <th class="px-4 py-3 rounded-l-lg">Tanggal</th>
                     <th class="px-4 py-3">Nama Petugas / Kasir</th>
                     <th class="px-4 py-3">Kelas</th>
+                    <th class="px-4 py-3">Jam Masuk</th>
+                    <th class="px-4 py-3">Jam Pulang</th>
+                    <th class="px-4 py-3">Durasi</th>
                     <th class="px-4 py-3">Catatan Siswa</th>
                     <th class="px-4 py-3">Catatan Guru</th>
                     <th class="px-4 py-3 rounded-r-lg">Aksi</th>
@@ -124,24 +127,27 @@
             <tbody>
                 @forelse($attendances as $att)
                 <tr class="border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors">
-                    <td class="px-4 py-3 font-medium">{{ \Carbon\Carbon::parse($att->attendance_date)->format('d/m/Y') }}</td>
+                    <td class="px-4 py-3 font-medium whitespace-nowrap">{{ \Carbon\Carbon::parse($att->attendance_date)->format('d/m/Y') }}</td>
                     <td class="px-4 py-3">{{ $att->user?->full_name ?? '-' }}</td>
-                    <td class="px-4 py-3">{{ $att->user?->class_group ?? '-' }}</td>
+                    <td class="px-4 py-3 whitespace-nowrap">{{ $att->user?->class_group ?? '-' }}</td>
+                    <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{{ $att->formattedCheckInTime() }}</td>
+                    <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{{ $att->formattedCheckOutTime() }}</td>
+                    <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{{ $att->formattedShiftDuration() }}</td>
                     <td class="px-4 py-3">{{ $att->student_note ?? '-' }}</td>
                     <td class="px-4 py-3">{{ $att->teacher_note ?? '-' }}</td>
-                    <td class="px-4 py-3">
+                    <td class="px-4 py-3 whitespace-nowrap">
                         <button
                             type="button"
-                            onclick='openAttendanceModal(@json($att->id), @json($att->user?->full_name ?? "-"), @json(\Carbon\Carbon::parse($att->attendance_date)->format("d/m/Y")), @json($att->student_note ?? ""), @json($att->teacher_note ?? ""))'
+                            onclick='openAttendanceModal(@json($att->id), @json($att->user?->full_name ?? "-"), @json(\Carbon\Carbon::parse($att->attendance_date)->format("d/m/Y")), @json($att->checkInInputValue()), @json($att->checkOutInputValue()), @json($att->student_note ?? ""), @json($att->teacher_note ?? ""))'
                             class="text-teal-600 dark:text-teal-400 hover:underline font-medium cursor-pointer"
                         >
-                            Edit Catatan
+                            Edit Presensi
                         </button>
                     </td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">Belum ada data presensi</td>
+                    <td colspan="9" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">Belum ada data presensi</td>
                 </tr>
                 @endforelse
             </tbody>
@@ -154,11 +160,11 @@
     </div>
 </div>
 
-<!-- Modal Edit Catatan Presensi -->
+<!-- Modal Edit Presensi -->
 <div id="attendanceEditModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/40 dark:bg-black/70 backdrop-blur-sm transition-opacity p-4">
     <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-xl p-6 max-w-md w-full mx-4 border border-transparent dark:border-zinc-800">
         <div class="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-zinc-800 mb-4">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-zinc-100">Edit Catatan Presensi</h3>
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-zinc-100">Edit Presensi Kasir</h3>
             <button type="button" onclick="closeAttendanceModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 text-xl leading-none cursor-pointer">&times;</button>
         </div>
 
@@ -177,6 +183,17 @@
                 </div>
             </div>
 
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div>
+                    <label for="att_checked_in_time" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Jam Masuk ({{ \App\Models\StaffAttendance::timezoneLabel() }})</label>
+                    <input type="time" name="checked_in_time" id="att_checked_in_time" class="w-full text-xs rounded-lg bg-white dark:bg-zinc-950/60 border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2 border font-mono">
+                </div>
+                <div>
+                    <label for="att_checked_out_time" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Jam Pulang ({{ \App\Models\StaffAttendance::timezoneLabel() }})</label>
+                    <input type="time" name="checked_out_time" id="att_checked_out_time" class="w-full text-xs rounded-lg bg-white dark:bg-zinc-950/60 border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2 border font-mono">
+                </div>
+            </div>
+
             <div class="mb-4">
                 <label for="att_student_note" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Catatan Siswa</label>
                 <textarea name="student_note" id="att_student_note" rows="2" maxlength="255" class="w-full text-xs rounded-lg bg-white dark:bg-zinc-950/60 border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 border" placeholder="Catatan shift siswa..."></textarea>
@@ -192,7 +209,7 @@
                     Batal
                 </button>
                 <button type="submit" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-medium shadow-sm transition-colors cursor-pointer">
-                    Simpan Catatan
+                    Simpan Perubahan
                 </button>
             </div>
         </form>
@@ -200,9 +217,11 @@
 </div>
 
 <script>
-    function openAttendanceModal(id, name, date, studentNote, teacherNote) {
+    function openAttendanceModal(id, name, date, checkedInTime, checkedOutTime, studentNote, teacherNote) {
         document.getElementById('attModalName').textContent = name;
         document.getElementById('attModalDate').textContent = date;
+        document.getElementById('att_checked_in_time').value = checkedInTime || '';
+        document.getElementById('att_checked_out_time').value = checkedOutTime || '';
         document.getElementById('att_student_note').value = studentNote || '';
         document.getElementById('att_teacher_note').value = teacherNote || '';
         document.getElementById('attendanceEditForm').action = '/admin/attendance/' + id;
