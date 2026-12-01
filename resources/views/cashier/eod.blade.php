@@ -31,21 +31,37 @@
     </div>
     @endif
 
-    @if($recap && $recap->is_closed)
+    @if($recap && $recap->verified_by)
+    <div class="mb-6 p-4 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 text-sm flex items-start gap-3 shadow-sm">
+        <svg class="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <div>
+            <span class="font-semibold block">Laporan EOD Hari Ini Terverifikasi &amp; Terkunci</span>
+            <span class="text-xs text-slate-600 dark:text-zinc-400">
+                Disetujui oleh {{ $recap->verifiedBy?->full_name ?? 'Guru Pembimbing' }}. Data EOD dan transaksi hari ini sudah dikunci permanen dan tidak dapat diubah lagi.
+            </span>
+        </div>
+    </div>
+    @elseif($recap && $recap->is_closed)
     <div class="mb-6 p-4 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/25 text-blue-800 dark:text-blue-200 text-sm flex items-start gap-3 shadow-sm">
-        <svg class="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg class="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
         <div>
             <span class="font-semibold block">Laporan EOD Hari Ini Sudah Terkirim</span>
             <span class="text-xs text-blue-600 dark:text-blue-300">
                 Dikirim oleh {{ $recap->recordedBy?->full_name ?? 'Kasir' }} • Status: 
-                <strong>{{ $recap->verified_by ? 'Terverifikasi Guru (Disetujui)' : 'Menunggu Verifikasi Guru' }}</strong>.
-                Anda masih dapat memperbarui data jika terdapat revisi perhitungan fisik.
+                <strong>Menunggu Verifikasi Guru</strong>.
+                Anda masih dapat memperbarui data jika terdapat revisi perhitungan fisik sebelum diverifikasi Guru.
             </span>
         </div>
     </div>
     @endif
+
+    @php
+        $isEodLocked = $recap && $recap->verified_by !== null;
+    @endphp
 
     <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-200 dark:border-zinc-800 overflow-hidden mb-6">
         <div class="px-6 py-4 border-b border-gray-100 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800/50 flex items-center justify-between">
@@ -75,30 +91,30 @@
                     </div>
                     <div>
                         <label for="actual_bni_balance" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Sisa Saldo BNI Aktual (Sesuai mutasi rekening) <span class="text-red-500">*</span></label>
-                        <input type="number" step="any" min="0" name="actual_bni_balance" id="actual_bni_balance" required value="{{ old('actual_bni_balance', $recap?->bni_balance_remaining ?? $bniBalanceSystem) }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium" placeholder="Masukkan saldo akhir di m-banking">
+                        <input type="number" step="any" min="0" name="actual_bni_balance" id="actual_bni_balance" required {{ $isEodLocked ? 'disabled' : '' }} value="{{ old('actual_bni_balance', $recap?->bni_balance_remaining ?? $bniBalanceSystem) }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium disabled:opacity-60 disabled:cursor-not-allowed" placeholder="Masukkan saldo akhir di m-banking">
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                     <div>
                         <label for="actual_cash_amount" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Total Uang Tunai Fisik (Rp) <span class="text-red-500">*</span></label>
-                        <input type="number" step="any" min="0" name="actual_cash_amount" id="actual_cash_amount" required value="{{ old('actual_cash_amount', $recap?->cash_amount ?? $cashInSystem) }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium" placeholder="Hitung total uang fisik di laci">
+                        <input type="number" step="any" min="0" name="actual_cash_amount" id="actual_cash_amount" required {{ $isEodLocked ? 'disabled' : '' }} value="{{ old('actual_cash_amount', $recap?->cash_amount ?? $cashInSystem) }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium disabled:opacity-60 disabled:cursor-not-allowed" placeholder="Hitung total uang fisik di laci">
                         <span class="text-xs text-gray-400 dark:text-zinc-500 mt-1 block">Estimasi kas sistem: Rp {{ number_format($cashInSystem, 0, ',', '.') }}</span>
                     </div>
                     <div>
                         <label for="actual_stamp_count" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Sisa Materai Fisik (pcs) <span class="text-red-500">*</span></label>
-                        <input type="number" min="0" name="actual_stamp_count" id="actual_stamp_count" required value="{{ old('actual_stamp_count', $recap?->stamp_remaining_value ?? $stampsStock) }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium" placeholder="Hitung jumlah lembar materai">
+                        <input type="number" min="0" name="actual_stamp_count" id="actual_stamp_count" required {{ $isEodLocked ? 'disabled' : '' }} value="{{ old('actual_stamp_count', $recap?->stamp_remaining_value ?? $stampsStock) }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium disabled:opacity-60 disabled:cursor-not-allowed" placeholder="Hitung jumlah lembar materai">
                         <span class="text-xs text-gray-400 dark:text-zinc-500 mt-1 block">Sisa stok sistem: {{ $stampsStock }} pcs (valuasi modal @ Rp {{ number_format($stampCostPrice ?? 10000, 0, ',', '.') }}/pcs)</span>
                     </div>
                 </div>
 
                 <div class="mb-6">
                     <label for="notes" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Catatan Khusus (Jika ada selisih atau kendala)</label>
-                    <textarea name="notes" id="notes" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5" rows="3" placeholder="Tuliskan catatan selisih kas fisik vs sistem atau kendala transaksi...">{{ old('notes', $recap?->notes) }}</textarea>
+                    <textarea name="notes" id="notes" {{ $isEodLocked ? 'disabled' : '' }} class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 disabled:opacity-60 disabled:cursor-not-allowed" rows="3" placeholder="Tuliskan catatan selisih kas fisik vs sistem atau kendala transaksi...">{{ old('notes', $recap?->notes) }}</textarea>
                 </div>
 
                 <div class="p-4 bg-yellow-50 dark:bg-amber-500/10 rounded-lg border border-yellow-200 dark:border-amber-500/25 mb-6 flex items-start">
-                    <svg class="w-5 h-5 text-yellow-600 dark:text-amber-400 mr-2 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                    <svg class="w-5 h-5 text-yellow-600 dark:text-amber-400 mr-2 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                     <p class="text-sm text-yellow-800 dark:text-amber-200">
                         Pastikan semua data yang diinput sudah sesuai dengan fisik sebenarnya. Data rekap harian yang di-submit akan diverifikasi oleh Guru Pembimbing.
                     </p>
@@ -108,9 +124,15 @@
                     <a href="{{ route('kasir.dashboard') }}" class="text-gray-600 dark:text-zinc-200 bg-white dark:bg-zinc-800 hover:bg-gray-100 dark:hover:bg-zinc-700 border border-gray-300 dark:border-zinc-700 font-medium rounded-lg text-sm px-5 py-2.5 text-center transition-colors">
                         Kembali ke Dashboard
                     </a>
-                    <button type="submit" class="text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:outline-none focus:ring-orange-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center shadow-sm cursor-pointer">
-                        {{ $recap && $recap->is_closed ? 'Perbarui Laporan EOD' : 'Kirim Laporan EOD' }}
-                    </button>
+                    @if($isEodLocked)
+                        <button type="button" disabled class="text-slate-400 dark:text-zinc-500 bg-slate-200 dark:bg-zinc-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center cursor-not-allowed">
+                            Terkunci (Sudah Diverifikasi)
+                        </button>
+                    @else
+                        <button type="submit" class="text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:outline-none focus:ring-orange-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center shadow-sm cursor-pointer">
+                            {{ $recap && $recap->is_closed ? 'Perbarui Laporan EOD' : 'Kirim Laporan EOD' }}
+                        </button>
+                    @endif
                 </div>
             </form>
         </div>

@@ -22,6 +22,20 @@
 </div>
 @endif
 
+@if($isTodayEodVerified ?? false)
+<div class="mb-6 p-4 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 text-sm flex items-start gap-3 shadow-sm">
+    <svg class="w-5 h-5 text-slate-600 dark:text-zinc-300 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+    </svg>
+    <div>
+        <span class="font-bold block">Loket Hari Ini Sudah Tutup Buku &amp; Diverifikasi Guru</span>
+        <span class="text-xs text-slate-600 dark:text-zinc-400">
+            Laporan EOD tanggal ini telah disetujui oleh {{ $openingBalance?->verifiedBy?->full_name ?? 'Guru Pembimbing' }}. Input transaksi baru dan revisi EOD terkunci permanen.
+        </span>
+    </div>
+</div>
+@endif
+
 @if($errors->any())
 <div class="mb-6 p-4 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/25 text-red-700 dark:text-red-300 text-sm shadow-sm">
     <div class="flex items-center mb-1 font-medium">
@@ -289,7 +303,11 @@
                         <button type="reset" onclick="setTimeout(() => { const cr = document.getElementById('cash_received'); if (cr) cr.value = ''; syncTransactionType(); }, 50)" class="text-gray-600 dark:text-zinc-200 bg-white dark:bg-zinc-800 hover:bg-gray-100 dark:hover:bg-zinc-700 focus:ring-4 focus:outline-none focus:ring-gray-200 dark:focus:ring-zinc-700 rounded-lg border border-gray-200 dark:border-zinc-700 text-sm font-medium px-5 py-2.5 transition-colors cursor-pointer">
                             Batal
                         </button>
-                        @if(! $hasOpeningBalance)
+                        @if($isTodayEodVerified ?? false)
+                        <button type="button" disabled class="text-slate-400 dark:text-zinc-500 bg-slate-200 dark:bg-zinc-800 font-medium rounded-lg text-sm px-6 py-2.5 cursor-not-allowed">
+                            Loket Terkunci (EOD Terverifikasi)
+                        </button>
+                        @elseif(! $hasOpeningBalance)
                         <button type="button" onclick="openOpeningBalanceModal()" class="text-white bg-amber-600 hover:bg-amber-700 focus:ring-4 focus:outline-none focus:ring-amber-300 font-medium rounded-lg text-sm px-6 py-2.5 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
@@ -890,6 +908,13 @@
     async function validateTransaction(event) {
         if (isSubmitting) {
             return true;
+        }
+
+        const isEodVerified = {{ ($isTodayEodVerified ?? false) ? 'true' : 'false' }};
+        if (isEodVerified) {
+            alert('Loket hari ini sudah ditutup dan diverifikasi Guru. Transaksi baru tidak dapat diproses.');
+            event.preventDefault();
+            return false;
         }
 
         const hasOpening = {{ $hasOpeningBalance ? 'true' : 'false' }};

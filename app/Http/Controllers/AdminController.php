@@ -1039,11 +1039,17 @@ class AdminController extends Controller
             ->paginate(15)
             ->withQueryString();
 
+        $eodAudits = [];
+        foreach ($recaps as $recap) {
+            $eodAudits[$recap->id] = $recap->resolveExpectedAndDiscrepancy();
+        }
+
         $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
         $stampCostPrice = Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
 
         return view('admin.eod', [
             'recaps' => $recaps,
+            'eodAudits' => $eodAudits,
             'stampSellingPrice' => $stampSellingPrice,
             'stampCostPrice' => $stampCostPrice,
             'startDate' => $dateRange['start_date'],
@@ -1058,6 +1064,11 @@ class AdminController extends Controller
         $verificationStatus = $this->extractVerificationStatus($request);
 
         $recaps = $this->buildEodQuery($verificationStatus, $dateRange)->get();
+
+        $eodAudits = [];
+        foreach ($recaps as $recap) {
+            $eodAudits[$recap->id] = $recap->resolveExpectedAndDiscrepancy();
+        }
 
         $verifiedCount = $recaps->filter(fn (DailyRecap $recap) => $recap->verified_by !== null)->count();
         $pendingCount = $recaps->count() - $verifiedCount;
@@ -1086,15 +1097,20 @@ class AdminController extends Controller
                 'Saldo Awal BNI',
                 'Kasir EOD',
                 'Saldo BNI Aktual',
+                'Selisih BNI',
                 'Uang Kas Fisik',
+                'Selisih Kas',
                 'Sisa Materai (pcs)',
+                'Selisih Materai (pcs)',
                 'Total Valuasi',
                 'Status',
                 'Verifikator',
                 'Catatan',
             ];
 
-            $rows = $recaps->values()->map(static function (DailyRecap $recap, int $index): array {
+            $rows = $recaps->values()->map(static function (DailyRecap $recap, int $index) use ($eodAudits): array {
+                $audit = $eodAudits[$recap->id];
+
                 return [
                     $index + 1,
                     $recap->recap_date?->format('d/m/Y') ?? '-',
@@ -1102,8 +1118,11 @@ class AdminController extends Controller
                     $recap->opening_bni_balance !== null ? (float) $recap->opening_bni_balance : null,
                     $recap->recordedBy?->full_name ?? ($recap->is_closed ? 'Kasir Umum' : '-'),
                     $recap->bni_balance_remaining !== null ? (float) $recap->bni_balance_remaining : null,
+                    $audit['diff_bni'],
                     $recap->cash_amount !== null ? (float) $recap->cash_amount : null,
+                    $audit['diff_cash'],
                     $recap->stamp_remaining_value !== null ? (int) $recap->stamp_remaining_value : null,
+                    $audit['diff_stamp'],
                     $recap->total !== null ? (float) $recap->total : null,
                     $recap->verified_by ? 'Terverifikasi' : 'Menunggu Verifikasi',
                     $recap->verifiedBy?->full_name ?? '-',
@@ -1118,7 +1137,10 @@ class AdminController extends Controller
                 null,
                 'Menunggu: '.$pendingCount,
                 $latestRecap?->bni_balance_remaining !== null ? (float) $latestRecap->bni_balance_remaining : null,
+                null,
                 $latestRecap?->cash_amount !== null ? (float) $latestRecap->cash_amount : null,
+                null,
+                null,
                 null,
                 null,
                 '',
@@ -1132,8 +1154,8 @@ class AdminController extends Controller
                 $metadata,
                 $headers,
                 $rows,
-                [3, 5, 6, 8],
-                [0, 7],
+                [3, 5, 6, 7, 8, 11],
+                [0, 9, 10],
                 $totalRow,
             );
         }
@@ -1145,6 +1167,7 @@ class AdminController extends Controller
                 'reportTitle' => 'Laporan Rekonsiliasi Harian (End of Day)',
                 'metadata' => $metadata,
                 'recaps' => $recaps,
+                'eodAudits' => $eodAudits,
                 'summary' => [
                     'count' => $recaps->count(),
                     'verified_count' => $verifiedCount,

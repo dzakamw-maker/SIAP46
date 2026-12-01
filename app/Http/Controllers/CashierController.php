@@ -43,6 +43,7 @@ class CashierController extends Controller
             ->where('user_id', auth()->id())
             ->first();
         $hasAttendance = $todayAttendance !== null;
+        $isTodayEodVerified = $openingBalance !== null && $openingBalance->verified_by !== null;
         $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
 
         return view('cashier.dashboard', compact(
@@ -54,6 +55,7 @@ class CashierController extends Controller
             'suggestedBniBalance',
             'todayAttendance',
             'hasAttendance',
+            'isTodayEodVerified',
             'stampSellingPrice'
         ));
     }
@@ -131,6 +133,12 @@ class CashierController extends Controller
 
     public function storeOpeningBalance(Request $request): RedirectResponse
     {
+        if (DailyRecap::isLockedForDate(today())) {
+            return back()->withErrors([
+                'opening_bni_balance' => 'Loket hari ini sudah ditutup dan diverifikasi Guru. Saldo awal tidak dapat diubah.',
+            ]);
+        }
+
         $validated = $request->validate([
             'opening_bni_balance' => ['required', 'numeric', 'min:0'],
             'opening_cash_balance' => ['nullable', 'numeric', 'min:0'],
@@ -185,6 +193,12 @@ class CashierController extends Controller
 
     public function storeTransaction(Request $request): RedirectResponse
     {
+        if (DailyRecap::isLockedForDate(today())) {
+            return back()->withErrors([
+                'transaction_type_id' => 'Loket hari ini sudah ditutup dan diverifikasi Guru. Transaksi baru tidak dapat diproses.',
+            ])->withInput();
+        }
+
         $enforceGates = ! app()->runningUnitTests() || config('app.enforce_shift_gates', false);
 
         $hasOpening = DailyRecap::whereDate('recap_date', today())
@@ -468,39 +482,13 @@ class CashierController extends Controller
 
     public function eod(): View
     {
-        $recap = DailyRecap::with('openedBy')->whereDate('recap_date', today())->first();
+        $recap = DailyRecap::with(['openedBy', 'recordedBy', 'verifiedBy'])->whereDate('recap_date', today())->first();
         $hasOpeningBalance = $recap && $recap->opening_bni_balance !== null;
 
-        $openingBni = (float) ($recap?->opening_bni_balance ?? 0);
-        $openingCash = (float) ($recap?->opening_cash_balance ?? 0);
-
-        // Hitung saldo BNI sistem secara realtime
-        $latestBniTx = Transaction::whereDate('transaction_date', today())
-            ->whereNotNull('bni_balance_after')
-            ->latest('id')
-            ->first();
-
-        $bniBalanceSystem = $latestBniTx ? (float) $latestBniTx->bni_balance_after : $openingBni;
-
-        // Hitung kas fisik di laci kasir secara realtime
-        $todayTransactions = Transaction::with('transactionType')->whereDate('transaction_date', today())->get();
-        $cashInSystem = $openingCash;
-
-        foreach ($todayTransactions as $tx) {
-            $typeName = strtolower($tx->transactionType?->name ?? '');
-            $typeCode = strtolower($tx->transactionType?->code ?? '');
-            $isTarik = str_contains($typeName, 'tarik') || str_contains($typeCode, 'tarik');
-
-            if ($isTarik) {
-                // Tarik tunai: kasir mengeluarkan uang tunai (amount), tapi menerima biaya admin secara tunai
-                $cashInSystem += ((float) $tx->admin_fee - (float) $tx->amount);
-            } else {
-                // Transaksi lainnya: customer menyerahkan uang tunai (total_payment = amount + admin_fee)
-                $cashInSystem += (float) $tx->total_payment;
-            }
-        }
-
-        $stampsStock = StampDutyRecord::latest('id')->value('remaining_stock') ?? 0;
+        $systemBalances = DailyRecap::calculateSystemBalancesForDate(today(), $recap);
+        $bniBalanceSystem = $systemBalances['system_bni_balance'];
+        $cashInSystem = $systemBalances['system_cash_amount'];
+        $stampsStock = $systemBalances['system_stamp_count'];
         $stampCostPrice = Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
 
         return view('cashier.eod', compact(
@@ -515,6 +503,12 @@ class CashierController extends Controller
 
     public function storeEod(Request $request): RedirectResponse
     {
+        if (DailyRecap::isLockedForDate(today())) {
+            return back()->withErrors([
+                'actual_bni_balance' => 'Laporan EOD hari ini sudah diverifikasi oleh Guru dan terkunci permanen.',
+            ]);
+        }
+
         $validated = $request->validate([
             'actual_bni_balance' => ['required', 'numeric', 'min:0'],
             'actual_cash_amount' => ['required', 'numeric', 'min:0'],
@@ -529,6 +523,8 @@ class CashierController extends Controller
             'actual_stamp_count.integer' => 'Sisa materai fisik harus berupa bilangan bulat.',
         ]);
 
+        $systemBalances = DailyRecap::calculateSystemBalancesForDate(today());
+
         $bniActual = (float) $validated['actual_bni_balance'];
         $cashActual = (float) $validated['actual_cash_amount'];
         $stampCount = (int) $validated['actual_stamp_count'];
@@ -542,6 +538,9 @@ class CashierController extends Controller
                 'bni_balance_remaining' => $bniActual,
                 'cash_amount' => $cashActual,
                 'stamp_remaining_value' => $stampCount,
+                'system_bni_balance' => $systemBalances['system_bni_balance'],
+                'system_cash_amount' => $systemBalances['system_cash_amount'],
+                'system_stamp_count' => $systemBalances['system_stamp_count'],
                 'total' => $grandTotal,
                 'notes' => $validated['notes'] ?? null,
                 'recorded_by' => auth()->id(),

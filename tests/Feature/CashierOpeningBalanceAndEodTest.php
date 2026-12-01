@@ -232,4 +232,83 @@ class CashierOpeningBalanceAndEodTest extends TestCase
         // 1.000.000 + 100.000 + (10 * 9.500) = 1.195.000
         $this->assertEquals(1195000, (float) $recap->total);
     }
+
+    public function test_eod_stores_system_snapshots_and_locks_after_teacher_verification(): void
+    {
+        $cashier = $this->createCashierUser('kasir_lock', 'Kasir Lock');
+        $adminRole = Role::firstOrCreate(['name' => 'Admin']);
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Guru Verifikator',
+            'username' => 'guru_lock',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $type = TransactionType::where('code', 'setor_tunai_bni')->firstOrFail();
+
+        // Buka loket: BNI 5.000.000, Kas 500.000
+        $this->actingAs($cashier)->post(route('kasir.opening-balance.store'), [
+            'opening_bni_balance' => 5000000,
+            'opening_cash_balance' => 500000,
+        ]);
+
+        // Proses 1 transaksi setor 1.000.000 (+ admin 2.500 -> BNI sistem 4.000.000, Kas sistem 1.502.500)
+        $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '0123456789',
+            'customer_name' => 'Budi EOD',
+            'amount' => 1000000,
+        ]);
+
+        // Kasir kirim EOD dengan selisih kurang kas Rp 5.000 (aktual 1.497.500)
+        $this->actingAs($cashier)->post(route('kasir.eod.store'), [
+            'actual_bni_balance' => 4000000,
+            'actual_cash_amount' => 1497500,
+            'actual_stamp_count' => 0,
+            'notes' => 'Selisih kas kurang 5000',
+        ])->assertRedirect(route('kasir.eod'));
+
+        $recap = DailyRecap::whereDate('recap_date', today())->first();
+        $this->assertEquals(4000000, (float) $recap->system_bni_balance);
+        $this->assertEquals(1502500, (float) $recap->system_cash_amount);
+        $this->assertEquals(0, (int) $recap->system_stamp_count);
+
+        // Sebelum diverifikasi guru, kasir masih boleh revisi EOD
+        $this->actingAs($cashier)->post(route('kasir.eod.store'), [
+            'actual_bni_balance' => 4000000,
+            'actual_cash_amount' => 1502500,
+            'actual_stamp_count' => 0,
+            'notes' => 'Revisi uang laci ditemukan, klop',
+        ])->assertRedirect(route('kasir.eod'));
+
+        $recap->refresh();
+        $this->assertEquals(1502500, (float) $recap->cash_amount);
+
+        // Guru memverifikasi EOD
+        $this->actingAs($admin)->post(route('admin.eod.verify', $recap->id), [
+            'teacher_note' => 'Sudah klop',
+        ])->assertRedirect();
+
+        $recap->refresh();
+        $this->assertEquals($admin->id, $recap->verified_by);
+
+        // Setelah diverifikasi guru: transaksi baru dan revisi EOD ditolak
+        $blockedTx = $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '0123456780',
+            'customer_name' => 'Terlambat',
+            'amount' => 50000,
+        ]);
+        $blockedTx->assertSessionHasErrors(['transaction_type_id']);
+        $this->assertDatabaseCount('transactions', 1);
+
+        $blockedEod = $this->actingAs($cashier)->post(route('kasir.eod.store'), [
+            'actual_bni_balance' => 1000,
+            'actual_cash_amount' => 1000,
+            'actual_stamp_count' => 0,
+        ]);
+        $blockedEod->assertSessionHasErrors(['actual_bni_balance']);
+        $this->assertEquals(1502500, (float) $recap->fresh()->cash_amount);
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,9 @@ class DailyRecap extends Model
             'bni_balance_remaining' => 'decimal:2',
             'cash_amount' => 'decimal:2',
             'stamp_remaining_value' => 'decimal:2',
+            'system_bni_balance' => 'decimal:2',
+            'system_cash_amount' => 'decimal:2',
+            'system_stamp_count' => 'integer',
             'total' => 'decimal:2',
             'is_closed' => 'boolean',
         ];
@@ -49,5 +53,116 @@ class DailyRecap extends Model
         return static::whereDate('recap_date', today())
             ->whereNotNull('opening_bni_balance')
             ->first();
+    }
+
+    /**
+     * Menentukan apakah loket dan laporan EOD untuk tanggal tertentu sudah terkunci karena diverifikasi guru.
+     */
+    public static function isLockedForDate(?Carbon $date = null): bool
+    {
+        $targetDate = $date ?? today();
+
+        return static::whereDate('recap_date', $targetDate)
+            ->whereNotNull('verified_by')
+            ->exists();
+    }
+
+    /**
+     * Menghitung estimasi saldo BNI, kas fisik, dan sisa materai sistem pada tanggal tertentu.
+     *
+     * @return array{system_bni_balance: float, system_cash_amount: float, system_stamp_count: int}
+     */
+    public static function calculateSystemBalancesForDate(Carbon $date, ?self $recap = null): array
+    {
+        $recap ??= static::whereDate('recap_date', $date)->first();
+        $openingBni = (float) ($recap?->opening_bni_balance ?? 0);
+        $openingCash = (float) ($recap?->opening_cash_balance ?? 0);
+
+        $latestBniTx = Transaction::whereDate('transaction_date', $date)
+            ->whereNotNull('bni_balance_after')
+            ->latest('id')
+            ->first();
+
+        $bniBalanceSystem = $latestBniTx ? (float) $latestBniTx->bni_balance_after : $openingBni;
+
+        $dayTransactions = Transaction::with('transactionType')
+            ->whereDate('transaction_date', $date)
+            ->get();
+
+        $cashInSystem = $openingCash;
+
+        foreach ($dayTransactions as $tx) {
+            if ($tx->transactionType?->isTarikTunai()) {
+                $cashInSystem += ((float) $tx->admin_fee - (float) $tx->amount);
+            } else {
+                $cashInSystem += (float) $tx->total_payment;
+            }
+        }
+
+        $stampStock = StampDutyRecord::whereDate('record_date', '<=', $date)
+            ->orderByDesc('record_date')
+            ->orderByDesc('id')
+            ->value('remaining_stock') ?? 0;
+
+        return [
+            'system_bni_balance' => round($bniBalanceSystem, 2),
+            'system_cash_amount' => round($cashInSystem, 2),
+            'system_stamp_count' => (int) $stampStock,
+        ];
+    }
+
+    /**
+     * Mengembalikan posisi ekspektasi sistem serta selisih (aktual - sistem) untuk audit EOD.
+     *
+     * @return array{
+     *     system_bni_balance: float,
+     *     system_cash_amount: float,
+     *     system_stamp_count: int,
+     *     diff_bni: ?float,
+     *     diff_cash: ?float,
+     *     diff_stamp: ?int,
+     *     has_discrepancy: bool
+     * }
+     */
+    public function resolveExpectedAndDiscrepancy(): array
+    {
+        $hasSnapshot = $this->system_bni_balance !== null
+            && $this->system_cash_amount !== null
+            && $this->system_stamp_count !== null;
+
+        if ($hasSnapshot) {
+            $system = [
+                'system_bni_balance' => round((float) $this->system_bni_balance, 2),
+                'system_cash_amount' => round((float) $this->system_cash_amount, 2),
+                'system_stamp_count' => (int) $this->system_stamp_count,
+            ];
+        } else {
+            $targetDate = $this->recap_date ? Carbon::parse($this->recap_date) : today();
+            $system = static::calculateSystemBalancesForDate($targetDate, $this);
+        }
+
+        $diffBni = ($this->is_closed && $this->bni_balance_remaining !== null)
+            ? round((float) $this->bni_balance_remaining - $system['system_bni_balance'], 2)
+            : null;
+        $diffCash = ($this->is_closed && $this->cash_amount !== null)
+            ? round((float) $this->cash_amount - $system['system_cash_amount'], 2)
+            : null;
+        $diffStamp = ($this->is_closed && $this->stamp_remaining_value !== null)
+            ? ((int) $this->stamp_remaining_value - $system['system_stamp_count'])
+            : null;
+
+        $hasDiscrepancy = ($diffBni !== null && abs($diffBni) >= 0.01)
+            || ($diffCash !== null && abs($diffCash) >= 0.01)
+            || ($diffStamp !== null && $diffStamp !== 0);
+
+        return [
+            'system_bni_balance' => $system['system_bni_balance'],
+            'system_cash_amount' => $system['system_cash_amount'],
+            'system_stamp_count' => $system['system_stamp_count'],
+            'diff_bni' => $diffBni,
+            'diff_cash' => $diffCash,
+            'diff_stamp' => $diffStamp,
+            'has_discrepancy' => $hasDiscrepancy,
+        ];
     }
 }

@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\DailyRecap;
 use App\Models\Role;
 use App\Models\TransactionType;
 use App\Models\User;
+use App\Services\SimpleSpreadsheetReader;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -110,5 +112,54 @@ class AdminServiceAndEodVarianceTest extends TestCase
             'customer_name' => 'Pelanggan PDAM',
             'amount' => 50000,
         ])->assertSessionHasErrors(['transaction_type_id']);
+    }
+
+    public function test_admin_eod_page_and_exports_show_system_vs_actual_discrepancy(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_var', 'Guru Pembimbing');
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_var', 'Kasir Siswa');
+
+        DailyRecap::create([
+            'recap_date' => '2026-11-28',
+            'opening_bni_balance' => 10000000,
+            'opening_cash_balance' => 500000,
+            'bni_balance_remaining' => 10000000,
+            'cash_amount' => 495000,
+            'stamp_remaining_value' => 20,
+            'system_bni_balance' => 10000000,
+            'system_cash_amount' => 500000,
+            'system_stamp_count' => 20,
+            'total' => 10695000,
+            'opened_by' => $cashier->id,
+            'recorded_by' => $cashier->id,
+            'verified_by' => null,
+            'is_closed' => true,
+            'notes' => 'Selisih kurang kas 5rb',
+        ]);
+
+        $page = $this->actingAs($admin)->get(route('admin.eod'));
+        $page->assertOk();
+        $page->assertSee('Kas: -Rp 5.000');
+
+        $excel = $this->actingAs($admin)->get(route('admin.eod.export', ['format' => 'excel']));
+        $excel->assertOk();
+        $tempFile = tempnam(sys_get_temp_dir(), 'siap46_var_');
+        $this->assertNotFalse($tempFile);
+        try {
+            file_put_contents($tempFile, $excel->streamedContent());
+            $rows = SimpleSpreadsheetReader::readXlsx($tempFile);
+            $joined = implode("\n", array_map(static fn (array $r): string => implode(' | ', $r), $rows));
+            $this->assertStringContainsString('Selisih Kas', $joined);
+            $this->assertStringContainsString('-5000', $joined);
+        } finally {
+            if (is_string($tempFile) && file_exists($tempFile)) {
+                unlink($tempFile);
+            }
+        }
+
+        $pdf = $this->actingAs($admin)->get(route('admin.eod.export', ['format' => 'pdf']));
+        $pdf->assertOk();
+        $pdf->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
     }
 }

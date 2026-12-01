@@ -26,20 +26,27 @@
         <thead>
             <tr>
                 <th class="text-center" style="width: 3%;">No</th>
-                <th style="width: 8%;">Tanggal</th>
-                <th style="width: 10%;">Dibuka Oleh</th>
+                <th style="width: 7%;">Tanggal</th>
+                <th style="width: 9%;">Dibuka Oleh</th>
                 <th class="text-right" style="width: 9%;">Saldo Awal BNI</th>
-                <th style="width: 10%;">Kasir EOD</th>
-                <th class="text-right" style="width: 10%;">Saldo BNI Aktual</th>
+                <th style="width: 9%;">Kasir EOD</th>
+                <th class="text-right" style="width: 9%;">Saldo BNI Aktual</th>
                 <th class="text-right" style="width: 9%;">Kas Fisik</th>
                 <th class="text-center" style="width: 6%;">Materai</th>
-                <th class="text-right" style="width: 10%;">Total Valuasi</th>
-                <th style="width: 11%;">Status</th>
-                <th style="width: 14%;">Catatan</th>
+                <th style="width: 15%;">Selisih Audit</th>
+                <th class="text-right" style="width: 9%;">Total Valuasi</th>
+                <th style="width: 8%;">Status</th>
+                <th style="width: 7%;">Catatan</th>
             </tr>
         </thead>
         <tbody>
             @forelse($recaps as $index => $recap)
+                @php
+                    $audit = $eodAudits[$recap->id] ?? $recap->resolveExpectedAndDiscrepancy();
+                    $diffBni = $audit['diff_bni'];
+                    $diffCash = $audit['diff_cash'];
+                    $diffStamp = $audit['diff_stamp'];
+                @endphp
                 <tr>
                     <td class="text-center">{{ $index + 1 }}</td>
                     <td><strong>{{ $recap->recap_date?->format('d/m/Y') ?? '-' }}</strong></td>
@@ -62,6 +69,23 @@
                     <td class="text-center">
                         {{ $recap->stamp_remaining_value !== null ? number_format((int) $recap->stamp_remaining_value, 0, ',', '.').' pcs' : '-' }}
                     </td>
+                    <td>
+                        @if(! $recap->is_closed)
+                            <span class="muted">Loket Aktif</span>
+                        @elseif(! $audit['has_discrepancy'])
+                            <span class="badge-success">Klop (Rp 0)</span>
+                        @else
+                            @if($diffBni !== null && abs($diffBni) >= 0.01)
+                                <div>BNI: {{ $diffBni > 0 ? '+' : '-' }}Rp {{ number_format(abs($diffBni), 0, ',', '.') }}</div>
+                            @endif
+                            @if($diffCash !== null && abs($diffCash) >= 0.01)
+                                <div>Kas: {{ $diffCash > 0 ? '+' : '-' }}Rp {{ number_format(abs($diffCash), 0, ',', '.') }}</div>
+                            @endif
+                            @if($diffStamp !== null && $diffStamp !== 0)
+                                <div>Mtr: {{ $diffStamp > 0 ? '+' : '' }}{{ $diffStamp }} pcs</div>
+                            @endif
+                        @endif
+                    </td>
                     <td class="text-right">
                         {{ $recap->total !== null ? 'Rp '.number_format((float) $recap->total, 0, ',', '.') : '-' }}
                     </td>
@@ -77,7 +101,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="11" class="text-center">Tidak ada data rekap harian (EOD) yang sesuai dengan filter.</td>
+                    <td colspan="12" class="text-center">Tidak ada data rekap harian (EOD) yang sesuai dengan filter.</td>
                 </tr>
             @endforelse
         </tbody>
