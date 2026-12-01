@@ -57,9 +57,12 @@ class DatabaseSeeder extends Seeder
         ];
 
         $typeData = array_map(function ($t) {
+            $code = Str::slug($t, '_');
+
             return [
-                'code' => Str::slug($t, '_'),
+                'code' => $code,
                 'name' => $t,
+                'default_admin_fee' => TransactionType::defaultFeeForCode($code),
                 'is_active' => true,
                 'created_at' => now(),
                 'updated_at' => now(),

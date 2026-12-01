@@ -112,7 +112,7 @@ class CashierOpeningBalanceAndEodTest extends TestCase
         $cashier = $this->createCashierUser();
         $type = TransactionType::firstOrCreate(
             ['code' => 'transfer_bni'],
-            ['name' => 'Transfer BNI', 'is_active' => true]
+            ['name' => 'Transfer BNI', 'default_admin_fee' => 5000, 'is_active' => true]
         );
 
         // Buka loket dengan saldo awal 10.000.000

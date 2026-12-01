@@ -33,6 +33,9 @@ Route::middleware('auth')->group(function () {
             ->name('admin.eod.export');
         Route::post('/eod/{dailyRecap}/verify', [AdminController::class, 'verifyEod'])->name('admin.eod.verify');
         Route::post('/settings/stamp-prices', [AdminController::class, 'updateStampSettings'])->name('admin.settings.stamp-prices');
+        Route::get('/services', [AdminController::class, 'services'])->name('admin.services');
+        Route::post('/services', [AdminController::class, 'storeService'])->name('admin.services.store');
+        Route::put('/services/{transactionType}', [AdminController::class, 'updateService'])->name('admin.services.update');
         Route::get('/users/create', [AdminController::class, 'createUser'])->name('admin.users.create');
         Route::post('/users', [AdminController::class, 'storeUser'])->name('admin.users.store');
         Route::get('/users/template', [AdminController::class, 'downloadUserTemplate'])->name('admin.users.template');

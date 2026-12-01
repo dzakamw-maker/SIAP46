@@ -557,26 +557,42 @@ class CashierTransactionTest extends TestCase
         $response->assertSessionHasErrors(['customer_identifier']);
     }
 
-    public function test_transaction_with_omitted_admin_fee_defaults_to_zero(): void
+    public function test_transaction_applies_default_admin_fee_and_ignores_cashier_override(): void
     {
         $cashier = $this->createCashierUser();
-        $type = TransactionType::firstOrCreate(
-            ['code' => 'topup_dana'],
-            ['name' => 'TOPUP-DANA', 'is_active' => true]
-        );
+        $topupType = TransactionType::where('code', 'topup_dana')->firstOrFail();
+        $zeroFeeType = TransactionType::create([
+            'code' => 'layanan_bebas_admin',
+            'name' => 'Layanan Bebas Admin',
+            'default_admin_fee' => 0,
+            'is_active' => true,
+        ]);
 
+        // Mengirim admin_fee berbeda atau dikosongkan tetap memakai default master (Rp 2.000)
         $response = $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
-            'transaction_type_id' => $type->id,
+            'transaction_type_id' => $topupType->id,
             'customer_identifier' => '081234567890',
             'customer_name' => 'Pelanggan Dana',
             'amount' => 20000,
-            // admin_fee omitted
+            'admin_fee' => 500,
         ]);
 
         $response->assertRedirect(route('kasir.dashboard'));
         $transaction = Transaction::latest('id')->first();
-        $this->assertEquals(0, $transaction->admin_fee);
-        $this->assertEquals(20000, $transaction->total_payment);
+        $this->assertEquals(2000, (float) $transaction->admin_fee);
+        $this->assertEquals(22000, (float) $transaction->total_payment);
+
+        // Layanan dengan tarif default 0 menghasilkan admin_fee = 0
+        $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $zeroFeeType->id,
+            'customer_identifier' => '081234567891',
+            'customer_name' => 'Pelanggan Tanpa Admin',
+            'amount' => 30000,
+        ])->assertRedirect(route('kasir.dashboard'));
+
+        $zeroTx = Transaction::latest('id')->first();
+        $this->assertEquals(0, (float) $zeroTx->admin_fee);
+        $this->assertEquals(30000, (float) $zeroTx->total_payment);
     }
 
     public function test_materai_transaction_with_quantity_and_default_price(): void
@@ -616,7 +632,7 @@ class CashierTransactionTest extends TestCase
         $this->assertEquals(33000, $stampRecord->amount);
     }
 
-    public function test_materai_transaction_with_custom_price(): void
+    public function test_materai_transaction_ignores_cashier_custom_price_and_uses_admin_setting(): void
     {
         $cashier = $this->createCashierUser();
         $type = TransactionType::firstOrCreate(
@@ -641,8 +657,8 @@ class CashierTransactionTest extends TestCase
 
         $response->assertRedirect(route('kasir.dashboard'));
         $transaction = Transaction::latest('id')->first();
-        $this->assertEquals(24000, $transaction->amount);
-        $this->assertEquals(24000, $transaction->total_payment);
+        $this->assertEquals(22000, (float) $transaction->amount);
+        $this->assertEquals(22000, (float) $transaction->total_payment);
 
         $stampRecord = StampDutyRecord::latest('id')->first();
         $this->assertEquals(2, $stampRecord->quantity_sold);

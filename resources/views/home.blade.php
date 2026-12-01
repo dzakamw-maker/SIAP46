@@ -3,6 +3,14 @@
 @section('title', 'SIAP46 | Platform Kasir & Mini Bank Mitra Agen BNI 46 Sekolah')
 
 @section('content')
+@php
+    $activeTypes = $transactionTypes ?? collect();
+    $setorFee = (int) ($activeTypes->firstWhere('code', 'setor_tunai_bni')?->default_admin_fee ?? 2500);
+    $ewalletFee = (int) ($activeTypes->firstWhere('code', 'topup_dana')?->default_admin_fee ?? 2000);
+    $plnTokenFee = (int) ($activeTypes->firstWhere('code', 'pln_prepaid')?->default_admin_fee ?? 3000);
+    $tagihanFee = (int) ($activeTypes->firstWhere('code', 'bpjs')?->default_admin_fee ?? 2500);
+    $sppFee = (int) ($activeTypes->firstWhere('code', 'bayar_spp')?->default_admin_fee ?? 2500);
+@endphp
 <div class="min-h-screen flex flex-col bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans selection:bg-[#005e6a] selection:text-white antialiased transition-colors duration-200">
 
     <!-- Top Announcement Bar (Official BNI Agen46 Info) -->
@@ -305,9 +313,10 @@
 
                 <div class="pt-2 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-300">
                     <span class="text-slate-400 font-medium">Layanan Populer:</span>
-                    <span class="bg-[#005e6a] px-3 py-1 rounded-full border border-white/20 text-white font-semibold">Setor Tunai BNI (Rp 2.500)</span>
-                    <span class="bg-[#005e6a]/70 px-3 py-1 rounded-full border border-white/10 text-slate-200">Top Up DANA (Rp 2.000)</span>
-                    <span class="bg-[#005e6a]/70 px-3 py-1 rounded-full border border-white/10 text-slate-200">Token PLN (Rp 3.000)</span>
+                    <span class="bg-[#005e6a] px-3 py-1 rounded-full border border-white/20 text-white font-semibold">Setor Tunai BNI (Rp {{ number_format($setorFee, 0, ',', '.') }})</span>
+                    <span class="bg-[#005e6a]/70 px-3 py-1 rounded-full border border-white/10 text-slate-200">Top Up DANA (Rp {{ number_format($ewalletFee, 0, ',', '.') }})</span>
+                    <span class="bg-[#005e6a]/70 px-3 py-1 rounded-full border border-white/10 text-slate-200">Token PLN (Rp {{ number_format($plnTokenFee, 0, ',', '.') }})</span>
+                    <span class="bg-[#005e6a]/70 px-3 py-1 rounded-full border border-white/10 text-slate-200">Bayar SPP (Rp {{ number_format($sppFee, 0, ',', '.') }})</span>
                     <span class="bg-[#005e6a]/70 px-3 py-1 rounded-full border border-white/10 text-slate-200">Materai (Rp {{ number_format($stampSellingPrice ?? 11000, 0, ',', '.') }})</span>
                 </div>
             </div>
@@ -473,8 +482,8 @@
 
                 <div class="p-7 rounded-3xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition-colors space-y-3">
                     <div class="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-bold text-slate-900 dark:text-white">6</div>
-                    <h4 class="font-bold text-slate-900 dark:text-white text-lg">Bea Meterai Rp {{ number_format($stampSellingPrice ?? 11000, 0, ',', '.') }}</h4>
-                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Penyediaan materai fisik resmi untuk kelengkapan berkas PKL / magang siswa dan dokumen administrasi.</p>
+                    <h4 class="font-bold text-slate-900 dark:text-white text-lg">Bayar SPP &amp; Bea Meterai Rp {{ number_format($stampSellingPrice ?? 11000, 0, ',', '.') }}</h4>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Pembayaran SPP siswa melalui Virtual Account BNI (98844565 + NIS) dan penyediaan materai fisik resmi untuk berkas PKL maupun administrasi.</p>
                 </div>
 
             </div>
@@ -502,7 +511,7 @@
                         </div>
                         <h4 class="text-xl font-bold text-white">Layanan Perbankan BNI</h4>
                         <div class="flex items-baseline gap-1">
-                            <span class="text-3xl font-black text-white">Rp 2.500</span>
+                            <span class="text-3xl font-black text-white">Rp {{ number_format($setorFee, 0, ',', '.') }}</span>
                             <span class="text-xs text-slate-200">/ transaksi</span>
                         </div>
                         <p class="text-xs text-slate-100 leading-relaxed">Setor tunai ke rekening BNI atau tarik tunai via kartu debit resmi.</p>
@@ -510,7 +519,7 @@
                         <div class="pt-4 border-t border-white/20 space-y-2.5 text-xs text-white">
                             <div class="flex items-center gap-2"><span class="text-[#f15a23] font-black">✓</span> Setor Tunai Rekening BNI</div>
                             <div class="flex items-center gap-2"><span class="text-[#f15a23] font-black">✓</span> Tarik Tunai Kartu Debit BNI</div>
-                            <div class="flex items-center gap-2"><span class="text-[#f15a23] font-black">✓</span> Cetak Struk Bukti Fisik</div>
+                            <div class="flex items-center gap-2"><span class="text-[#f15a23] font-black">✓</span> Cetak Struk Bukti PDF</div>
                         </div>
                     </div>
                     <a href="#simulasi" class="w-full py-3 rounded-full text-center text-xs font-bold text-white bg-[#f15a23] hover:bg-[#d94814] transition-colors shadow-sm">
@@ -527,13 +536,13 @@
                         </div>
                         <h4 class="text-xl font-bold text-slate-900 dark:text-white">Dompet Digital & E-Wallet</h4>
                         <div class="flex items-baseline gap-1">
-                            <span class="text-3xl font-black text-slate-900 dark:text-white">Rp 2.000</span>
+                            <span class="text-3xl font-black text-slate-900 dark:text-white">Rp {{ number_format($ewalletFee, 0, ',', '.') }}</span>
                             <span class="text-xs text-slate-500 dark:text-slate-400">/ transaksi</span>
                         </div>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Top-up saldo DANA, ShopeePay, GoPay, dan OVO masuk seketika.</p>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Top-up saldo DANA, ShopeePay, GoPay, dan pulsa semua operator masuk seketika.</p>
                         
                         <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
-                            <div class="flex items-center gap-2"><span class="text-[#005e6a] dark:text-teal-400 font-black">✓</span> DANA, ShopeePay, GoPay, OVO</div>
+                            <div class="flex items-center gap-2"><span class="text-[#005e6a] dark:text-teal-400 font-black">✓</span> DANA, ShopeePay, GoPay</div>
                             <div class="flex items-center gap-2"><span class="text-[#005e6a] dark:text-teal-400 font-black">✓</span> Pulsa Semua Operator Seluler</div>
                             <div class="flex items-center gap-2"><span class="text-[#005e6a] dark:text-teal-400 font-black">✓</span> Saldo Masuk Hitungan Detik</div>
                         </div>
@@ -547,16 +556,16 @@
                 <div class="rounded-3xl p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between space-y-6">
                     <div class="space-y-4">
                         <div class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Kategori 03</div>
-                        <h4 class="text-xl font-bold text-slate-900 dark:text-white">Tagihan & Materai</h4>
+                        <h4 class="text-xl font-bold text-slate-900 dark:text-white">Tagihan, SPP &amp; Materai</h4>
                         <div class="flex items-baseline gap-1">
-                            <span class="text-3xl font-black text-slate-900 dark:text-white">Rp 2.500</span>
+                            <span class="text-3xl font-black text-slate-900 dark:text-white">Rp {{ number_format($tagihanFee, 0, ',', '.') }}</span>
                             <span class="text-xs text-slate-500 dark:text-slate-400">+ Materai {{ number_format($stampSellingPrice ?? 11000, 0, ',', '.') }}</span>
                         </div>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Pembayaran tagihan listrik PLN, BPJS, PDAM, dan pembelian materai.</p>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Pembayaran tagihan PLN, BPJS, PDAM, SPP sekolah, dan pembelian materai.</p>
                         
                         <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
-                            <div class="flex items-center gap-2"><span class="text-[#005e6a] dark:text-teal-400 font-black">✓</span> Token PLN & Pasca Bayar</div>
-                            <div class="flex items-center gap-2"><span class="text-[#005e6a] dark:text-teal-400 font-black">✓</span> Iuran BPJS Kesehatan</div>
+                            <div class="flex items-center gap-2"><span class="text-[#005e6a] dark:text-teal-400 font-black">✓</span> Token PLN, BPJS &amp; Bayar SPP</div>
+                            <div class="flex items-center gap-2"><span class="text-[#005e6a] dark:text-teal-400 font-black">✓</span> Tarif Resmi Terkelola Admin</div>
                             <div class="flex items-center gap-2"><span class="text-[#005e6a] dark:text-teal-400 font-black">✓</span> Materai Resmi Rp {{ number_format($stampSellingPrice ?? 11000, 0, ',', '.') }}</div>
                         </div>
                     </div>
@@ -586,14 +595,30 @@
                         <div>
                             <label for="serviceType" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">Pilih Layanan</label>
                             <select id="serviceType" onchange="updateSimulation()" class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm rounded-xl focus:ring-[#005e6a] dark:focus:ring-teal-500 focus:border-[#005e6a] dark:focus:border-teal-500 block p-3.5 font-medium">
-                                <option value="setor_bni" data-fee="2500" data-note="Layanan resmi Agen46. Bawa uang tunai & sebutkan 10 digit nomor rekening BNI tujuan.">Setor Tunai Rekening BNI (Agen46)</option>
-                                <option value="setor_antar_bank" data-fee="6500" data-note="Transfer ke bank lain (BCA, BRI, Mandiri) melalui jaringan BNI. Saldo masuk real-time.">Setor Tunai Antar Bank</option>
-                                <option value="tarik_bni" data-fee="3000" data-note="Tarik tunai lewat mesin EDC menggunakan kartu debit BNI Anda.">Tarik Tunai Kartu BNI</option>
-                                <option value="topup_ewallet" data-fee="2000" data-note="Tersedia untuk DANA, ShopeePay, GoPay, dan OVO. Cukup berikan nomor HP akun.">Top Up E-Wallet (DANA / ShopeePay / GoPay)</option>
-                                <option value="pln_token" data-fee="3000" data-note="Sebutkan ID Pelanggan PLN. 20 digit kode token langsung terbit di struk.">Token Listrik PLN (Prepaid)</option>
-                                <option value="bpjs" data-fee="2500" data-note="Pembayaran iuran BPJS Kesehatan per bulan. Bawa Nomor Kartu BPJS.">Iuran BPJS Kesehatan</option>
-                                <option value="materai" data-fee="0" data-price="{{ $stampSellingPrice ?? 11000 }}" data-note="Harga materai di loket Rp {{ number_format($stampSellingPrice ?? 11000, 0, ',', '.') }} / keping.">Materai Resmi Rp {{ number_format($stampSellingPrice ?? 11000, 0, ',', '.') }}</option>
-                                <option value="pulsa" data-fee="1500" data-note="Tersedia semua operator (Telkomsel, Indosat, XL, Tri, Smartfren).">Pulsa Seluler Semua Operator</option>
+                                @forelse($activeTypes as $serviceType)
+                                    @php
+                                        $isMateraiType = $serviceType->isMaterai();
+                                        $isTarikType = $serviceType->isTarikTunai();
+                                        $isSppType = $serviceType->isSpp();
+                                        $defaultNote = $serviceType->description ?: match (true) {
+                                            $isMateraiType => 'Harga materai di loket Rp '.number_format($stampSellingPrice ?? 11000, 0, ',', '.').' / keping.',
+                                            $isTarikType => 'Tarik tunai lewat mesin EDC menggunakan kartu debit BNI Anda.',
+                                            $isSppType => 'Pembayaran SPP sekolah via VA BNI (98844565 + NIS). Sebutkan NIS siswa.',
+                                            default => 'Layanan resmi Agen46 Sekolah. Siapkan identitas tujuan dan nominal transaksi.',
+                                        };
+                                    @endphp
+                                    <option
+                                        value="{{ $serviceType->code }}"
+                                        data-fee="{{ $isMateraiType ? 0 : (int) $serviceType->default_admin_fee }}"
+                                        data-note="{{ $defaultNote }}"
+                                        @if($isMateraiType) data-price="{{ $stampSellingPrice ?? 11000 }}" @endif
+                                    >
+                                        {{ $serviceType->name }}
+                                    </option>
+                                @empty
+                                    <option value="setor_tunai_bni" data-fee="2500" data-note="Layanan resmi Agen46. Bawa uang tunai & sebutkan nomor rekening BNI tujuan.">Setor Tunai BNI</option>
+                                    <option value="materai" data-fee="0" data-price="{{ $stampSellingPrice ?? 11000 }}" data-note="Harga materai di loket Rp {{ number_format($stampSellingPrice ?? 11000, 0, ',', '.') }} / keping.">Materai</option>
+                                @endforelse
                             </select>
                         </div>
 

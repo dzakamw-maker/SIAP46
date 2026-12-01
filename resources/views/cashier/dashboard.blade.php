@@ -132,8 +132,9 @@
                     @php
                         $selectedTypeId = old('transaction_type_id', request('transaction_type_id', $types->first()?->id));
                         $selectedTypeModel = $types->firstWhere('id', $selectedTypeId) ?? $types->first();
-                        $initialIsMaterai = $selectedTypeModel && (str_contains(strtolower($selectedTypeModel->code ?? ''), 'materai') || str_contains(strtolower($selectedTypeModel->code ?? ''), 'mtr') || str_contains(strtolower($selectedTypeModel->name ?? ''), 'materai'));
-                        $initialIsSpp = $selectedTypeModel && (str_contains(strtolower($selectedTypeModel->code ?? ''), 'spp') || str_contains(strtolower($selectedTypeModel->name ?? ''), 'spp'));
+                        $initialIsMaterai = $selectedTypeModel?->isMaterai() ?? false;
+                        $initialIsSpp = $selectedTypeModel?->isSpp() ?? false;
+                        $initialAdminFee = ($selectedTypeModel && ! $initialIsMaterai) ? (float) ($selectedTypeModel->default_admin_fee ?? 0) : 0;
                     @endphp
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
@@ -142,7 +143,13 @@
                             <label for="transaction_type_id" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Jenis Transaksi</label>
                             <select name="transaction_type_id" id="transaction_type_id" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 @error('transaction_type_id') border-red-500 @enderror" required>
                                 @foreach($types as $type)
-                                    <option value="{{ $type->id }}" data-code="{{ strtolower($type->code) }}" {{ $selectedTypeId == $type->id ? 'selected' : '' }}>
+                                    <option
+                                        value="{{ $type->id }}"
+                                        data-code="{{ strtolower($type->code) }}"
+                                        data-fee="{{ (float) ($type->default_admin_fee ?? 0) }}"
+                                        data-tarik="{{ $type->isTarikTunai() ? '1' : '0' }}"
+                                        {{ $selectedTypeId == $type->id ? 'selected' : '' }}
+                                    >
                                         {{ $type->name }}
                                     </option>
                                 @endforeach
@@ -201,8 +208,11 @@
                             @enderror
                         </div>
                         <div>
-                            <label for="admin_fee" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Biaya Admin (Rp)</label>
-                            <input type="number" name="admin_fee" id="admin_fee" value="{{ old('admin_fee') }}" min="0" step="any" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 @error('admin_fee') border-red-500 @enderror" placeholder="0">
+                            <label for="admin_fee" class="flex items-center justify-between mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">
+                                <span>Biaya Admin (Rp)</span>
+                                <span class="text-[11px] font-medium text-gray-500 dark:text-zinc-400 bg-gray-100 dark:bg-zinc-800 px-2 py-0.5 rounded">Tarif Admin</span>
+                            </label>
+                            <input type="number" name="admin_fee" id="admin_fee" value="{{ $initialAdminFee }}" min="0" step="any" readonly class="bg-gray-100 dark:bg-zinc-800/70 border border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 font-mono font-medium text-sm rounded-lg block w-full p-2.5 cursor-not-allowed @error('admin_fee') border-red-500 @enderror" placeholder="0">
                             @error('admin_fee')
                                 <p class="text-red-500 dark:text-red-400 text-xs mt-1">{{ $message }}</p>
                             @enderror
@@ -226,7 +236,7 @@
                                 <span>Harga Jual per pcs (Rp)</span>
                                 <span class="text-xs text-orange-600 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/15 border border-orange-200 dark:border-orange-500/30 px-1.5 py-0.5 rounded font-medium ml-1">Default Rp {{ number_format($stampSellingPrice ?? 11000, 0, ',', '.') }}</span>
                             </label>
-                            <input type="number" name="stamp_price" id="stamp_price" value="{{ old('stamp_price', $stampSellingPrice ?? 11000) }}" min="0" step="any" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 @error('stamp_price') border-red-500 @enderror" placeholder="{{ $stampSellingPrice ?? 11000 }}">
+                            <input type="number" name="stamp_price" id="stamp_price" value="{{ $stampSellingPrice ?? 11000 }}" min="0" step="any" readonly class="bg-gray-100 dark:bg-zinc-800/70 border border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 font-mono font-medium text-sm rounded-lg block w-full p-2.5 cursor-not-allowed @error('stamp_price') border-red-500 @enderror" placeholder="{{ $stampSellingPrice ?? 11000 }}">
                             @error('stamp_price')
                                 <p class="text-red-500 dark:text-red-400 text-xs mt-1">{{ $message }}</p>
                             @enderror
@@ -558,7 +568,7 @@
                 amountInput.value = total > 0 ? total : '';
             }
             if (adminFeeInput) {
-                adminFeeInput.value = '';
+                adminFeeInput.value = 0;
             }
         } else {
             const amount = parseFloat(amountInput.value) || 0;
@@ -719,6 +729,10 @@
 
             amountInput.setAttribute('required', 'required');
             if (stampQtyInput) stampQtyInput.removeAttribute('required');
+
+            if (adminFeeInput) {
+                adminFeeInput.value = selectedOption.getAttribute('data-fee') ?? 0;
+            }
 
             const sppPrefixAddon = document.getElementById('sppPrefixAddon');
             if (isSpp) {

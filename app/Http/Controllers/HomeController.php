@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Setting;
+use App\Models\TransactionType;
 use Illuminate\Contracts\View\View;
 
 class HomeController extends Controller
@@ -25,7 +26,8 @@ class HomeController extends Controller
         }
 
         $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
+        $transactionTypes = TransactionType::where('is_active', true)->orderBy('id')->get();
 
-        return view('home', compact('stampSellingPrice'));
+        return view('home', compact('stampSellingPrice', 'transactionTypes'));
     }
 }

@@ -206,15 +206,14 @@ class CashierController extends Controller
         }
 
         $selectedType = TransactionType::find($request->input('transaction_type_id'));
-        $isMaterai = $selectedType && (
-            in_array(strtolower($selectedType->code), ['materai', 'mtr'], true) ||
-            str_contains(strtolower($selectedType->code), 'materai') ||
-            str_contains(strtolower($selectedType->name), 'materai')
-        );
-        $isSpp = $selectedType && (
-            str_contains(strtolower($selectedType->code), 'spp') ||
-            str_contains(strtolower($selectedType->name), 'spp')
-        );
+        if ($selectedType && ! $selectedType->is_active) {
+            return back()->withErrors([
+                'transaction_type_id' => 'Layanan yang dipilih sedang dinonaktifkan oleh Admin.',
+            ])->withInput();
+        }
+
+        $isMaterai = $selectedType?->isMaterai() ?? false;
+        $isSpp = $selectedType?->isSpp() ?? false;
 
         $rules = [
             'transaction_type_id' => ['required', 'exists:transaction_types,id'],
@@ -223,8 +222,6 @@ class CashierController extends Controller
             'is_default' => ['nullable', 'in:0,1,true,false'],
             'amount' => [$isMaterai ? 'nullable' : 'required', 'numeric', 'min:0'],
             'stamp_quantity' => ['nullable', 'integer', 'min:1'],
-            'stamp_price' => ['nullable', 'numeric', 'min:0'],
-            'admin_fee' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:255'],
         ];
 
@@ -251,7 +248,6 @@ class CashierController extends Controller
 
         if ($isMaterai) {
             $quantityPurchased = $request->filled('stamp_quantity') ? (int) $request->input('stamp_quantity') : 1;
-            $stampPrice = $request->filled('stamp_price') ? (float) $request->input('stamp_price') : $defaultStampPrice;
 
             if ($stampsStock <= 0) {
                 return back()->withErrors(['transaction_type_id' => 'Stok materai habis! Transaksi tidak dapat diproses.'])->withInput();
@@ -267,7 +263,7 @@ class CashierController extends Controller
             $adminFee = 0.0;
         } else {
             $amount = (float) $validated['amount'];
-            $adminFee = (float) ($validated['admin_fee'] ?? 0);
+            $adminFee = (float) ($type->default_admin_fee ?? 0);
         }
 
         $customerName = trim($validated['customer_name']);
@@ -349,7 +345,7 @@ class CashierController extends Controller
                 }
             }
 
-            $isTarikTunai = str_contains(strtolower($type->code), 'tarik') || str_contains(strtolower($type->name), 'tarik');
+            $isTarikTunai = $type->isTarikTunai();
 
             $bniBalanceAfter = null;
             if ($currentBniBalance !== null) {
@@ -615,7 +611,11 @@ class CashierController extends Controller
     {
         TransactionType::firstOrCreate(
             ['code' => 'bayar_spp'],
-            ['name' => 'Bayar SPP', 'is_active' => true]
+            [
+                'name' => 'Bayar SPP',
+                'default_admin_fee' => TransactionType::defaultFeeForCode('bayar_spp'),
+                'is_active' => true,
+            ]
         );
     }
 }

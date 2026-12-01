@@ -18,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -1154,6 +1155,86 @@ class AdminController extends Controller
             ],
             'landscape',
         );
+    }
+
+    public function services(): View
+    {
+        $services = TransactionType::orderByDesc('is_active')
+            ->orderBy('name')
+            ->get();
+
+        $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
+
+        return view('admin.services', compact('services', 'stampSellingPrice'));
+    }
+
+    public function storeService(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'default_admin_fee' => ['required', 'numeric', 'min:0'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'is_active' => ['required', 'boolean'],
+        ], [
+            'name.required' => 'Nama layanan wajib diisi.',
+            'default_admin_fee.required' => 'Tarif biaya admin default wajib diisi.',
+            'default_admin_fee.numeric' => 'Tarif biaya admin harus berupa angka.',
+            'default_admin_fee.min' => 'Tarif biaya admin tidak boleh bernilai negatif.',
+        ]);
+
+        $baseCode = Str::slug($validated['name'], '_');
+        if ($baseCode === '') {
+            $baseCode = 'layanan';
+        }
+
+        $code = $baseCode;
+        $suffix = 2;
+        while (TransactionType::where('code', $code)->exists()) {
+            $code = $baseCode.'_'.$suffix;
+            $suffix++;
+        }
+
+        $service = new TransactionType([
+            'code' => $code,
+            'name' => trim($validated['name']),
+            'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
+            'is_active' => (bool) $validated['is_active'],
+        ]);
+
+        $service->default_admin_fee = $service->isMaterai()
+            ? 0
+            : (float) $validated['default_admin_fee'];
+        $service->save();
+
+        return redirect()->route('admin.services')->with('success', 'Layanan '.$service->name.' berhasil ditambahkan!');
+    }
+
+    public function updateService(Request $request, TransactionType $transactionType): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'default_admin_fee' => ['required', 'numeric', 'min:0'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'is_active' => ['required', 'boolean'],
+        ], [
+            'name.required' => 'Nama layanan wajib diisi.',
+            'default_admin_fee.required' => 'Tarif biaya admin default wajib diisi.',
+            'default_admin_fee.numeric' => 'Tarif biaya admin harus berupa angka.',
+            'default_admin_fee.min' => 'Tarif biaya admin tidak boleh bernilai negatif.',
+        ]);
+
+        $adminFee = $transactionType->isMaterai()
+            ? 0
+            : (float) $validated['default_admin_fee'];
+
+        $transactionType->update([
+            'name' => trim($validated['name']),
+            'default_admin_fee' => $adminFee,
+            'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
+            'is_active' => (bool) $validated['is_active'],
+        ]);
+
+        return redirect()->route('admin.services')->with('success', 'Layanan '.$transactionType->name.' berhasil diperbarui!');
     }
 
     public function updateStampSettings(Request $request): RedirectResponse
