@@ -164,7 +164,14 @@
                         </td>
                         <td class="px-4 py-3">{{ $user->username }}</td>
                         <td class="px-4 py-3">
-                            <span class="{{ ($user->role?->name ?? '') == 'Admin' ? 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300' : 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300' }} text-xs px-2.5 py-0.5 rounded">
+                            @php
+                                $roleBadge = match($user->role?->name) {
+                                    'Admin' => 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300',
+                                    'Guru' => 'bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300',
+                                    default => 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300',
+                                };
+                            @endphp
+                            <span class="{{ $roleBadge }} text-xs px-2.5 py-0.5 rounded font-medium">
                                 {{ $user->role?->name ?? '-' }}
                             </span>
                         </td>

@@ -39,6 +39,33 @@ class AdminFinanceAndCustomersTest extends TestCase
         ]);
     }
 
+    public function test_guru_can_access_admin_panel_while_kasir_is_blocked_and_guru_cannot_alter_admin_accounts(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_main');
+        $guru = $this->createUserWithRole('Guru', 'guru_pembimbing');
+        $kasir = $this->createUserWithRole('Kasir', 'kasir_denied');
+        $guruRole = Role::where('name', 'Guru')->first();
+
+        $this->actingAs($kasir)->get(route('admin.finance'))->assertStatus(403);
+
+        $this->actingAs($guru)->get(route('admin.dashboard'))->assertStatus(200);
+        $this->actingAs($guru)->get(route('admin.finance'))->assertStatus(200);
+        $this->actingAs($guru)->get(route('admin.stamps'))->assertStatus(200);
+        $this->actingAs($guru)->get(route('admin.customers'))->assertStatus(200);
+
+        $updateAttempt = $this->actingAs($guru)->put(route('admin.users.update', $admin->id), [
+            'full_name' => $admin->full_name,
+            'username' => $admin->username,
+            'role_id' => $guruRole->id,
+            'is_active' => 1,
+        ]);
+        $updateAttempt->assertSessionHasErrors('role_id');
+
+        $deletePageAttempt = $this->actingAs($guru)->get(route('admin.users.delete', $admin->id));
+        $deletePageAttempt->assertRedirect(route('admin.users'));
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
     public function test_admin_dashboard_uses_dynamic_cashier_quota_setting(): void
     {
         $admin = $this->createUserWithRole('Admin', 'admin_quota');

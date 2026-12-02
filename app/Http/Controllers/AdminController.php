@@ -585,6 +585,10 @@ class AdminController extends Controller
             'password.min' => 'Password minimal harus 6 karakter.',
         ]);
 
+        if ($this->isNonAdminAssigningAdminRole((int) $validated['role_id'])) {
+            return back()->withErrors(['role_id' => 'Hanya akun Admin yang dapat membuat user dengan role Admin.'])->withInput();
+        }
+
         User::create($validated);
 
         return redirect()->route('admin.users')->with('success', 'User '.$validated['full_name'].' berhasil ditambahkan!');
@@ -1002,9 +1006,13 @@ class AdminController extends Controller
             'password.min' => 'Password minimal harus 6 karakter.',
         ]);
 
-        // Cegah perubahan yang membahayakan jika user ini satu-satunya Admin tersisa
+        // Cegah perubahan yang membahayakan jika user ini Admin, non-Admin menaikkan role ke Admin, atau satu-satunya Admin tersisa
         $user->loadMissing('role');
         if ($user->role && $user->role->name === 'Admin') {
+            if (auth()->user()?->role?->name !== 'Admin') {
+                return back()->withErrors(['role_id' => 'Hanya akun Admin yang dapat mengubah data atau hak akses sesama Admin.'])->withInput();
+            }
+
             $totalAdmin = User::whereRelation('role', 'name', 'Admin')->count();
             if ($totalAdmin <= 1) {
                 $adminRole = Role::where('name', 'Admin')->first();
@@ -1016,6 +1024,8 @@ class AdminController extends Controller
                     return back()->withErrors(['is_active' => 'Tidak dapat menonaktifkan satu-satunya Admin yang tersisa di sistem.'])->withInput();
                 }
             }
+        } elseif ($this->isNonAdminAssigningAdminRole((int) $validated['role_id'])) {
+            return back()->withErrors(['role_id' => 'Hanya akun Admin yang dapat menetapkan role Admin.'])->withInput();
         }
 
         if (empty($validated['password'])) {
@@ -1029,18 +1039,8 @@ class AdminController extends Controller
 
     public function deleteUser(User $user): View|RedirectResponse
     {
-        // 1. Cegah menghapus akun yang sedang digunakan (diri sendiri)
-        if ($user->id === auth()->id()) {
-            return redirect()->route('admin.users')->with('error', 'Anda tidak dapat menghapus akun Anda sendiri demi keamanan sistem.');
-        }
-
-        // 2. Cegah menghapus jika merupakan satu-satunya Admin
-        $user->loadMissing('role');
-        if ($user->role && $user->role->name === 'Admin') {
-            $totalAdmin = User::whereRelation('role', 'name', 'Admin')->count();
-            if ($totalAdmin <= 1) {
-                return redirect()->route('admin.users')->with('error', 'Tidak dapat menghapus user ini karena merupakan satu-satunya Admin yang tersisa di sistem.');
-            }
+        if ($blockedRedirect = $this->ensureCanDeleteUser($user)) {
+            return $blockedRedirect;
         }
 
         return view('admin.users-delete', compact('user'));
@@ -1048,18 +1048,8 @@ class AdminController extends Controller
 
     public function destroyUser(User $user): RedirectResponse
     {
-        // 1. Cegah menghapus akun yang sedang digunakan (diri sendiri)
-        if ($user->id === auth()->id()) {
-            return redirect()->route('admin.users')->with('error', 'Anda tidak dapat menghapus akun Anda sendiri demi keamanan sistem.');
-        }
-
-        // 2. Cegah menghapus jika merupakan satu-satunya Admin
-        $user->loadMissing('role');
-        if ($user->role && $user->role->name === 'Admin') {
-            $totalAdmin = User::whereRelation('role', 'name', 'Admin')->count();
-            if ($totalAdmin <= 1) {
-                return redirect()->route('admin.users')->with('error', 'Tidak dapat menghapus user ini karena merupakan satu-satunya Admin yang tersisa di sistem.');
-            }
+        if ($blockedRedirect = $this->ensureCanDeleteUser($user)) {
+            return $blockedRedirect;
         }
 
         $fullName = $user->full_name;
@@ -1531,6 +1521,36 @@ class AdminController extends Controller
             'Dicetak Oleh' => auth()->user()?->full_name ?? 'Administrator',
             'Waktu Cetak' => now()->format('d/m/Y H:i').' '.$timezoneLabel,
         ];
+    }
+
+    private function isNonAdminAssigningAdminRole(int $roleId): bool
+    {
+        if (auth()->user()?->role?->name === 'Admin') {
+            return false;
+        }
+
+        return Role::where('id', $roleId)->value('name') === 'Admin';
+    }
+
+    private function ensureCanDeleteUser(User $user): ?RedirectResponse
+    {
+        if ($user->id === auth()->id()) {
+            return redirect()->route('admin.users')->with('error', 'Anda tidak dapat menghapus akun Anda sendiri demi keamanan sistem.');
+        }
+
+        $user->loadMissing('role');
+        if ($user->role && $user->role->name === 'Admin') {
+            if (auth()->user()?->role?->name !== 'Admin') {
+                return redirect()->route('admin.users')->with('error', 'Hanya akun Admin yang dapat menghapus akun dengan role Admin.');
+            }
+
+            $totalAdmin = User::whereRelation('role', 'name', 'Admin')->count();
+            if ($totalAdmin <= 1) {
+                return redirect()->route('admin.users')->with('error', 'Tidak dapat menghapus user ini karena merupakan satu-satunya Admin yang tersisa di sistem.');
+            }
+        }
+
+        return null;
     }
 
     public function finance(Request $request, FinanceReportService $financeReport): View

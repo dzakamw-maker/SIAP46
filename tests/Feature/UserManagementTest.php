@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -556,5 +557,55 @@ class UserManagementTest extends TestCase
         $this->assertInstanceOf(LengthAwarePaginator::class, $users);
         $this->assertEquals(20, $users->perPage());
         $this->assertEquals(26, $users->total());
+    }
+    public function test_guru_cannot_create_admin_user_or_promote_to_admin(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $guruRole = Role::create(['name' => 'Guru']);
+        $kasirRole = Role::create(['name' => 'Kasir']);
+
+        $guru = User::create([
+            'role_id' => $guruRole->id,
+            'full_name' => 'Guru Pembimbing',
+            'username' => 'guru_only',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $kasir = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Siswa',
+            'username' => 'kasir_biasa',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $createResp = $this->actingAs($guru)->post(route('admin.users.store'), [
+            'full_name' => 'Admin Ilegal',
+            'username' => 'admin_ilegal',
+            'role_id' => $adminRole->id,
+            'password' => 'secret123',
+            'is_active' => 1,
+        ]);
+        $createResp->assertSessionHasErrors('role_id');
+        $this->assertDatabaseMissing('users', ['username' => 'admin_ilegal']);
+
+        $promoteResp = $this->actingAs($guru)->put(route('admin.users.update', $kasir->id), [
+            'full_name' => $kasir->full_name,
+            'username' => $kasir->username,
+            'role_id' => $adminRole->id,
+            'is_active' => 1,
+        ]);
+        $promoteResp->assertSessionHasErrors('role_id');
+        $this->assertSame($kasirRole->id, $kasir->fresh()->role_id);
+    }
+
+    public function test_database_seeder_ensures_guru_role_exists(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertDatabaseHas('roles', ['name' => 'Admin']);
+        $this->assertDatabaseHas('roles', ['name' => 'Guru']);
+        $this->assertDatabaseHas('roles', ['name' => 'Kasir']);
     }
 }

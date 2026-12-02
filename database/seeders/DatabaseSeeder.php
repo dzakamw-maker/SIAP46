@@ -23,6 +23,11 @@ class DatabaseSeeder extends Seeder
             ['description' => 'Administrator / Guru']
         );
 
+        Role::firstOrCreate(
+            ['name' => 'Guru'],
+            ['description' => 'Guru Pembimbing Teaching Factory']
+        );
+
         $kasirRole = Role::firstOrCreate(
             ['name' => 'Kasir'],
             ['description' => 'Siswa / Kasir BNI']

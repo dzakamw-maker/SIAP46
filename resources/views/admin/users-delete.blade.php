@@ -37,7 +37,14 @@
             </div>
             <div class="flex justify-between items-center text-sm py-1 border-b border-gray-200/60 dark:border-zinc-700">
                 <span class="text-gray-500 dark:text-zinc-400 font-medium">Role</span>
-                <span class="{{ $user->role && $user->role->name == 'Admin' ? 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300' : 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300' }} text-xs px-2.5 py-0.5 rounded font-medium">
+                @php
+                    $roleBadge = match($user->role?->name) {
+                        'Admin' => 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300',
+                        'Guru' => 'bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300',
+                        default => 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300',
+                    };
+                @endphp
+                <span class="{{ $roleBadge }} text-xs px-2.5 py-0.5 rounded font-medium">
                     {{ $user->role->name ?? '-' }}
                 </span>
             </div>

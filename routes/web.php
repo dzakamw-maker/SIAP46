@@ -14,8 +14,8 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\CashierController;
 
 Route::middleware('auth')->group(function () {
-    // Admin Routes
-    Route::prefix('admin')->middleware('role:Admin')->group(function () {
+    // Admin & Guru Routes
+    Route::prefix('admin')->middleware('role:Admin,Guru')->group(function () {
         Route::get('/', [AdminController::class, 'dashboard'])->name('admin.dashboard');
         Route::get('/transactions', [AdminController::class, 'transactions'])->name('admin.transactions');
         Route::get('/transactions/export/{format}', [AdminController::class, 'exportTransactions'])
