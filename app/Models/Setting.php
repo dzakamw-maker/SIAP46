@@ -12,6 +12,8 @@ class Setting extends Model
 
     public const STAMP_COST_PRICE = 'stamp_cost_price';
 
+    public const MAX_DAILY_CASHIERS = 'max_daily_cashiers';
+
     /**
      * Ambil nilai integer dari pengaturan sistem, atau kembalikan default jika belum tersimpan.
      */

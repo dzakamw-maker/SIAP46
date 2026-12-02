@@ -35,7 +35,7 @@ class AdminController extends Controller
         $latestBniRecap = DailyRecap::latest('recap_date')->first();
         $latestBniBalance = (float) ($latestBniRecap?->bni_balance_remaining ?? 0);
 
-        $maxCashiersCount = 3;
+        $maxCashiersCount = max(1, Setting::getInt(Setting::MAX_DAILY_CASHIERS, 3));
         $totalCashiersCount = $maxCashiersCount;
         $presentCashiersCount = min($maxCashiersCount, StaffAttendance::whereDate('attendance_date', $today)->distinct('user_id')->count('user_id'));
 
@@ -303,15 +303,34 @@ class AdminController extends Controller
             ->withQueryString();
 
         $cashiers = User::orderBy('full_name')->get(['id', 'full_name', 'class_group']);
+        $maxCashiersCount = max(1, Setting::getInt(Setting::MAX_DAILY_CASHIERS, 3));
 
         return view('admin.attendance', [
             'attendances' => $attendances,
             'cashiers' => $cashiers,
+            'maxCashiersCount' => $maxCashiersCount,
             'startDate' => $dateRange['start_date'],
             'endDate' => $dateRange['end_date'],
             'selectedCashierId' => $filters['cashier_id'],
             'search' => $filters['search'],
         ]);
+    }
+
+    public function updateCashierQuota(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'max_daily_cashiers' => ['required', 'integer', 'min:1', 'max:20'],
+        ], [
+            'max_daily_cashiers.required' => 'Target jumlah kasir harian wajib diisi.',
+            'max_daily_cashiers.integer' => 'Target kasir harian harus berupa angka bulat.',
+            'max_daily_cashiers.min' => 'Target kasir harian minimal 1 siswa.',
+            'max_daily_cashiers.max' => 'Target kasir harian maksimal 20 siswa.',
+        ]);
+
+        Setting::setValue(Setting::MAX_DAILY_CASHIERS, (string) $validated['max_daily_cashiers']);
+
+        return redirect()->route('admin.attendance')
+            ->with('success', 'Target kasir harian berhasil diperbarui menjadi '.$validated['max_daily_cashiers'].' siswa.');
     }
 
     public function exportAttendance(Request $request, string $format, ReportExportService $exporter): StreamedResponse|Response

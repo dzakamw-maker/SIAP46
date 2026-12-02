@@ -100,6 +100,22 @@
     />
 </div>
 
+<div class="mb-4 p-4 rounded-xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
+    <div>
+        <h3 class="text-sm font-semibold text-gray-800 dark:text-zinc-100">Pengaturan Kuota / Target Kasir Harian</h3>
+        <p class="text-xs text-gray-500 dark:text-zinc-400">Menentukan pembagi indikator kehadiran kasir pada Dashboard Admin (saat ini: <strong>{{ $maxCashiersCount ?? 3 }} siswa</strong>).</p>
+    </div>
+    <form method="POST" action="{{ route('admin.settings.max-cashiers') }}" class="flex items-center gap-2">
+        @csrf
+        <label for="max_daily_cashiers" class="text-xs font-medium text-gray-600 dark:text-zinc-300">Target Siswa:</label>
+        <input type="number" id="max_daily_cashiers" name="max_daily_cashiers" min="1" max="20" value="{{ old('max_daily_cashiers', $maxCashiersCount ?? 3) }}" required
+            class="w-20 py-1.5 px-2.5 text-sm bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 font-mono text-center">
+        <button type="submit" class="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer">
+            Simpan Kuota
+        </button>
+    </form>
+</div>
+
 @if($hasActiveFilter)
 <div class="mb-3 text-xs text-gray-500 dark:text-zinc-400 flex flex-wrap items-center justify-between gap-2">
     <span>Menampilkan <strong>{{ $attendances->total() }}</strong> catatan presensi sesuai filter aktif.</span>
