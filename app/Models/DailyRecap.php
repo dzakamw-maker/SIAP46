@@ -78,26 +78,41 @@ class DailyRecap extends Model
         $openingBni = (float) ($recap?->opening_bni_balance ?? 0);
         $openingCash = (float) ($recap?->opening_cash_balance ?? 0);
 
-        $latestBniTx = Transaction::whereDate('transaction_date', $date)
-            ->whereNotNull('bni_balance_after')
-            ->latest('id')
-            ->first();
-
-        $bniBalanceSystem = $latestBniTx ? (float) $latestBniTx->bni_balance_after : $openingBni;
-
         $dayTransactions = Transaction::with('transactionType')
             ->whereDate('transaction_date', $date)
             ->get();
 
+        $txBniNet = 0.0;
         $cashInSystem = $openingCash;
 
         foreach ($dayTransactions as $tx) {
-            if ($tx->transactionType?->isTarikTunai()) {
+            $type = $tx->transactionType;
+            if ($type?->isTarikTunai()) {
+                $txBniNet += (float) $tx->amount;
                 $cashInSystem += ((float) $tx->admin_fee - (float) $tx->amount);
             } else {
+                if (! $type?->isMaterai()) {
+                    $txBniNet -= (float) $tx->amount;
+                }
                 $cashInSystem += (float) $tx->total_payment;
             }
         }
+
+        $mutationTotals = BalanceMutation::whereDate('mutation_date', $date)
+            ->selectRaw('COALESCE(SUM(bni_delta), 0) as bni_sum, COALESCE(SUM(cash_delta), 0) as cash_sum')
+            ->first();
+
+        $mutationBni = (float) ($mutationTotals->bni_sum ?? 0);
+        $mutationCash = (float) ($mutationTotals->cash_sum ?? 0);
+
+        if ($recap && $recap->opening_bni_balance !== null) {
+            $bniBalanceSystem = $openingBni + $txBniNet + $mutationBni;
+        } else {
+            $latestBniTx = $dayTransactions->whereNotNull('bni_balance_after')->sortByDesc('id')->first();
+            $bniBalanceSystem = ($latestBniTx ? (float) $latestBniTx->bni_balance_after : 0.0) + $mutationBni;
+        }
+
+        $cashInSystem += $mutationCash;
 
         $stampStock = StampDutyRecord::whereDate('record_date', '<=', $date)
             ->orderByDesc('record_date')

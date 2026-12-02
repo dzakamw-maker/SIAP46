@@ -339,4 +339,27 @@ class CashierOpeningBalanceAndEodTest extends TestCase
         $this->assertSame('2026-12-01 15:30:00', $attendance->checked_out_at?->format('Y-m-d H:i:s'));
         $this->assertSame('7j 45m', $attendance->formattedShiftDuration());
     }
+
+    public function test_cashier_cannot_reopen_loket_once_opening_balance_is_recorded_for_today(): void
+    {
+        $cashier = $this->createCashierUser('kasir_dup_open', 'Kasir Buka Sekali');
+
+        $this->actingAs($cashier)->post(route('kasir.opening-balance.store'), [
+            'opening_bni_balance' => 4000000,
+            'opening_cash_balance' => 300000,
+        ])->assertRedirect(route('kasir.dashboard'));
+
+        $recap = DailyRecap::whereDate('recap_date', today())->firstOrFail();
+        $recap->update(['bni_balance_remaining' => 3500000]);
+
+        $secondAttempt = $this->actingAs($cashier)->post(route('kasir.opening-balance.store'), [
+            'opening_bni_balance' => 9000000,
+            'opening_cash_balance' => 100000,
+        ]);
+
+        $secondAttempt->assertSessionHasErrors('opening_bni_balance');
+        $recap->refresh();
+        $this->assertEquals(4000000.0, (float) $recap->opening_bni_balance);
+        $this->assertEquals(3500000.0, (float) $recap->bni_balance_remaining);
+    }
 }

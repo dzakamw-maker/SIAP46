@@ -375,6 +375,70 @@
 
     <!-- Info Sidebar & Transaksi Terakhir -->
     <div class="col-span-1 space-y-6">
+        <!-- Posisi Saldo Loket (Real-Time) -->
+        <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-200 dark:border-zinc-800 p-5">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="text-sm font-medium text-gray-500 dark:text-zinc-400">Posisi Saldo Loket (Live)</h3>
+                @if(! $hasOpeningBalance)
+                    <span class="text-xs text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 font-medium px-2 py-0.5 rounded-full">Belum Dibuka</span>
+                @elseif(($liveBniBalance ?? 0) <= 0)
+                    <span class="text-xs text-red-600 dark:text-red-300 bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 font-medium px-2 py-0.5 rounded-full">Saldo Kosong</span>
+                @elseif(($liveBniBalance ?? 0) < 500000)
+                    <span class="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 font-medium px-2 py-0.5 rounded-full">Saldo Menipis</span>
+                @else
+                    <span class="text-xs text-green-600 dark:text-emerald-300 bg-green-50 dark:bg-emerald-500/15 border border-green-200 dark:border-emerald-500/30 font-medium px-2 py-0.5 rounded-full">Aman</span>
+                @endif
+            </div>
+
+            @if($hasOpeningBalance)
+                <div class="space-y-3">
+                    <div class="p-3 rounded-lg bg-orange-50/70 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-500/20">
+                        <span class="text-[11px] font-medium text-gray-500 dark:text-zinc-400 block">Sisa Saldo BNI</span>
+                        <span class="text-xl font-bold font-mono text-gray-900 dark:text-zinc-100">
+                            Rp {{ number_format($liveBniBalance ?? 0, 0, ',', '.') }}
+                        </span>
+                    </div>
+                    <div class="p-3 rounded-lg bg-gray-50 dark:bg-zinc-800/70 border border-gray-200 dark:border-zinc-700">
+                        <span class="text-[11px] font-medium text-gray-500 dark:text-zinc-400 block">Estimasi Kas Laci</span>
+                        <span class="text-lg font-bold font-mono text-gray-800 dark:text-zinc-100">
+                            Rp {{ number_format($liveCashBalance ?? 0, 0, ',', '.') }}
+                        </span>
+                    </div>
+                </div>
+
+                @if(! ($isTodayEodVerified ?? false))
+                    <button type="button" onclick="openMutationModal()" class="mt-3 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/15 hover:bg-orange-100 dark:hover:bg-orange-500/25 border border-orange-200 dark:border-orange-500/30 rounded-lg transition-colors cursor-pointer">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                        </svg>
+                        Catat Mutasi / Top-Up Modal
+                    </button>
+                @endif
+
+                @if($todayMutations->isNotEmpty())
+                    <div class="mt-4 pt-3 border-t border-gray-100 dark:border-zinc-800">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-zinc-500 block mb-2">Mutasi Hari Ini ({{ $todayMutations->count() }})</span>
+                        <div class="space-y-2 max-h-36 overflow-y-auto">
+                            @foreach($todayMutations as $mut)
+                                <div class="text-xs flex items-start justify-between gap-2 p-2 rounded-lg bg-gray-50 dark:bg-zinc-800/60">
+                                    <div class="min-w-0">
+                                        <span class="font-medium text-gray-700 dark:text-zinc-200 block truncate">{{ $mut->typeLabel() }}</span>
+                                        <span class="text-[11px] text-gray-400 dark:text-zinc-500">{{ $mut->created_at?->format('H:i') }}{{ $mut->notes ? ' • '.$mut->notes : '' }}</span>
+                                    </div>
+                                    <span class="font-bold font-mono text-orange-600 dark:text-orange-400 shrink-0">Rp {{ number_format($mut->amount, 0, ',', '.') }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            @else
+                <p class="text-xs text-gray-500 dark:text-zinc-400 mb-3">Input saldo awal pembukaan loket terlebih dahulu untuk memantau saldo BNI dan kas laci secara real-time.</p>
+                <button type="button" onclick="openOpeningBalanceModal()" class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors cursor-pointer">
+                    Buka Loket Sekarang
+                </button>
+            @endif
+        </div>
+
         <!-- Status Stok Materai -->
         <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-200 dark:border-zinc-800 p-5">
             <h3 class="text-sm font-medium text-gray-500 dark:text-zinc-400 mb-1">Status Stok Materai</h3>
@@ -697,6 +761,75 @@
     </div>
 </div>
 @endif
+
+<!-- Modal Catat Mutasi Modal -->
+<div id="mutationModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/50 dark:bg-black/75 backdrop-blur-xs transition-opacity p-4">
+    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100 dark:border-zinc-800">
+        <div class="px-6 py-5 bg-gradient-to-r from-orange-600 to-amber-500 text-white flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold">Catat Mutasi Modal</h3>
+                    <p class="text-xs text-orange-100">Penyesuaian saldo BNI atau kas laci di tengah shift</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeMutationModal()" class="text-white/80 hover:text-white rounded-lg p-1.5 hover:bg-white/10 transition-colors cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <form action="{{ route('kasir.mutations.store') }}" method="POST" class="p-6 space-y-4">
+            @csrf
+
+            <div>
+                <label for="mutation_type" class="block mb-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200">
+                    Jenis Mutasi <span class="text-red-500">*</span>
+                </label>
+                <select name="type" id="mutation_type" required
+                    class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5">
+                    @foreach($mutationTypes as $typeKey => $typeMeta)
+                        <option value="{{ $typeKey }}">{{ $typeMeta['label'] }}</option>
+                    @endforeach
+                </select>
+                <span class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1 block">Gunakan "Top-Up Modal Saldo BNI" atau "Setor Kas Laci ke BNI" jika saldo BNI mulai menipis.</span>
+            </div>
+
+            <div>
+                <label for="mutation_amount" class="block mb-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200">
+                    Nominal (Rp) <span class="text-red-500">*</span>
+                </label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 dark:text-zinc-400 text-sm font-bold">Rp</span>
+                    <input type="number" step="any" min="1000" name="amount" id="mutation_amount" required
+                        placeholder="Contoh: 1000000"
+                        class="pl-10 bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono">
+                </div>
+            </div>
+
+            <div>
+                <label for="mutation_notes" class="block mb-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200">
+                    Catatan <span class="text-xs font-normal text-gray-500 dark:text-zinc-400">(Opsional)</span>
+                </label>
+                <input type="text" name="notes" id="mutation_notes" maxlength="255"
+                    placeholder="Contoh: Top-up modal dari bendahara sekolah"
+                    class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5">
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-zinc-800">
+                <button type="button" onclick="closeMutationModal()" class="px-4 py-2 text-sm font-medium text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-lg transition-colors cursor-pointer">
+                    Batal
+                </button>
+                <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg shadow-sm transition-colors cursor-pointer">
+                    Simpan Mutasi
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <script>
     // 1. Elemen DOM Utama
@@ -1259,7 +1392,32 @@
                 }
             });
         }
+
+        const mutationModal = document.getElementById('mutationModal');
+        if (mutationModal) {
+            mutationModal.addEventListener('click', function(e) {
+                if (e.target === mutationModal) {
+                    closeMutationModal();
+                }
+            });
+        }
     });
+
+    window.openMutationModal = function() {
+        const modal = document.getElementById('mutationModal');
+        if (modal) {
+            modal.classList.remove('hidden');
+            const input = document.getElementById('mutation_amount');
+            if (input) setTimeout(() => input.focus(), 100);
+        }
+    };
+
+    window.closeMutationModal = function() {
+        const modal = document.getElementById('mutationModal');
+        if (modal) {
+            modal.classList.add('hidden');
+        }
+    };
 
     // Helper fungsi untuk submit modal verifikasi
     window.submitWithDefault = function(val) {

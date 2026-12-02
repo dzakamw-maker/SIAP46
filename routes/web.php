@@ -59,6 +59,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/stamps', [CashierController::class, 'stamps'])->name('kasir.stamps');
         Route::post('/stamps', [CashierController::class, 'storeStamp'])->name('kasir.stamps.store');
         Route::post('/opening-balance', [CashierController::class, 'storeOpeningBalance'])->name('kasir.opening-balance.store');
+        Route::post('/mutations', [CashierController::class, 'storeMutation'])->name('kasir.mutations.store');
         Route::post('/attendance', [CashierController::class, 'storeAttendance'])->name('kasir.attendance.store');
         Route::post('/attendance/checkout', [CashierController::class, 'checkoutAttendance'])->name('kasir.attendance.checkout');
         Route::get('/eod', [CashierController::class, 'eod'])->name('kasir.eod');

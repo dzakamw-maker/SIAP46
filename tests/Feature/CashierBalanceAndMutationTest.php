@@ -1,0 +1,227 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BalanceMutation;
+use App\Models\Customer;
+use App\Models\DailyRecap;
+use App\Models\Role;
+use App\Models\Setting;
+use App\Models\StampDutyRecord;
+use App\Models\Transaction;
+use App\Models\TransactionType;
+use App\Models\User;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class CashierBalanceAndMutationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutMiddleware(PreventRequestForgery::class);
+    }
+
+    private function createUserWithRole(string $roleName, string $username): User
+    {
+        $role = Role::firstOrCreate(['name' => $roleName]);
+
+        return User::create([
+            'role_id' => $role->id,
+            'full_name' => $roleName.' User',
+            'username' => $username,
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_cashier_dashboard_displays_live_balances_and_low_balance_badges(): void
+    {
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_live');
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 400000,
+            'opening_cash_balance' => 150000,
+            'bni_balance_remaining' => 400000,
+            'opened_by' => $cashier->id,
+        ]);
+
+        $response = $this->actingAs($cashier)->get(route('kasir.dashboard'));
+
+        $response->assertStatus(200);
+        $response->assertSee('Rp 400.000');
+        $response->assertSee('Rp 150.000');
+        $response->assertSee('Saldo Menipis');
+    }
+
+    public function test_transaction_is_blocked_when_bni_balance_would_become_negative(): void
+    {
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_guard');
+        $transferType = TransactionType::firstOrCreate(
+            ['code' => 'transfer_antar_bank'],
+            ['name' => 'Transfer Antar Bank', 'default_admin_fee' => 5000, 'is_active' => true]
+        );
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 500000,
+            'opening_cash_balance' => 100000,
+            'bni_balance_remaining' => 500000,
+            'opened_by' => $cashier->id,
+        ]);
+
+        $response = $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $transferType->id,
+            'customer_name' => 'Budi Santoso',
+            'customer_identifier' => '1234567890',
+            'amount' => 600000,
+            'admin_fee' => 5000,
+            'cash_received' => 605000,
+            'is_default' => '0',
+        ]);
+
+        $response->assertSessionHasErrors('amount');
+        $this->assertDatabaseCount('transactions', 0);
+        $this->assertDatabaseCount('customers', 0);
+    }
+
+    public function test_tarik_tunai_and_materai_succeed_even_when_opening_bni_and_cash_are_zero(): void
+    {
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_tarik');
+        $tarikType = TransactionType::firstOrCreate(
+            ['code' => 'tarik_tunai_bni'],
+            ['name' => 'Tarik Tunai Agen46', 'default_admin_fee' => 3000, 'is_active' => true]
+        );
+        $materaiType = TransactionType::firstOrCreate(
+            ['code' => 'pembelian_materai'],
+            ['name' => 'Pembelian Materai 10000', 'default_admin_fee' => 0, 'is_active' => true]
+        );
+
+        Setting::setValue(Setting::STAMP_SELLING_PRICE, '11000');
+        StampDutyRecord::create([
+            'record_date' => today(),
+            'quantity_purchased' => 10,
+            'quantity_sold' => 0,
+            'remaining_stock' => 10,
+            'amount' => 100000,
+            'cashier_id' => $cashier->id,
+        ]);
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 0,
+            'opening_cash_balance' => 0,
+            'bni_balance_remaining' => 0,
+            'opened_by' => $cashier->id,
+        ]);
+
+        $tarikResp = $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $tarikType->id,
+            'customer_name' => 'Siti Aminah',
+            'customer_identifier' => '99887766',
+            'amount' => 250000,
+            'admin_fee' => 3000,
+            'cash_received' => 3000,
+            'is_default' => '0',
+        ]);
+        $tarikResp->assertRedirect(route('kasir.dashboard'));
+
+        $tarikTx = Transaction::first();
+        $this->assertNotNull($tarikTx);
+        $this->assertEquals(250000.0, (float) $tarikTx->bni_balance_after);
+
+        // Sekarang saldo BNI 250.000; jual materai tetap bebas tanpa cek pengurangan BNI
+        $materaiResp = $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $materaiType->id,
+            'customer_name' => 'Andi Materai',
+            'stamp_quantity' => 2,
+            'stamp_price' => 11000,
+            'cash_received' => 22000,
+        ]);
+        $materaiResp->assertRedirect(route('kasir.dashboard'));
+        $this->assertDatabaseCount('transactions', 2);
+    }
+
+    public function test_cashier_can_record_mid_day_topup_which_unblocks_subsequent_transaction(): void
+    {
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_topup');
+        $setorType = TransactionType::firstOrCreate(
+            ['code' => 'setor_tunai_bni'],
+            ['name' => 'Setor Tunai BNI', 'default_admin_fee' => 2500, 'is_active' => true]
+        );
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 200000,
+            'opening_cash_balance' => 50000,
+            'bni_balance_remaining' => 200000,
+            'opened_by' => $cashier->id,
+        ]);
+
+        $mutResp = $this->actingAs($cashier)->post(route('kasir.mutations.store'), [
+            'type' => BalanceMutation::TYPE_TOPUP_BNI,
+            'amount' => 500000,
+            'notes' => 'Top-up dari bendahara siang',
+        ]);
+
+        $mutResp->assertRedirect(route('kasir.dashboard'));
+        $this->assertDatabaseHas('balance_mutations', [
+            'type' => BalanceMutation::TYPE_TOPUP_BNI,
+            'amount' => 500000,
+            'bni_delta' => 500000,
+            'cash_delta' => 0,
+        ]);
+
+        // Kini saldo BNI = 700.000, transaksi 600.000 harus berhasil
+        $txResp = $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $setorType->id,
+            'customer_name' => 'Rani Kusuma',
+            'customer_identifier' => '5544332211',
+            'amount' => 600000,
+            'admin_fee' => 2500,
+            'cash_received' => 602500,
+            'is_default' => '0',
+        ]);
+
+        $txResp->assertRedirect(route('kasir.dashboard'));
+        $tx = Transaction::latest('id')->first();
+        $this->assertEquals(100000.0, (float) $tx->bni_balance_after);
+    }
+
+    public function test_cashier_cannot_record_mutation_before_opening_or_after_eod_verification(): void
+    {
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_locked');
+        $guru = $this->createUserWithRole('Guru', 'guru_verify');
+
+        // 1. Belum buka loket
+        $beforeOpen = $this->actingAs($cashier)->post(route('kasir.mutations.store'), [
+            'type' => BalanceMutation::TYPE_ADD_CASH,
+            'amount' => 100000,
+        ]);
+        $beforeOpen->assertSessionHasErrors('amount');
+        $this->assertDatabaseCount('balance_mutations', 0);
+
+        // 2. Loket dibuka lalu EOD diverifikasi Guru
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 1000000,
+            'opening_cash_balance' => 100000,
+            'bni_balance_remaining' => 1000000,
+            'cash_amount' => 100000,
+            'is_closed' => true,
+            'verified_by' => $guru->id,
+        ]);
+
+        $afterVerify = $this->actingAs($cashier)->post(route('kasir.mutations.store'), [
+            'type' => BalanceMutation::TYPE_ADD_CASH,
+            'amount' => 100000,
+        ]);
+        $afterVerify->assertSessionHasErrors('amount');
+        $this->assertDatabaseCount('balance_mutations', 0);
+    }
+
+}

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BalanceMutation;
 use App\Models\Customer;
 use App\Models\DailyRecap;
 use App\Models\Setting;
@@ -17,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class CashierController extends Controller
@@ -46,6 +48,14 @@ class CashierController extends Controller
         $hasCheckedOut = $todayAttendance?->hasCheckedOut() ?? false;
         $isTodayEodVerified = $openingBalance !== null && $openingBalance->verified_by !== null;
         $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
+        $liveBalances = DailyRecap::calculateSystemBalancesForDate(today(), $openingBalance);
+        $liveBniBalance = $hasOpeningBalance ? $liveBalances['system_bni_balance'] : null;
+        $liveCashBalance = $hasOpeningBalance ? $liveBalances['system_cash_amount'] : null;
+        $todayMutations = BalanceMutation::with('user')
+            ->whereDate('mutation_date', today())
+            ->latest('id')
+            ->get();
+        $mutationTypes = BalanceMutation::TYPES;
 
         return view('cashier.dashboard', compact(
             'types',
@@ -58,7 +68,11 @@ class CashierController extends Controller
             'hasAttendance',
             'hasCheckedOut',
             'isTodayEodVerified',
-            'stampSellingPrice'
+            'stampSellingPrice',
+            'liveBniBalance',
+            'liveCashBalance',
+            'todayMutations',
+            'mutationTypes'
         ));
     }
 
@@ -100,10 +114,7 @@ class CashierController extends Controller
         }
 
         $selectedType = TransactionType::find($typeId);
-        $isSpp = $selectedType && (
-            str_contains(strtolower($selectedType->code), 'spp') ||
-            str_contains(strtolower($selectedType->name), 'spp')
-        );
+        $isSpp = $selectedType?->isSpp() ?? false;
 
         if ($isSpp && $identifier !== '' && ! str_starts_with($identifier, '98844565')) {
             $identifier = '98844565'.$identifier;
@@ -139,6 +150,12 @@ class CashierController extends Controller
             return back()->withErrors([
                 'opening_bni_balance' => 'Loket hari ini sudah ditutup dan diverifikasi Guru. Saldo awal tidak dapat diubah.',
             ]);
+        }
+
+        if (DailyRecap::todayOpening()) {
+            return back()->withErrors([
+                'opening_bni_balance' => 'Loket hari ini sudah dibuka sebelumnya. Gunakan fitur Catat Mutasi Modal untuk menambah atau memindahkan dana di tengah shift.',
+            ])->withInput();
         }
 
         $validated = $request->validate([
@@ -380,51 +397,35 @@ class CashierController extends Controller
             } elseif ($existingDefault && $existingDefault->customer_identifier === $customerIdent) {
                 $shouldBeDefault = true;
             }
-
-            // Jika diset default dan sebelumnya ada default lain untuk orang ini, nonaktifkan default sebelumnya
-            if ($shouldBeDefault && $existingDefault && $existingDefault->customer_identifier !== $customerIdent) {
-                $existingDefault->update(['is_default' => false]);
-            }
         }
-
-        // Simpan / update identitas customer untuk jenis transaksi ini
-        $customer = Customer::updateOrCreate(
-            [
-                'transaction_type_id' => $type->id,
-                'customer_identifier' => $customerIdent,
-            ],
-            [
-                'customer_name' => $customerName,
-                'is_default' => $shouldBeDefault,
-                'last_edited_by' => auth()->id(),
-            ]
-        );
 
         $totalPayment = $amount + $adminFee;
         $txNumber = 1;
         $createdTransaction = null;
+        $createdCustomer = null;
+        $insufficientBniBalance = null;
 
         DB::transaction(function () use (
-            $type, $customer, $amount, $adminFee, $totalPayment, $validated,
-            $isMaterai, $quantityPurchased, $stampPrice, $stampsStock, &$txNumber, &$createdTransaction
-        ) {
-            $maxNumber = (int) Transaction::whereDate('transaction_date', today())
+            $type, $isMaterai, $shouldBeDefault, $existingDefault, $customerName, $customerIdent,
+            $amount, $adminFee, $totalPayment, $validated,
+            $quantityPurchased, $stampPrice, $stampsStock,
+            &$txNumber, &$createdTransaction, &$createdCustomer, &$insufficientBniBalance
+        ): void {
+            $todayRecap = DailyRecap::whereDate('recap_date', today())
                 ->lockForUpdate()
-                ->max('transaction_number');
-            $txNumber = $maxNumber + 1;
-
-            $latestTxToday = Transaction::whereDate('transaction_date', today())
-                ->whereNotNull('bni_balance_after')
-                ->latest('id')
                 ->first();
 
             $currentBniBalance = null;
-            if ($latestTxToday) {
-                $currentBniBalance = (float) $latestTxToday->bni_balance_after;
+            if ($todayRecap && $todayRecap->opening_bni_balance !== null) {
+                $currentBniBalance = DailyRecap::calculateSystemBalancesForDate(today(), $todayRecap)['system_bni_balance'];
             } else {
-                $todayRecap = DailyRecap::whereDate('recap_date', today())->first();
-                if ($todayRecap && $todayRecap->opening_bni_balance !== null) {
-                    $currentBniBalance = (float) $todayRecap->opening_bni_balance;
+                $latestTxToday = Transaction::whereDate('transaction_date', today())
+                    ->whereNotNull('bni_balance_after')
+                    ->latest('id')
+                    ->first();
+
+                if ($latestTxToday) {
+                    $currentBniBalance = (float) $latestTxToday->bni_balance_after;
                 }
             }
 
@@ -441,11 +442,40 @@ class CashierController extends Controller
                 }
             }
 
+            if (! $isMaterai && ! $isTarikTunai && $bniBalanceAfter !== null && $bniBalanceAfter < 0) {
+                $insufficientBniBalance = $currentBniBalance;
+
+                return;
+            }
+
+            // Jika diset default dan sebelumnya ada default lain untuk orang ini, nonaktifkan default sebelumnya
+            if (! $isMaterai && $shouldBeDefault && $existingDefault && $existingDefault->customer_identifier !== $customerIdent) {
+                $existingDefault->update(['is_default' => false]);
+            }
+
+            // Simpan / update identitas customer untuk jenis transaksi ini
+            $createdCustomer = Customer::updateOrCreate(
+                [
+                    'transaction_type_id' => $type->id,
+                    'customer_identifier' => $customerIdent,
+                ],
+                [
+                    'customer_name' => $customerName,
+                    'is_default' => $shouldBeDefault,
+                    'last_edited_by' => auth()->id(),
+                ]
+            );
+
+            $maxNumber = (int) Transaction::whereDate('transaction_date', today())
+                ->lockForUpdate()
+                ->max('transaction_number');
+            $txNumber = $maxNumber + 1;
+
             $createdTransaction = Transaction::create([
                 'transaction_number' => $txNumber,
                 'transaction_date' => today(),
                 'transaction_type_id' => $type->id,
-                'customer_id' => $customer->id,
+                'customer_id' => $createdCustomer->id,
                 'amount' => $amount,
                 'admin_fee' => $adminFee,
                 'total_payment' => $totalPayment,
@@ -467,15 +497,23 @@ class CashierController extends Controller
                 ]);
             }
 
-            if ($bniBalanceAfter !== null) {
-                DailyRecap::whereDate('recap_date', today())->update([
+            if ($bniBalanceAfter !== null && $todayRecap && ! $todayRecap->is_closed) {
+                $todayRecap->update([
                     'bni_balance_remaining' => $bniBalanceAfter,
                 ]);
             }
         });
 
+        if ($insufficientBniBalance !== null) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors([
+                    'amount' => 'Saldo BNI tidak mencukupi (tersisa Rp '.number_format($insufficientBniBalance, 0, ',', '.').'). Silakan lakukan top-up BNI atau catat mutasi masuk terlebih dahulu.',
+                ]);
+        }
+
         return redirect()->route('kasir.dashboard')
-            ->with('success', 'Transaksi #'.$txNumber.' ('.$type->name.') atas nama '.$customer->customer_name.' berhasil diproses!')
+            ->with('success', 'Transaksi #'.$txNumber.' ('.$type->name.') atas nama '.$createdCustomer->customer_name.' berhasil diproses!')
             ->with('receipt_transaction_id', $createdTransaction?->id);
     }
 
@@ -651,6 +689,65 @@ class CashierController extends Controller
         ]);
 
         return redirect()->route('kasir.password')->with('success', 'Password akun Anda berhasil diperbarui!');
+    }
+
+    public function storeMutation(Request $request): RedirectResponse
+    {
+        if (DailyRecap::isLockedForDate(today())) {
+            return back()->withErrors([
+                'amount' => 'Loket hari ini sudah ditutup dan diverifikasi Guru. Mutasi modal baru tidak dapat dicatat.',
+            ])->withInput();
+        }
+
+        $todayRecap = DailyRecap::todayOpening();
+        if (! $todayRecap) {
+            return back()->withErrors([
+                'amount' => 'Loket hari ini belum dibuka! Harap input saldo awal terlebih dahulu sebelum mencatat mutasi modal.',
+            ])->withInput();
+        }
+
+        $validated = $request->validate([
+            'type' => ['required', 'string', Rule::in(array_keys(BalanceMutation::TYPES))],
+            'amount' => ['required', 'numeric', 'min:1000'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ], [
+            'type.required' => 'Jenis mutasi modal wajib dipilih.',
+            'type.in' => 'Jenis mutasi modal tidak valid.',
+            'amount.required' => 'Nominal mutasi wajib diisi.',
+            'amount.numeric' => 'Nominal mutasi harus berupa angka.',
+            'amount.min' => 'Nominal mutasi minimal Rp 1.000.',
+        ]);
+
+        $amount = (float) $validated['amount'];
+        $deltas = BalanceMutation::deltasFor($validated['type'], $amount);
+
+        DB::transaction(function () use ($validated, $amount, $deltas): void {
+            $lockedRecap = DailyRecap::whereDate('recap_date', today())
+                ->lockForUpdate()
+                ->first();
+
+            BalanceMutation::create([
+                'mutation_date' => today(),
+                'type' => $validated['type'],
+                'amount' => $amount,
+                'bni_delta' => $deltas['bni_delta'],
+                'cash_delta' => $deltas['cash_delta'],
+                'user_id' => auth()->id(),
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            if ($lockedRecap && ! $lockedRecap->is_closed && abs($deltas['bni_delta']) > 0) {
+                $updatedBalances = DailyRecap::calculateSystemBalancesForDate(today(), $lockedRecap);
+                $lockedRecap->update([
+                    'bni_balance_remaining' => $updatedBalances['system_bni_balance'],
+                ]);
+            }
+        });
+
+        $label = BalanceMutation::TYPES[$validated['type']]['label'];
+
+        return redirect()->route('kasir.dashboard')
+            ->with('success', $label.' sebesar Rp '.number_format($amount, 0, ',', '.').' berhasil dicatat.');
     }
 
     /**
