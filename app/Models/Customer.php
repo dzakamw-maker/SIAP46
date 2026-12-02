@@ -25,6 +25,11 @@ class Customer extends Model
         return $this->belongsTo(TransactionType::class);
     }
 
+    public function editor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'last_edited_by');
+    }
+
     public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class);

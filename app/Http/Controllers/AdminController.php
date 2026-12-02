@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\BalanceMutation;
+use App\Models\Customer;
 use App\Models\DailyRecap;
 use App\Models\Role;
 use App\Models\Setting;
@@ -1876,6 +1877,108 @@ class AdminController extends Controller
             ],
             'landscape'
         );
+    }
+
+    public function customers(Request $request): View
+    {
+        $search = trim((string) $request->query('search', ''));
+        $selectedTypeId = $request->filled('transaction_type_id') ? (int) $request->query('transaction_type_id') : null;
+        $defaultFilter = trim((string) $request->query('is_default', ''));
+
+        $customers = Customer::with(['transactionType', 'editor'])
+            ->withCount('transactions')
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $query->where(function (Builder $q) use ($search): void {
+                    $q->where('customer_name', 'like', "%{$search}%")
+                        ->orWhere('customer_identifier', 'like', "%{$search}%");
+                });
+            })
+            ->when($selectedTypeId !== null, fn (Builder $q) => $q->where('transaction_type_id', $selectedTypeId))
+            ->when($defaultFilter === '1', fn (Builder $q) => $q->where('is_default', true))
+            ->when($defaultFilter === '0', fn (Builder $q) => $q->where('is_default', false))
+            ->orderByDesc('is_default')
+            ->orderBy('customer_name')
+            ->paginate(20)
+            ->withQueryString();
+
+        $transactionTypes = TransactionType::orderBy('name')->get(['id', 'name', 'code']);
+
+        return view('admin.customers', compact(
+            'customers',
+            'transactionTypes',
+            'search',
+            'selectedTypeId',
+            'defaultFilter'
+        ));
+    }
+
+    public function updateCustomer(Request $request, Customer $customer): RedirectResponse
+    {
+        $customer->loadMissing('transactionType');
+
+        $validated = $request->validate([
+            'customer_name' => ['required', 'string', 'max:255'],
+            'customer_identifier' => ['required', 'string', 'max:255'],
+            'is_default' => ['nullable', 'boolean'],
+        ], [
+            'customer_name.required' => 'Nama nasabah wajib diisi.',
+            'customer_identifier.required' => 'Nomor / ID identitas nasabah wajib diisi.',
+        ]);
+
+        $customerName = trim($validated['customer_name']);
+        $customerIdent = trim($validated['customer_identifier']);
+
+        if ($customer->transactionType?->isSpp() && ! str_starts_with($customerIdent, '98844565')) {
+            $customerIdent = '98844565'.$customerIdent;
+        }
+
+        $duplicateExists = Customer::where('transaction_type_id', $customer->transaction_type_id)
+            ->where('customer_identifier', $customerIdent)
+            ->where('id', '!=', $customer->id)
+            ->exists();
+
+        if ($duplicateExists) {
+            return back()->withErrors([
+                'customer_identifier' => "Nomor identitas {$customerIdent} sudah terdaftar pada layanan {$customer->transactionType?->name}.",
+            ])->withInput();
+        }
+
+        $isDefault = $request->boolean('is_default');
+
+        DB::transaction(function () use ($customer, $customerName, $customerIdent, $isDefault): void {
+            if ($isDefault) {
+                Customer::where('transaction_type_id', $customer->transaction_type_id)
+                    ->where('id', '!=', $customer->id)
+                    ->whereRaw('LOWER(customer_name) = ?', [strtolower($customerName)])
+                    ->update(['is_default' => false]);
+            }
+
+            $customer->update([
+                'customer_name' => $customerName,
+                'customer_identifier' => $customerIdent,
+                'is_default' => $isDefault,
+                'last_edited_by' => auth()->id(),
+            ]);
+        });
+
+        return redirect()->route('admin.customers')
+            ->with('success', 'Data nasabah '.$customerName.' berhasil diperbarui.');
+    }
+
+    public function destroyCustomer(Customer $customer): RedirectResponse
+    {
+        if ($customer->transactions()->exists()) {
+            return redirect()->route('admin.customers')->with(
+                'error',
+                "Nasabah {$customer->customer_name} ({$customer->customer_identifier}) tidak dapat dihapus karena masih memiliki riwayat transaksi terkait."
+            );
+        }
+
+        $name = $customer->customer_name;
+        $customer->delete();
+
+        return redirect()->route('admin.customers')
+            ->with('success', "Data nasabah {$name} berhasil dihapus.");
     }
 
     /**

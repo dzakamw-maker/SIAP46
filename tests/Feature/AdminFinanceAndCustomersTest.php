@@ -197,4 +197,74 @@ class AdminFinanceAndCustomersTest extends TestCase
         $this->actingAs($admin)->get(route('admin.stamps.export', 'pdf'))->assertStatus(200);
     }
 
+    public function test_admin_customer_management_edits_spp_prefix_and_blocks_delete_with_transactions(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_cust');
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_cust');
+
+        $sppType = TransactionType::firstOrCreate(
+            ['code' => 'bayar_spp'],
+            ['name' => 'Bayar SPP', 'default_admin_fee' => 2500, 'is_active' => true]
+        );
+        $transferType = TransactionType::firstOrCreate(
+            ['code' => 'transfer_antar_bank'],
+            ['name' => 'Transfer Antar Bank', 'default_admin_fee' => 5000, 'is_active' => true]
+        );
+
+        $sppCustomer = Customer::create([
+            'transaction_type_id' => $sppType->id,
+            'customer_identifier' => '98844565001122',
+            'customer_name' => 'Rizky Siswa',
+            'is_default' => false,
+            'last_edited_by' => $cashier->id,
+        ]);
+        $orphanCustomer = Customer::create([
+            'transaction_type_id' => $transferType->id,
+            'customer_identifier' => '777888999',
+            'customer_name' => 'Nasabah Kosong',
+            'is_default' => false,
+            'last_edited_by' => $admin->id,
+        ]);
+
+        Transaction::create([
+            'transaction_number' => 1,
+            'transaction_date' => today(),
+            'transaction_type_id' => $sppType->id,
+            'customer_id' => $sppCustomer->id,
+            'amount' => 250000,
+            'admin_fee' => 2500,
+            'total_payment' => 252500,
+            'cashier_id' => $cashier->id,
+        ]);
+
+        // Pastikan halaman index kelola nasabah berhasil dimuat beserta relasi transactionType & editor
+        $indexResp = $this->actingAs($admin)->get(route('admin.customers'));
+        $indexResp->assertStatus(200);
+        $indexResp->assertSee('Rizky Siswa');
+        $indexResp->assertSee($cashier->full_name);
+
+        // Edit SPP tanpa mengetik prefix 98844565 -> otomatis ditambahkan
+        $editResp = $this->actingAs($admin)->put(route('admin.customers.update', $sppCustomer->id), [
+            'customer_name' => 'Rizky XII RPL',
+            'customer_identifier' => '223344',
+            'is_default' => 1,
+        ]);
+        $editResp->assertRedirect(route('admin.customers'));
+
+        $sppCustomer->refresh();
+        $this->assertSame('Rizky XII RPL', $sppCustomer->customer_name);
+        $this->assertSame('98844565223344', $sppCustomer->customer_identifier);
+        $this->assertTrue($sppCustomer->is_default);
+
+        // Hapus nasabah yang punya transaksi harus diblokir
+        $blockedDelete = $this->actingAs($admin)->delete(route('admin.customers.destroy', $sppCustomer->id));
+        $blockedDelete->assertRedirect(route('admin.customers'));
+        $this->assertDatabaseHas('customers', ['id' => $sppCustomer->id]);
+
+        // Hapus nasabah tanpa transaksi berhasil
+        $allowedDelete = $this->actingAs($admin)->delete(route('admin.customers.destroy', $orphanCustomer->id));
+        $allowedDelete->assertRedirect(route('admin.customers'));
+        $this->assertDatabaseMissing('customers', ['id' => $orphanCustomer->id]);
+    }
+
 }
