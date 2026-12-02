@@ -224,4 +224,71 @@ class CashierBalanceAndMutationTest extends TestCase
         $this->assertDatabaseCount('balance_mutations', 0);
     }
 
+    public function test_admin_destroy_transaction_recalculates_bni_trail_with_chronological_mutations(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_trail');
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_trail');
+        $setorType = TransactionType::firstOrCreate(
+            ['code' => 'setor_tunai_bni'],
+            ['name' => 'Setor Tunai BNI', 'default_admin_fee' => 2500, 'is_active' => true]
+        );
+        $customer = Customer::create([
+            'transaction_type_id' => $setorType->id,
+            'customer_identifier' => '888000111',
+            'customer_name' => 'Pelanggan Uji',
+            'is_default' => true,
+        ]);
+
+        $recap = DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 1000000,
+            'opening_cash_balance' => 0,
+            'bni_balance_remaining' => 1000000,
+            'opened_by' => $cashier->id,
+        ]);
+
+        $this->travelTo(now()->setTime(9, 0));
+        $tx1 = Transaction::create([
+            'transaction_number' => 1,
+            'transaction_date' => today(),
+            'transaction_type_id' => $setorType->id,
+            'customer_id' => $customer->id,
+            'amount' => 200000,
+            'admin_fee' => 2500,
+            'total_payment' => 202500,
+            'bni_balance_after' => 800000,
+            'cashier_id' => $cashier->id,
+        ]);
+
+        $this->travelTo(now()->setTime(10, 0));
+        BalanceMutation::create([
+            'mutation_date' => today(),
+            'type' => BalanceMutation::TYPE_TOPUP_BNI,
+            'amount' => 500000,
+            'bni_delta' => 500000,
+            'cash_delta' => 0,
+            'user_id' => $cashier->id,
+        ]);
+
+        $this->travelTo(now()->setTime(11, 0));
+        $tx2 = Transaction::create([
+            'transaction_number' => 2,
+            'transaction_date' => today(),
+            'transaction_type_id' => $setorType->id,
+            'customer_id' => $customer->id,
+            'amount' => 300000,
+            'admin_fee' => 2500,
+            'total_payment' => 302500,
+            'bni_balance_after' => 1000000,
+            'cashier_id' => $cashier->id,
+        ]);
+
+        $resp = $this->actingAs($admin)->delete(route('admin.transactions.destroy', $tx1->id));
+        $resp->assertRedirect(route('admin.transactions'));
+
+        $tx2->refresh();
+        $recap->refresh();
+        $this->assertEquals(1200000.0, (float) $tx2->bni_balance_after);
+        $this->assertEquals(1200000.0, (float) $recap->bni_balance_remaining);
+    }
 }

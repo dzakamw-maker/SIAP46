@@ -411,4 +411,45 @@ class AdminTransactionTest extends TestCase
         $stamp10->refresh();
         $this->assertEquals(15, $stamp10->remaining_stock);
     }
+
+    public function test_admin_cannot_delete_transaction_when_eod_is_verified(): void
+    {
+        $admin = $this->createAdminUser();
+        $cashier = $this->createCashierUser();
+        $type = TransactionType::firstOrCreate(
+            ['code' => 'setor_tunai_bni'],
+            ['name' => 'Setor Tunai BNI', 'is_active' => true]
+        );
+        $customer = Customer::create([
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '55667788',
+            'customer_name' => 'Nasabah Terkunci',
+        ]);
+
+        $trx = Transaction::create([
+            'transaction_number' => 1,
+            'transaction_date' => today(),
+            'transaction_type_id' => $type->id,
+            'customer_id' => $customer->id,
+            'amount' => 100000,
+            'admin_fee' => 2500,
+            'total_payment' => 102500,
+            'cashier_id' => $cashier->id,
+        ]);
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 1000000,
+            'bni_balance_remaining' => 900000,
+            'cash_amount' => 102500,
+            'is_closed' => true,
+            'verified_by' => $admin->id,
+        ]);
+
+        $response = $this->actingAs($admin)->delete(route('admin.transactions.destroy', $trx->id));
+
+        $response->assertRedirect(route('admin.transactions'));
+        $response->assertSessionHas('error');
+        $this->assertDatabaseHas('transactions', ['id' => $trx->id]);
+    }
 }

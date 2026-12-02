@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BalanceMutation;
 use App\Models\DailyRecap;
 use App\Models\Role;
 use App\Models\Setting;
@@ -198,10 +199,20 @@ class AdminController extends Controller
 
     public function destroyTransaction(Transaction $transaction): RedirectResponse
     {
+        $txDate = $transaction->transaction_date
+            ? Carbon::parse($transaction->transaction_date)
+            : today();
+
+        if (DailyRecap::isLockedForDate($txDate)) {
+            return redirect()->route('admin.transactions')->with(
+                'error',
+                'Transaksi #'.$transaction->transaction_number.' tidak dapat dihapus karena laporan EOD tanggal '.$txDate->format('d/m/Y').' sudah diverifikasi Guru.'
+            );
+        }
+
         $trxNumber = $transaction->transaction_number;
 
-        DB::transaction(function () use ($transaction) {
-            $txDate = $transaction->transaction_date;
+        DB::transaction(function () use ($transaction, $txDate): void {
             $recap = DailyRecap::whereDate('recap_date', $txDate)->first();
 
             // Tentukan saldo awal hari sebelum transaksi pertama untuk rekalkulasi rantai BNI
@@ -216,14 +227,10 @@ class AdminController extends Controller
                     ->first();
 
                 if ($firstTrackedTx) {
-                    $firstCode = strtolower($firstTrackedTx->transactionType?->code ?? '');
-                    $firstName = strtolower($firstTrackedTx->transactionType?->name ?? '');
-                    $firstIsMaterai = str_contains($firstCode, 'materai') || str_contains($firstCode, 'mtr') || str_contains($firstName, 'materai');
-                    $firstIsTarik = str_contains($firstCode, 'tarik') || str_contains($firstName, 'tarik');
-
-                    if ($firstIsMaterai) {
+                    $firstType = $firstTrackedTx->transactionType;
+                    if ($firstType?->isMaterai()) {
                         $startingBalance = (float) $firstTrackedTx->bni_balance_after;
-                    } elseif ($firstIsTarik) {
+                    } elseif ($firstType?->isTarikTunai()) {
                         $startingBalance = (float) $firstTrackedTx->bni_balance_after - (float) $firstTrackedTx->amount;
                     } else {
                         $startingBalance = (float) $firstTrackedTx->bni_balance_after + (float) $firstTrackedTx->amount;
@@ -231,11 +238,7 @@ class AdminController extends Controller
                 }
             }
 
-            $isMaterai = $transaction->transactionType && (
-                str_contains(strtolower($transaction->transactionType->code), 'materai') ||
-                str_contains(strtolower($transaction->transactionType->code), 'mtr') ||
-                str_contains(strtolower($transaction->transactionType->name), 'materai')
-            );
+            $isMaterai = $transaction->transactionType?->isMaterai() ?? false;
 
             if ($isMaterai) {
                 $relatedStamp = StampDutyRecord::whereDate('record_date', $txDate)
@@ -280,38 +283,9 @@ class AdminController extends Controller
                 $customer->delete();
             }
 
-            // Rekalkulasi berantai bni_balance_after untuk transaksi tersisa di tanggal yang sama
+            // Rekalkulasi berantai bni_balance_after & mutasi modal untuk tanggal yang sama
             if ($startingBalance !== null) {
-                $runningBalance = $startingBalance;
-                $remainingTxs = Transaction::with('transactionType')
-                    ->whereDate('transaction_date', $txDate)
-                    ->orderBy('id')
-                    ->get();
-
-                foreach ($remainingTxs as $remainingTx) {
-                    if ($remainingTx->bni_balance_after === null && ! ($recap && $recap->opening_bni_balance !== null)) {
-                        continue;
-                    }
-
-                    $typeCode = strtolower($remainingTx->transactionType?->code ?? '');
-                    $typeName = strtolower($remainingTx->transactionType?->name ?? '');
-                    $txIsMaterai = str_contains($typeCode, 'materai') || str_contains($typeCode, 'mtr') || str_contains($typeName, 'materai');
-                    $txIsTarik = str_contains($typeCode, 'tarik') || str_contains($typeName, 'tarik');
-
-                    if (! $txIsMaterai) {
-                        $runningBalance = $txIsTarik
-                            ? $runningBalance + (float) $remainingTx->amount
-                            : $runningBalance - (float) $remainingTx->amount;
-                    }
-
-                    if ((float) $remainingTx->bni_balance_after !== $runningBalance) {
-                        $remainingTx->update(['bni_balance_after' => $runningBalance]);
-                    }
-                }
-
-                if ($recap) {
-                    $recap->update(['bni_balance_remaining' => $runningBalance]);
-                }
+                $this->recalculateDailyBniTrail(Carbon::parse($txDate), $startingBalance);
             }
         });
 
@@ -1511,4 +1485,120 @@ class AdminController extends Controller
             'Waktu Cetak' => now()->format('d/m/Y H:i').' '.$timezoneLabel,
         ];
     }
+
+    /**
+     * Rekalkulasi berantai bni_balance_after transaksi dan saldo BNI recap pada tanggal tertentu,
+     * dengan menyisipkan mutasi modal secara kronologis.
+     */
+    private function recalculateDailyBniTrail(Carbon $date, ?float $startingBalance = null): void
+    {
+        $recap = DailyRecap::whereDate('recap_date', $date)->first();
+        if ($startingBalance === null && $recap && $recap->opening_bni_balance !== null) {
+            $startingBalance = (float) $recap->opening_bni_balance;
+        }
+
+        if ($startingBalance === null) {
+            $firstTrackedTx = Transaction::with('transactionType')
+                ->whereDate('transaction_date', $date)
+                ->whereNotNull('bni_balance_after')
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->first();
+
+            if ($firstTrackedTx) {
+                $firstType = $firstTrackedTx->transactionType;
+                if ($firstType?->isMaterai()) {
+                    $startingBalance = (float) $firstTrackedTx->bni_balance_after;
+                } elseif ($firstType?->isTarikTunai()) {
+                    $startingBalance = (float) $firstTrackedTx->bni_balance_after - (float) $firstTrackedTx->amount;
+                } else {
+                    $startingBalance = (float) $firstTrackedTx->bni_balance_after + (float) $firstTrackedTx->amount;
+                }
+            }
+        }
+
+        if ($startingBalance === null) {
+            return;
+        }
+
+        $remainingTxs = Transaction::with('transactionType')
+            ->whereDate('transaction_date', $date)
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        $mutations = BalanceMutation::whereDate('mutation_date', $date)
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        $events = collect();
+        foreach ($remainingTxs as $tx) {
+            $events->push([
+                'kind' => 'tx',
+                'sort_ts' => $tx->created_at?->getTimestamp() ?? 0,
+                'sort_order' => 0,
+                'id' => $tx->id,
+                'model' => $tx,
+            ]);
+        }
+
+        foreach ($mutations as $mut) {
+            $events->push([
+                'kind' => 'mut',
+                'sort_ts' => $mut->created_at?->getTimestamp() ?? 0,
+                'sort_order' => 1,
+                'id' => $mut->id,
+                'model' => $mut,
+            ]);
+        }
+
+        $sortedEvents = $events->sort(function (array $a, array $b): int {
+            if ($a['sort_ts'] !== $b['sort_ts']) {
+                return $a['sort_ts'] <=> $b['sort_ts'];
+            }
+
+            if ($a['sort_order'] !== $b['sort_order']) {
+                return $a['sort_order'] <=> $b['sort_order'];
+            }
+
+            return $a['id'] <=> $b['id'];
+        });
+
+        $runningBalance = $startingBalance;
+        foreach ($sortedEvents as $event) {
+            if ($event['kind'] === 'mut') {
+                /** @var BalanceMutation $mut */
+                $mut = $event['model'];
+                $runningBalance += (float) $mut->bni_delta;
+
+                continue;
+            }
+
+            /** @var Transaction $remainingTx */
+            $remainingTx = $event['model'];
+            if ($remainingTx->bni_balance_after === null && ! ($recap && $recap->opening_bni_balance !== null)) {
+                continue;
+            }
+
+            $type = $remainingTx->transactionType;
+            $txIsMaterai = $type?->isMaterai() ?? false;
+            $txIsTarik = $type?->isTarikTunai() ?? false;
+
+            if (! $txIsMaterai) {
+                $runningBalance = $txIsTarik
+                    ? $runningBalance + (float) $remainingTx->amount
+                    : $runningBalance - (float) $remainingTx->amount;
+            }
+
+            if ((float) $remainingTx->bni_balance_after !== $runningBalance) {
+                $remainingTx->update(['bni_balance_after' => $runningBalance]);
+            }
+        }
+
+        if ($recap && ! $recap->is_closed) {
+            $recap->update(['bni_balance_remaining' => $runningBalance]);
+        }
+    }
+
 }
