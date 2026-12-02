@@ -97,9 +97,16 @@ class DummyDataSeeder extends Seeder
                 }
 
                 $isOpenToday = (bool) ($dayPlan['is_open_today'] ?? false);
-                $attendanceCount = count($dayPlan['attendances']);
-
+                $uniqueAttendances = [];
                 foreach ($dayPlan['attendances'] as $att) {
+                    $uid = $att['user']->id;
+                    if (! isset($uniqueAttendances[$uid])) {
+                        $uniqueAttendances[$uid] = $att;
+                    }
+                }
+                $attendanceCount = count($uniqueAttendances);
+
+                foreach ($uniqueAttendances as $att) {
                     $checkedInAt = $date->copy()->setTime($att['hour'], $att['minute']);
                     $checkedOutAt = null;
                     if (! $isOpenToday) {
@@ -108,16 +115,20 @@ class DummyDataSeeder extends Seeder
                             : $date->copy()->setTime(16, 5);
                     }
 
-                    StaffAttendance::create([
-                        'attendance_date' => $dateString,
-                        'user_id' => $att['user']->id,
-                        'checked_in_at' => $checkedInAt,
-                        'checked_out_at' => $checkedOutAt,
-                        'student_note' => $att['student_note'],
-                        'teacher_note' => $att['teacher_note'],
-                        'created_at' => $checkedInAt,
-                        'updated_at' => $checkedOutAt ?? $checkedInAt,
-                    ]);
+                    StaffAttendance::updateOrCreate(
+                        [
+                            'attendance_date' => $dateString,
+                            'user_id' => $att['user']->id,
+                        ],
+                        [
+                            'checked_in_at' => $checkedInAt,
+                            'checked_out_at' => $checkedOutAt,
+                            'student_note' => $att['student_note'],
+                            'teacher_note' => $att['teacher_note'],
+                            'created_at' => $checkedInAt,
+                            'updated_at' => $checkedOutAt ?? $checkedInAt,
+                        ]
+                    );
                 }
 
                 $openingBni = $runningBni;
