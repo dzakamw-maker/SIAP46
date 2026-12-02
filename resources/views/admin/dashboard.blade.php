@@ -3,23 +3,120 @@
 @section('page_title', 'Dashboard')
 
 @section('admin_content')
-            <!-- Stats -->
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-                <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-6 border border-gray-100 dark:border-zinc-800">
-                    <p class="text-sm font-medium text-gray-500 dark:text-zinc-400 mb-1">Total Transaksi Hari Ini</p>
+            <!-- Stats Utama -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-5">
+                <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-5 border border-gray-100 dark:border-zinc-800">
+                    <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Total Transaksi Hari Ini</p>
                     <h3 class="text-2xl font-bold text-gray-800 dark:text-zinc-100">{{ $todayTransactionsCount }}</h3>
+                    <p class="text-xs text-gray-400 dark:text-zinc-500 mt-1">Nominal: Rp {{ number_format($todayTotalNominal, 0, ',', '.') }}</p>
                 </div>
-                <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-6 border border-gray-100 dark:border-zinc-800">
-                    <p class="text-sm font-medium text-gray-500 dark:text-zinc-400 mb-1">Total Nominal</p>
-                    <h3 class="text-2xl font-bold text-gray-800 dark:text-zinc-100">Rp {{ number_format($todayTotalNominal, 0, ',', '.') }}</h3>
+                <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-5 border border-gray-100 dark:border-zinc-800">
+                    <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Pendapatan Bersih Hari Ini</p>
+                    <h3 class="text-2xl font-bold text-emerald-600 dark:text-emerald-400">Rp {{ number_format($todayNetProfit ?? 0, 0, ',', '.') }}</h3>
+                    <p class="text-xs text-gray-400 dark:text-zinc-500 mt-1">
+                        Fee Admin: Rp {{ number_format($todayAdminFee ?? 0, 0, ',', '.') }} • Materai: Rp {{ number_format($todayMateraiProfit ?? 0, 0, ',', '.') }}
+                    </p>
                 </div>
-                <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-6 border border-gray-100 dark:border-zinc-800">
-                    <p class="text-sm font-medium text-gray-500 dark:text-zinc-400 mb-1">Sisa Saldo BNI</p>
+                <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-5 border border-gray-100 dark:border-zinc-800">
+                    <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Sisa Saldo BNI &amp; Stok Materai</p>
                     <h3 class="text-2xl font-bold text-orange-600 dark:text-orange-400">Rp {{ number_format($latestBniBalance, 0, ',', '.') }}</h3>
+                    <p class="text-xs text-gray-400 dark:text-zinc-500 mt-1">
+                        Stok Materai: <strong class="{{ ($currentStampStock ?? 0) <= 5 ? 'text-red-500 dark:text-red-400' : 'text-gray-700 dark:text-zinc-300' }}">{{ $currentStampStock ?? 0 }} pcs</strong>
+                    </p>
                 </div>
-                <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-6 border border-gray-100 dark:border-zinc-800">
-                    <p class="text-sm font-medium text-gray-500 dark:text-zinc-400 mb-1">Kasir Hadir</p>
-                    <h3 class="text-2xl font-bold text-teal-600 dark:text-teal-400">{{ $presentCashiersCount }} / {{ $maxCashiersCount ?? 3 }} Siswa</h3>
+                <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-5 border border-gray-100 dark:border-zinc-800">
+                    <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Kasir Hadir &amp; Status Loket</p>
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="text-2xl font-bold text-teal-600 dark:text-teal-400">{{ $presentCashiersCount }} / {{ $maxCashiersCount ?? 3 }} Siswa</h3>
+                    </div>
+                    <p class="text-xs mt-1">
+                        @if($todayRecap?->verified_by)
+                            <span class="text-emerald-600 dark:text-emerald-400 font-medium">EOD Terverifikasi</span>
+                        @elseif($todayRecap?->is_closed)
+                            <span class="text-amber-600 dark:text-amber-400 font-medium">Menunggu Verifikasi EOD</span>
+                        @elseif($todayRecap?->opening_bni_balance !== null)
+                            <span class="text-teal-600 dark:text-teal-400 font-medium">Loket Sedang Aktif</span>
+                        @else
+                            <span class="text-gray-400 dark:text-zinc-500">Loket Belum Dibuka</span>
+                        @endif
+                    </p>
+                </div>
+            </div>
+
+            <!-- Tren 14 Hari & Layanan Teratas -->
+            @php
+                $maxTrendProfit = max(1, (float) collect($trendDays ?? [])->max('net_profit'));
+                $maxTrendCount = max(1, (int) collect($trendDays ?? [])->max('transactions_count'));
+                $trendTotalProfit = (float) collect($trendDays ?? [])->sum('net_profit');
+                $trendTotalCount = (int) collect($trendDays ?? [])->sum('transactions_count');
+            @endphp
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                <div class="lg:col-span-2 bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="font-semibold text-gray-800 dark:text-zinc-100">Tren Pendapatan &amp; Transaksi (14 Hari Terakhir)</h3>
+                            <p class="text-xs text-gray-500 dark:text-zinc-400">
+                                Total 14 hari: <strong>{{ $trendTotalCount }}</strong> transaksi • Laba bersih <strong class="text-teal-600 dark:text-teal-400">Rp {{ number_format($trendTotalProfit, 0, ',', '.') }}</strong>
+                            </p>
+                        </div>
+                        <a href="{{ route('admin.finance') }}" class="text-xs font-medium text-teal-600 dark:text-teal-400 hover:underline">Buka Laporan Keuangan &rarr;</a>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <svg viewBox="0 0 700 190" class="w-full min-w-[540px] h-48" role="img" aria-label="Grafik tren pendapatan 14 hari terakhir">
+                            <line x1="20" y1="25" x2="685" y2="25" class="stroke-gray-100 dark:stroke-zinc-800" stroke-width="1" />
+                            <line x1="20" y1="85" x2="685" y2="85" class="stroke-gray-100 dark:stroke-zinc-800" stroke-width="1" />
+                            <line x1="20" y1="145" x2="685" y2="145" class="stroke-gray-200 dark:stroke-zinc-700" stroke-width="1.5" />
+
+                            @foreach(($trendDays ?? []) as $idx => $day)
+                                @php
+                                    $barX = 28 + ($idx * 47);
+                                    $barWidth = 28;
+                                    $ratio = $trendTotalProfit > 0
+                                        ? ($day['net_profit'] / $maxTrendProfit)
+                                        : ($day['transactions_count'] / $maxTrendCount);
+                                    $barHeight = max($day['transactions_count'] > 0 ? 8 : 2, round($ratio * 112));
+                                    $barY = 145 - $barHeight;
+                                @endphp
+                                <g>
+                                    <title>{{ $day['label'] }}: {{ $day['transactions_count'] }} transaksi, Laba Rp {{ number_format($day['net_profit'], 0, ',', '.') }}</title>
+                                    <rect x="{{ $barX }}" y="{{ $barY }}" width="{{ $barWidth }}" height="{{ $barHeight }}" rx="5"
+                                        class="{{ $day['transactions_count'] > 0 ? 'fill-teal-500 dark:fill-teal-400' : 'fill-gray-200 dark:fill-zinc-800' }}" />
+                                    @if($day['transactions_count'] > 0)
+                                        <text x="{{ $barX + ($barWidth / 2) }}" y="{{ max(14, $barY - 5) }}" text-anchor="middle"
+                                            class="fill-gray-600 dark:fill-zinc-300 text-[10px] font-semibold">{{ $day['transactions_count'] }}</text>
+                                    @endif
+                                    <text x="{{ $barX + ($barWidth / 2) }}" y="168" text-anchor="middle"
+                                        class="fill-gray-400 dark:fill-zinc-500 text-[10px]">{{ $day['label'] }}</text>
+                                </g>
+                            @endforeach
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 p-6">
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                        <h3 class="font-semibold text-gray-800 dark:text-zinc-100">Layanan Terlaris (30 Hari)</h3>
+                        <a href="{{ route('admin.services') }}" class="text-xs text-teal-600 dark:text-teal-400 hover:underline">Kelola</a>
+                    </div>
+                    <div class="space-y-3.5">
+                        @forelse(($topServices ?? collect()) as $service)
+                            <div>
+                                <div class="flex items-center justify-between text-xs mb-1 gap-2">
+                                    <span class="font-medium text-gray-800 dark:text-zinc-100 truncate">{{ $service['name'] }}</span>
+                                    <span class="font-semibold text-teal-600 dark:text-teal-400 shrink-0">{{ $service['transactions_count'] }} trx ({{ $service['share_pct'] }}%)</span>
+                                </div>
+                                <div class="w-full h-2 bg-gray-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                                    <div class="h-full bg-teal-500 dark:bg-teal-400 rounded-full" style="width: {{ min(100, max(4, $service['share_pct'])) }}%"></div>
+                                </div>
+                                <p class="text-[11px] text-gray-400 dark:text-zinc-500 mt-0.5">
+                                    Laba: Rp {{ number_format($service['profit'], 0, ',', '.') }}
+                                </p>
+                            </div>
+                        @empty
+                            <p class="text-center text-sm text-gray-400 dark:text-zinc-500 py-8">Belum ada data transaksi 30 hari terakhir.</p>
+                        @endforelse
+                    </div>
                 </div>
             </div>
 

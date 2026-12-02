@@ -27,15 +27,30 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminController extends Controller
 {
-    public function dashboard(): View
+    public function dashboard(?FinanceReportService $financeReport = null): View
     {
+        $financeReport ??= app(FinanceReportService::class);
         $today = today();
+        $todayStr = $today->toDateString();
 
         $todayTransactionsCount = Transaction::whereDate('transaction_date', $today)->count();
         $todayTotalNominal = (float) Transaction::whereDate('transaction_date', $today)->sum('total_payment');
+        $todaySummary = $financeReport->summarizePeriod($todayStr, $todayStr);
+        $todayAdminFee = $todaySummary['total_admin_fee'];
+        $todayMateraiProfit = $todaySummary['materai_profit'];
+        $todayNetProfit = $todaySummary['net_profit'];
+        $currentStampStock = (int) (StampDutyRecord::latest('id')->value('remaining_stock') ?? 0);
 
+        $todayRecap = DailyRecap::with(['openedBy', 'verifiedBy'])->whereDate('recap_date', $today)->first();
         $latestBniRecap = DailyRecap::latest('recap_date')->first();
-        $latestBniBalance = (float) ($latestBniRecap?->bni_balance_remaining ?? 0);
+        if ($todayRecap && $todayRecap->opening_bni_balance !== null) {
+            $liveBalances = DailyRecap::calculateSystemBalancesForDate($today, $todayRecap);
+            $latestBniBalance = $todayRecap->is_closed
+                ? (float) ($todayRecap->bni_balance_remaining ?? $liveBalances['system_bni_balance'])
+                : $liveBalances['system_bni_balance'];
+        } else {
+            $latestBniBalance = (float) ($latestBniRecap?->bni_balance_remaining ?? 0);
+        }
 
         $maxCashiersCount = max(1, Setting::getInt(Setting::MAX_DAILY_CASHIERS, 3));
         $totalCashiersCount = $maxCashiersCount;
@@ -52,15 +67,25 @@ class AdminController extends Controller
             ->limit(5)
             ->get();
 
+        $trendDays = $financeReport->dailyTrend(14, $today);
+        $topServices = $financeReport->topServices($today->copy()->subDays(29)->toDateString(), $todayStr, 5);
+
         return view('admin.dashboard', compact(
             'todayTransactionsCount',
             'todayTotalNominal',
+            'todayAdminFee',
+            'todayMateraiProfit',
+            'todayNetProfit',
+            'currentStampStock',
+            'todayRecap',
             'latestBniBalance',
             'maxCashiersCount',
             'totalCashiersCount',
             'presentCashiersCount',
             'recentTransactions',
-            'todayAttendances'
+            'todayAttendances',
+            'trendDays',
+            'topServices'
         ));
     }
 
