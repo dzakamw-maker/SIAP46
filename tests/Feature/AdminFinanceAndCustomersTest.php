@@ -167,4 +167,34 @@ class AdminFinanceAndCustomersTest extends TestCase
         $this->assertDatabaseMissing('balance_mutations', ['id' => $mutation->id]);
     }
 
+    public function test_stamps_audit_filters_and_exports_work(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_stamps');
+
+        StampDutyRecord::create([
+            'record_date' => today(),
+            'quantity_purchased' => 20,
+            'quantity_sold' => 0,
+            'remaining_stock' => 20,
+            'amount' => 200000,
+            'notes' => 'Restock Awal Audit',
+        ]);
+        StampDutyRecord::create([
+            'record_date' => today(),
+            'quantity_purchased' => 0,
+            'quantity_sold' => 3,
+            'remaining_stock' => 17,
+            'amount' => 33000,
+            'notes' => 'Penjualan Audit Materai',
+        ]);
+
+        $filtered = $this->actingAs($admin)->get(route('admin.stamps', ['movement_type' => 'restock']));
+        $filtered->assertStatus(200);
+        $filtered->assertSee('Restock Awal Audit');
+        $filtered->assertDontSee('Penjualan Audit Materai');
+
+        $this->actingAs($admin)->get(route('admin.stamps.export', 'excel'))->assertStatus(200);
+        $this->actingAs($admin)->get(route('admin.stamps.export', 'pdf'))->assertStatus(200);
+    }
+
 }

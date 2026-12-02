@@ -28,6 +28,10 @@ Route::middleware('auth')->group(function () {
             ->name('admin.finance.export');
         Route::post('/mutations', [AdminController::class, 'storeMutation'])->name('admin.mutations.store');
         Route::delete('/mutations/{balanceMutation}', [AdminController::class, 'destroyMutation'])->name('admin.mutations.destroy');
+        Route::get('/stamps', [AdminController::class, 'stamps'])->name('admin.stamps');
+        Route::get('/stamps/export/{format}', [AdminController::class, 'exportStamps'])
+            ->whereIn('format', ['excel', 'pdf'])
+            ->name('admin.stamps.export');
         Route::get('/attendance', [AdminController::class, 'attendance'])->name('admin.attendance');
         Route::get('/attendance/export/{format}', [AdminController::class, 'exportAttendance'])
             ->whereIn('format', ['excel', 'pdf'])
