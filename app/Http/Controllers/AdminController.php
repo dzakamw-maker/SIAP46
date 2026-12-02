@@ -1530,19 +1530,12 @@ class AdminController extends Controller
      */
     private function formatExportMetadata(string $periodLabel, array $filterNotes, string $countLabel): array
     {
-        $timezoneLabel = match (config('app.timezone')) {
-            'Asia/Jakarta' => 'WIB',
-            'Asia/Makassar' => 'WITA',
-            'Asia/Jayapura' => 'WIT',
-            default => now()->format('T'),
-        };
-
         return [
             'Periode' => $periodLabel,
             'Filter Aktif' => empty($filterNotes) ? 'Semua Data' : implode(' | ', $filterNotes),
             'Jumlah Data' => $countLabel,
             'Dicetak Oleh' => auth()->user()?->full_name ?? 'Administrator',
-            'Waktu Cetak' => now()->format('d/m/Y H:i').' '.$timezoneLabel,
+            'Waktu Cetak' => now()->format('d/m/Y H:i').' '.StaffAttendance::timezoneLabel(),
         ];
     }
 
