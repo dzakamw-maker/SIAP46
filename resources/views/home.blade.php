@@ -371,8 +371,8 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
                 <div class="lg:col-span-6 lg:order-1 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm text-left space-y-3">
                     <div class="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">
-                        <span>Struk Thermal Standar BNI</span>
-                        <span class="text-[#f15a23] font-bold">58mm / 80mm</span>
+                        <span>Struk PDF Standar Agen46</span>
+                        <span class="text-[#f15a23] font-bold">Format 80mm</span>
                     </div>
                     <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1 font-mono text-[11px] text-slate-700 dark:text-slate-300">
                         <div class="text-center font-bold text-slate-900 dark:text-white border-b border-dashed border-slate-300 dark:border-slate-600 pb-2 mb-2">
@@ -391,9 +391,9 @@
                 </div>
                 <div class="lg:col-span-6 lg:order-2 space-y-4 text-left">
                     <span class="text-xs font-bold uppercase text-[#005e6a] dark:text-teal-400">02 // Bukti Sah Industri</span>
-                    <h3 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">Pencetakan Bukti Struk Fisik Agen46</h3>
+                    <h3 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">Unduh Bukti Struk PDF Agen46</h3>
                     <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">
-                        Setiap transaksi yang berhasil otomatis menghasilkan struk resmi berformat perbankan dengan identitas Agen BNI 46 sekolah, nomor referensi unik, dan rincian transaksi sebagai bukti sah bagi siswa maupun guru.
+                        Setiap transaksi yang berhasil langsung dilengkapi unduhan struk PDF 80mm berformat perbankan dengan identitas Agen BNI 46 sekolah, nomor transaksi unik, dan rincian pembayaran untuk dicetak atau dibagikan sebagai bukti sah bagi siswa maupun guru.
                     </p>
                     <div class="pt-2 text-xs font-bold text-[#005e6a] dark:text-teal-400 flex items-center gap-2">
                         <span>Memenuhi standar audit transaksi keuangan</span> &rarr;
@@ -704,13 +704,13 @@
 
                 <details class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 [&_summary::-webkit-details-marker]:hidden">
                     <summary class="flex items-center justify-between cursor-pointer font-bold text-slate-900 dark:text-white text-sm">
-                        <span>Apakah setiap transaksi langsung dapat struk fisik?</span>
+                        <span>Apakah setiap transaksi langsung mendapatkan bukti struk?</span>
                         <span class="ml-4 shrink-0 rounded-full bg-slate-100 dark:bg-slate-800 p-1.5 text-slate-500 dark:text-slate-400 group-open:-rotate-180 transition-transform">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
                         </span>
                     </summary>
                     <p class="mt-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        Ya. Loket kasir dilengkapi printer thermal standar perbankan yang otomatis menerbitkan struk fisik berisi identitas Agen46, nomor referensi sah, waktu transaksi, dan nominal pembayaran.
+                        Ya. Setelah transaksi diproses, kasir langsung memperoleh tombol unduh Struk PDF berformat 80mm (serta akses unduh ulang di riwayat transaksi hari ini) berisi identitas Agen46, nomor transaksi, waktu transaksi, dan rincian nominal pembayaran.
                     </p>
                 </details>
 
