@@ -1,0 +1,128 @@
+@extends('layouts.admin')
+
+@section('page_title', 'Ganti Password Akun')
+
+@section('admin_content')
+@php
+    $user = $user ?? auth()->user();
+@endphp
+<div class="max-w-2xl mx-auto space-y-6">
+    @if(session('success'))
+    <div class="p-4 rounded-xl bg-green-50 dark:bg-emerald-500/10 border border-green-200 dark:border-emerald-500/25 text-green-700 dark:text-emerald-300 text-sm flex items-center justify-between shadow-sm">
+        <div class="flex items-center">
+            <svg class="w-5 h-5 mr-3 text-green-500 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+            </svg>
+            <span class="font-medium">{{ session('success') }}</span>
+        </div>
+    </div>
+    @endif
+
+    @if($errors->any())
+    <div class="p-4 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/25 text-red-700 dark:text-red-300 text-sm shadow-sm">
+        <div class="flex items-center mb-1 font-medium">
+            <svg class="w-5 h-5 mr-2 text-red-500 dark:text-red-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span>Gagal memperbarui password:</span>
+        </div>
+        <ul class="list-disc list-inside space-y-1 text-xs text-red-600 dark:text-red-400 ml-7">
+            @foreach($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+    @endif
+
+    <!-- Profil Akun Admin / Guru -->
+    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
+        <div class="p-5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between bg-gray-50/50 dark:bg-zinc-800/50">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center font-bold text-lg shrink-0">
+                    {{ strtoupper(substr($user->full_name, 0, 1)) }}
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-gray-800 dark:text-zinc-100">{{ $user->full_name }}</h3>
+                    <p class="text-xs text-gray-500 dark:text-zinc-400">Role: <span class="font-semibold text-teal-600 dark:text-teal-400">{{ $user->role?->name ?? 'Admin' }}</span></p>
+                </div>
+            </div>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5"></span>
+                Akun Aktif
+            </span>
+        </div>
+
+        <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs font-semibold text-gray-500 dark:text-zinc-400 uppercase tracking-wider mb-1">Username</label>
+                <input type="text" value="{{ $user->username }}" readonly disabled
+                    class="w-full bg-gray-100 dark:bg-zinc-800/70 border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 rounded-lg p-2.5 font-mono text-sm cursor-not-allowed">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-gray-500 dark:text-zinc-400 uppercase tracking-wider mb-1">Terdaftar Sejak</label>
+                <input type="text" value="{{ $user->created_at ? $user->created_at->format('d M Y') : '-' }}" readonly disabled
+                    class="w-full bg-gray-100 dark:bg-zinc-800/70 border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 rounded-lg p-2.5 text-sm cursor-not-allowed">
+            </div>
+        </div>
+    </div>
+
+    <!-- Form Ubah Password -->
+    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
+        <div class="p-5 border-b border-gray-100 dark:border-zinc-800 bg-teal-50/50 dark:bg-teal-500/10 flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-bold text-gray-800 dark:text-zinc-100">Perbarui Password Login</h3>
+                <p class="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">Minimal 6 karakter untuk keamanan akses panel Admin &amp; Guru.</p>
+            </div>
+            <svg class="w-6 h-6 text-teal-600 dark:text-teal-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+            </svg>
+        </div>
+
+        <form method="POST" action="{{ route('admin.password.update') }}" class="p-6 space-y-5">
+            @csrf
+            @method('PUT')
+
+            <div>
+                <label for="admin_password" class="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1.5">
+                    Password Baru <span class="text-red-500">*</span>
+                </label>
+                <div class="relative">
+                    <input type="password" id="admin_password" name="password" required minlength="6" placeholder="Minimal 6 karakter"
+                        class="w-full bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-teal-500 focus:border-teal-500 p-2.5 pr-10">
+                    <button type="button" onclick="toggleAdminPassword('admin_password')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <label for="admin_password_confirmation" class="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1.5">
+                    Konfirmasi Password Baru <span class="text-red-500">*</span>
+                </label>
+                <div class="relative">
+                    <input type="password" id="admin_password_confirmation" name="password_confirmation" required minlength="6" placeholder="Ulangi password baru"
+                        class="w-full bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-teal-500 focus:border-teal-500 p-2.5 pr-10">
+                    <button type="button" onclick="toggleAdminPassword('admin_password_confirmation')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-2">
+                <button type="submit" class="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors cursor-pointer">
+                    Simpan Password Baru
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function toggleAdminPassword(inputId) {
+        const input = document.getElementById(inputId);
+        if (input) {
+            input.type = input.type === 'password' ? 'text' : 'password';
+        }
+    }
+</script>
+@endsection

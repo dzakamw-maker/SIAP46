@@ -62,6 +62,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/users/{user}/delete', [AdminController::class, 'deleteUser'])->name('admin.users.delete');
         Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('admin.users.destroy');
         Route::get('/users', [AdminController::class, 'users'])->name('admin.users');
+        Route::get('/password', [AdminController::class, 'showPasswordForm'])->name('admin.password');
+        Route::put('/password', [AdminController::class, 'updatePassword'])->name('admin.password.update');
     });
 
     // Cashier Routes

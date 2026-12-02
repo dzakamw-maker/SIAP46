@@ -52,6 +52,7 @@ class AdminFinanceAndCustomersTest extends TestCase
         $this->actingAs($guru)->get(route('admin.finance'))->assertStatus(200);
         $this->actingAs($guru)->get(route('admin.stamps'))->assertStatus(200);
         $this->actingAs($guru)->get(route('admin.customers'))->assertStatus(200);
+        $this->actingAs($guru)->get(route('admin.password'))->assertStatus(200);
 
         $updateAttempt = $this->actingAs($guru)->put(route('admin.users.update', $admin->id), [
             'full_name' => $admin->full_name,
@@ -294,4 +295,17 @@ class AdminFinanceAndCustomersTest extends TestCase
         $this->assertDatabaseMissing('customers', ['id' => $orphanCustomer->id]);
     }
 
+    public function test_admin_and_guru_can_update_their_own_password(): void
+    {
+        $guru = $this->createUserWithRole('Guru', 'guru_pass');
+
+        $resp = $this->actingAs($guru)->put(route('admin.password.update'), [
+            'password' => 'newpass123',
+            'password_confirmation' => 'newpass123',
+        ]);
+
+        $resp->assertRedirect(route('admin.password'));
+        $guru->refresh();
+        $this->assertTrue(Hash::check('newpass123', $guru->password));
+    }
 }
