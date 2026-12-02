@@ -155,4 +155,59 @@ class ExampleTest extends TestCase
         $kasirResponse->assertSee('data-sidebar-backdrop', false);
         $kasirResponse->assertSee('window.toggleSidebar', false);
     }
+
+    public function test_admin_sidebar_renders_collapsible_folders_and_auto_expands_active_folder(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Folder',
+            'username' => 'adminfolder',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $dashboardResponse = $this->actingAs($admin)->get('/');
+        $dashboardResponse->assertStatus(200);
+        $dashboardResponse->assertSee('Laporan & Keuangan');
+        $dashboardResponse->assertSee('Operasional');
+        $dashboardResponse->assertSee('Master Data');
+        $dashboardResponse->assertSee('siap46-admin-sidebar-folders', false);
+        $dashboardResponse->assertDontSee('data-folder-active="true"', false);
+
+        $transactionsResponse = $this->actingAs($admin)->get(route('admin.transactions'));
+        $transactionsResponse->assertStatus(200);
+        $transactionsHtml = $transactionsResponse->getContent();
+        $this->assertMatchesRegularExpression('/data-folder-toggle="laporan-keuangan"\s+aria-expanded="true"/', $transactionsHtml);
+        $this->assertMatchesRegularExpression('/data-folder-panel="laporan-keuangan"\s+data-folder-active="true"/', $transactionsHtml);
+        $this->assertMatchesRegularExpression('/data-folder-toggle="operasional"\s+aria-expanded="false"/', $transactionsHtml);
+        $this->assertMatchesRegularExpression('/data-folder-toggle="master-data"\s+aria-expanded="false"/', $transactionsHtml);
+
+        $attendanceResponse = $this->actingAs($admin)->get(route('admin.attendance'));
+        $attendanceResponse->assertStatus(200);
+        $attendanceHtml = $attendanceResponse->getContent();
+        $this->assertMatchesRegularExpression('/data-folder-toggle="operasional"\s+aria-expanded="true"/', $attendanceHtml);
+        $this->assertMatchesRegularExpression('/data-folder-panel="operasional"\s+data-folder-active="true"/', $attendanceHtml);
+        $this->assertMatchesRegularExpression('/data-folder-toggle="laporan-keuangan"\s+aria-expanded="false"/', $attendanceHtml);
+
+        $usersCreateResponse = $this->actingAs($admin)->get(route('admin.users.create'));
+        $usersCreateResponse->assertStatus(200);
+        $usersCreateHtml = $usersCreateResponse->getContent();
+        $this->assertMatchesRegularExpression('/data-folder-toggle="master-data"\s+aria-expanded="true"/', $usersCreateHtml);
+        $this->assertMatchesRegularExpression('/data-folder-panel="master-data"\s+data-folder-active="true"/', $usersCreateHtml);
+        $this->assertMatchesRegularExpression('/data-folder-toggle="laporan-keuangan"\s+aria-expanded="false"/', $usersCreateHtml);
+
+        $kasirRole = Role::create(['name' => 'Kasir']);
+        $kasir = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Flat',
+            'username' => 'kasirflat',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $kasirResponse = $this->actingAs($kasir)->get('/');
+        $kasirResponse->assertStatus(200);
+        $kasirResponse->assertDontSee('data-folder-toggle', false);
+    }
 }
