@@ -1,58 +1,71 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# SIAP46 — Sistem Informasi Agen BNI 46 & Mini Bank Sekolah
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**SIAP46** adalah aplikasi web operasional loket **Mitra Agen BNI 46 & Teaching Factory** sekolah (kasir siswa, verifikasi guru pembimbing, serta pelaporan keuangan dan audit stok materai).
 
-## About Laravel
+## Fitur Utama
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Portal Publik (`/`)**: Informasi layanan Agen46, daftar tarif admin real-time dari database, serta kalkulator simulasi biaya transaksi (termasuk layanan **Bayar SPP** dan **Materai**).
+- **Workspace Kasir (`/kasir`)**:
+  - **Buka Loket & Presensi Shift**: Pencatatan saldo awal BNI/kas laci dan jam masuk–pulang kasir (*shift gate*).
+  - **POS Transaksi**: Tarif biaya admin dan harga jual materai mengikuti pengaturan Admin, prefix otomatis VA SPP (`98844565`), *autocomplete* nasabah default, kalkulator kembalian cepat, serta **Struk PDF 80mm**.
+  - **Saldo Live & Mutasi Modal**: Pemantauan sisa saldo BNI dan estimasi kas laci secara *real-time*, guard penolakan transaksi jika saldo BNI tidak mencukupi, serta pencatatan mutasi modal tengah hari.
+  - **Tutup Buku Harian (EOD)**: Perbandingan angka sistem vs fisik aktual beserta penguncian otomatis setelah diverifikasi Guru.
+- **Panel Admin & Guru Pembimbing (`/admin`)**:
+  - **Dashboard Analitik**: Ringkasan transaksi, laba bersih harian, stok materai, kuota kasir hadir dinamis, grafik tren 14 hari, dan layanan terlaris.
+  - **Laporan & Ekspor**: Laporan Transaksi, **Laporan Keuangan & Mutasi Modal**, **Audit Stok Materai**, Rekap Presensi, dan Rekap EOD lengkap dengan ekspor **Excel (`.xlsx`)** dan **PDF**.
+  - **Master Data & Keamanan**: Manajemen Layanan & Tarif, Kelola Nasabah tersimpan, Kelola User (Admin, Guru, Kasir, impor Excel/CSV siswa, serta aksi aman **Nonaktifkan Semua Kasir** tanpa menghapus histori audit), dan Ganti Password.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Kebutuhan Sistem
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- **PHP**: `^8.3` (teruji pada PHP 8.5)
+- **Composer**
+- **Node.js & npm** (Vite + Tailwind CSS v4)
+- **Database**: MySQL / MariaDB / SQLite
 
-## Learning Laravel
+## Instalasi & Menjalankan Secara Lokal
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+1. **Install dependensi PHP & Node.js**:
+   ```bash
+   composer install
+   npm install
+   ```
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+2. **Konfigurasi environment**:
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+   Sesuaikan koneksi database (`DB_CONNECTION`, `DB_DATABASE`, dll.) dan `APP_TIMEZONE=Asia/Jakarta` di file `.env`.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+3. **Migrasi database & seeder**:
+   ```bash
+   php artisan migrate
+   php artisan db:seed
+   ```
+   *(Opsional)* Membuat akun Admin baru secara interaktif:
+   ```bash
+   php artisan make:admin
+   ```
 
-## Agentic Development
+4. **Build aset frontend & jalankan server**:
+   ```bash
+   npm run build
+   composer run dev
+   ```
+   Untuk produksi, cukup jalankan `npm run build` dan serve `public/`.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Role Pengguna
+
+| Role | Akses Utama |
+| --- | --- |
+| **Admin** | Akses penuh `/admin` dan `/kasir`, termasuk pengelolaan akun `Admin` dan seluruh laporan. |
+| **Guru** | Akses penuh dashboard pembimbing `/admin` (verifikasi EOD, keuangan, audit materai, layanan, nasabah, presensi, dan kelola siswa Kasir). |
+| **Kasir** | Akses `/kasir` (buka loket, presensi shift, POS transaksi, unduh struk PDF, mutasi modal, restock materai, dan submit EOD). |
+
+## Pengujian & Pemeriksaan Kualitas Kode
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+php artisan test --compact
+php vendor/bin/pint --dirty --format agent
+npm run build
 ```
-
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
