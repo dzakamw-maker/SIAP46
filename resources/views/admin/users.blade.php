@@ -89,14 +89,29 @@
         @endif
     </form>
 
-    <div class="flex items-center gap-2 shrink-0">
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <!-- Tombol Nonaktifkan Semua Kasir (Aman untuk Pergantian Semester) -->
+        @if(($activeCashierCount ?? 0) > 0)
+        <button
+            type="button"
+            onclick="openDeactivateAllCashiersModal()"
+            class="w-auto bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center shadow-sm whitespace-nowrap cursor-pointer transition-colors"
+            title="Nonaktifkan seluruh user Kasir aktif tanpa menghapus histori transaksi ({{ $activeCashierCount }} aktif)"
+        >
+            <svg class="w-4 h-4 mr-1.5 text-amber-600 dark:text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+            </svg>
+            Nonaktifkan Semua Kasir ({{ $activeCashierCount }})
+        </button>
+        @endif
+
         <!-- Tombol Hapus Semua Kasir -->
         @if(($cashierCount ?? 0) > 0)
         <button 
             type="button" 
             onclick="openDeleteAllCashiersModal()" 
             class="w-auto bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-500/30 px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center shadow-sm whitespace-nowrap cursor-pointer transition-colors"
-            title="Hapus seluruh user dengan role Kasir ({{ $cashierCount }} user)"
+            title="Hapus seluruh user Kasir yang belum memiliki histori transaksi/presensi ({{ $cashierCount }} user)"
         >
             <svg class="w-4 h-4 mr-1.5 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -331,7 +346,7 @@
                     <svg class="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span>Akun <strong>Administrator</strong> dan user dengan role selain Kasir <strong>tetap aman dan tidak akan terhapus</strong>.</span>
+                    <span>Akun <strong>Admin / Guru</strong> tetap aman. Penghapusan massal otomatis dibatalkan jika ada kasir yang sudah memiliki histori transaksi, presensi, atau EOD (gunakan <strong>Nonaktifkan Semua Kasir</strong>).</span>
                 </div>
             </div>
 
@@ -344,6 +359,52 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                     </svg>
                     Ya, Hapus Semua Kasir
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Konfirmasi Nonaktifkan Semua Kasir -->
+<div id="deactivateAllCashiersModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-gray-900/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-zinc-900 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden transform transition-all border border-gray-100 dark:border-zinc-800">
+        <div class="p-5 bg-amber-50/80 dark:bg-amber-500/10 border-b border-amber-100 dark:border-amber-500/25 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-gray-900 dark:text-zinc-100">Nonaktifkan Semua Kasir</h3>
+                    <p class="text-xs text-amber-700 dark:text-amber-300">Aman untuk pergantian semester atau angkatan</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeDeactivateAllCashiersModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 p-1 rounded-lg hover:bg-white/80 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <form method="POST" action="{{ route('admin.users.deactivate-all-cashiers') }}" class="p-6">
+            @csrf
+
+            <div class="mb-5 text-sm text-gray-600 dark:text-zinc-300 space-y-3">
+                <p>
+                    Seluruh akun Kasir aktif (total <span class="font-bold text-amber-700 dark:text-amber-300">{{ $activeCashierCount ?? 0 }}</span> akun) akan dinonaktifkan sehingga tidak dapat login lagi.
+                </p>
+                <div class="p-3 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 rounded-lg text-xs text-emerald-800 dark:text-emerald-200">
+                    Seluruh histori transaksi, laporan keuangan, presensi shift, dan arsip EOD tetap utuh 100% dan dapat diaudit kapan saja.
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-zinc-800">
+                <button type="button" onclick="closeDeactivateAllCashiersModal()" class="px-4 py-2 text-sm font-medium text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-lg transition-colors cursor-pointer">
+                    Batal
+                </button>
+                <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-sm transition-colors cursor-pointer">
+                    Ya, Nonaktifkan Semua
                 </button>
             </div>
         </form>
@@ -379,6 +440,20 @@
         }
     };
 
+    window.openDeactivateAllCashiersModal = function() {
+        const modal = document.getElementById('deactivateAllCashiersModal');
+        if (modal) {
+            modal.classList.remove('hidden');
+        }
+    };
+
+    window.closeDeactivateAllCashiersModal = function() {
+        const modal = document.getElementById('deactivateAllCashiersModal');
+        if (modal) {
+            modal.classList.add('hidden');
+        }
+    };
+
     document.addEventListener('DOMContentLoaded', function () {
         const importModal = document.getElementById('importStudentModal');
         if (importModal) {
@@ -394,6 +469,15 @@
             deleteCashiersModal.addEventListener('click', function(e) {
                 if (e.target === deleteCashiersModal) {
                     closeDeleteAllCashiersModal();
+                }
+            });
+        }
+
+        const deactivateCashiersModal = document.getElementById('deactivateAllCashiersModal');
+        if (deactivateCashiersModal) {
+            deactivateCashiersModal.addEventListener('click', function(e) {
+                if (e.target === deactivateCashiersModal) {
+                    closeDeactivateAllCashiersModal();
                 }
             });
         }

@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Customer;
 use App\Models\Role;
+use App\Models\StaffAttendance;
+use App\Models\Transaction;
+use App\Models\TransactionType;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -558,6 +562,120 @@ class UserManagementTest extends TestCase
         $this->assertEquals(20, $users->perPage());
         $this->assertEquals(26, $users->total());
     }
+
+    public function test_admin_can_deactivate_all_cashiers_preserving_their_records(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $kasirRole = Role::create(['name' => 'Kasir']);
+
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Utama',
+            'username' => 'admin_deact',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $kasir = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Semester Lama',
+            'username' => 'kasir_lama',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $type = TransactionType::firstOrCreate(
+            ['code' => 'setor_tunai_bni'],
+            ['name' => 'Setor Tunai BNI', 'is_active' => true]
+        );
+        $customer = Customer::create([
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '90909090',
+            'customer_name' => 'Nasabah Historis',
+        ]);
+        $trx = Transaction::create([
+            'transaction_number' => 1,
+            'transaction_date' => today(),
+            'transaction_type_id' => $type->id,
+            'customer_id' => $customer->id,
+            'amount' => 150000,
+            'admin_fee' => 2500,
+            'total_payment' => 152500,
+            'cashier_id' => $kasir->id,
+        ]);
+        StaffAttendance::create([
+            'attendance_date' => today(),
+            'user_id' => $kasir->id,
+            'student_note' => 'Shift pagi',
+        ]);
+
+        $resp = $this->actingAs($admin)->post(route('admin.users.deactivate-all-cashiers'));
+
+        $resp->assertRedirect(route('admin.users'));
+        $resp->assertSessionHas('success');
+
+        $kasir->refresh();
+        $this->assertFalse($kasir->is_active);
+        $this->assertDatabaseHas('transactions', ['id' => $trx->id]);
+        $this->assertDatabaseHas('staff_attendances', ['user_id' => $kasir->id]);
+    }
+
+    public function test_destroy_user_and_delete_all_cashiers_block_deletion_when_cashier_has_operational_history(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $kasirRole = Role::create(['name' => 'Kasir']);
+
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Audit',
+            'username' => 'admin_audit',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $kasirWithTx = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Punya Transaksi',
+            'username' => 'kasir_tx',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $type = TransactionType::firstOrCreate(
+            ['code' => 'setor_tunai_bni'],
+            ['name' => 'Setor Tunai BNI', 'is_active' => true]
+        );
+        $customer = Customer::create([
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '11223344',
+            'customer_name' => 'Nasabah Audit',
+        ]);
+        Transaction::create([
+            'transaction_number' => 1,
+            'transaction_date' => today(),
+            'transaction_type_id' => $type->id,
+            'customer_id' => $customer->id,
+            'amount' => 100000,
+            'admin_fee' => 2500,
+            'total_payment' => 102500,
+            'cashier_id' => $kasirWithTx->id,
+        ]);
+
+        $singleDeletePage = $this->actingAs($admin)->get(route('admin.users.delete', $kasirWithTx->id));
+        $singleDeletePage->assertRedirect(route('admin.users'));
+        $singleDeletePage->assertSessionHas('error');
+
+        $singleDeleteAction = $this->actingAs($admin)->delete(route('admin.users.destroy', $kasirWithTx->id));
+        $singleDeleteAction->assertRedirect(route('admin.users'));
+        $singleDeleteAction->assertSessionHas('error');
+        $this->assertDatabaseHas('users', ['id' => $kasirWithTx->id]);
+
+        $bulkDeleteAction = $this->actingAs($admin)->delete(route('admin.users.delete-all-cashiers'));
+        $bulkDeleteAction->assertRedirect(route('admin.users'));
+        $bulkDeleteAction->assertSessionHas('error');
+        $this->assertDatabaseHas('users', ['id' => $kasirWithTx->id]);
+    }
+
     public function test_guru_cannot_create_admin_user_or_promote_to_admin(): void
     {
         $adminRole = Role::create(['name' => 'Admin']);

@@ -54,6 +54,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/users', [AdminController::class, 'storeUser'])->name('admin.users.store');
         Route::get('/users/template', [AdminController::class, 'downloadUserTemplate'])->name('admin.users.template');
         Route::post('/users/import', [AdminController::class, 'importUsers'])->name('admin.users.import');
+        Route::post('/users/deactivate-all-cashiers', [AdminController::class, 'deactivateAllCashiers'])->name('admin.users.deactivate-all-cashiers');
         Route::delete('/users/delete-all-cashiers', [AdminController::class, 'deleteAllCashiers'])->name('admin.users.delete-all-cashiers');
         Route::get('/users/{user}/edit', [AdminController::class, 'editUser'])->name('admin.users.edit');
         Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('admin.users.update');

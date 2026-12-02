@@ -554,8 +554,11 @@ class AdminController extends Controller
             ->withQueryString();
 
         $cashierCount = User::whereRelation('role', 'name', 'Kasir')->count();
+        $activeCashierCount = User::whereRelation('role', 'name', 'Kasir')
+            ->where('is_active', true)
+            ->count();
 
-        return view('admin.users', compact('users', 'search', 'selectedRole', 'selectedStatus', 'roles', 'cashierCount'));
+        return view('admin.users', compact('users', 'search', 'selectedRole', 'selectedStatus', 'roles', 'cashierCount', 'activeCashierCount'));
     }
 
     public function createUser(): View
@@ -1058,6 +1061,28 @@ class AdminController extends Controller
         return redirect()->route('admin.users')->with('success', 'User '.$fullName.' berhasil dihapus secara permanen.');
     }
 
+    public function deactivateAllCashiers(): RedirectResponse
+    {
+        $kasirRole = Role::where('name', 'Kasir')->first();
+        if (! $kasirRole) {
+            return redirect()->route('admin.users')->with('error', 'Role Kasir tidak ditemukan di sistem.');
+        }
+
+        $activeCashiers = User::where('role_id', $kasirRole->id)
+            ->where('id', '!=', auth()->id())
+            ->where('is_active', true);
+
+        $count = $activeCashiers->count();
+        if ($count === 0) {
+            return redirect()->route('admin.users')->with('error', 'Tidak ada akun Kasir aktif yang perlu dinonaktifkan.');
+        }
+
+        $activeCashiers->update(['is_active' => false]);
+
+        return redirect()->route('admin.users')
+            ->with('success', "Berhasil menonaktifkan {$count} akun Kasir. Histori transaksi dan presensi tetap tersimpan aman.");
+    }
+
     public function deleteAllCashiers(): RedirectResponse
     {
         $kasirRole = Role::where('name', 'Kasir')->first();
@@ -1072,17 +1097,15 @@ class AdminController extends Controller
             return redirect()->route('admin.users')->with('error', 'Tidak ada data user dengan role Kasir untuk dihapus.');
         }
 
-        DB::transaction(function () use ($cashiersQuery) {
-            $cashierIds = $cashiersQuery->pluck('id');
+        $cashierIds = $cashiersQuery->pluck('id');
+        if (User::anyHasOperationalHistory($cashierIds)) {
+            return redirect()->route('admin.users')->with(
+                'error',
+                'Sebagian kasir sudah memiliki histori transaksi, presensi, materai, mutasi, atau EOD sehingga tidak boleh dihapus permanen. Gunakan tombol "Nonaktifkan Semua Kasir" agar histori audit tetap aman.'
+            );
+        }
 
-            StaffAttendance::whereIn('user_id', $cashierIds)->delete();
-            Transaction::whereIn('cashier_id', $cashierIds)->delete();
-            StampDutyRecord::whereIn('cashier_id', $cashierIds)->update(['cashier_id' => null]);
-            DailyRecap::whereIn('recorded_by', $cashierIds)->update(['recorded_by' => null]);
-            DailyRecap::whereIn('verified_by', $cashierIds)->update(['verified_by' => null]);
-
-            User::whereIn('id', $cashierIds)->delete();
-        });
+        User::whereIn('id', $cashierIds)->delete();
 
         return redirect()->route('admin.users')->with('success', "Berhasil menghapus seluruh user dengan role Kasir ({$count} user) secara permanen.");
     }
@@ -1548,6 +1571,13 @@ class AdminController extends Controller
             if ($totalAdmin <= 1) {
                 return redirect()->route('admin.users')->with('error', 'Tidak dapat menghapus user ini karena merupakan satu-satunya Admin yang tersisa di sistem.');
             }
+        }
+
+        if ($user->hasOperationalHistory()) {
+            return redirect()->route('admin.users')->with(
+                'error',
+                'User '.$user->full_name.' sudah memiliki histori transaksi, presensi, atau laporan sehingga tidak boleh dihapus permanen. Ubah status akun ke Nonaktif agar data audit tetap aman.'
+            );
         }
 
         return null;
