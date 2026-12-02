@@ -11,6 +11,7 @@ use App\Models\StampDutyRecord;
 use App\Models\Transaction;
 use App\Models\TransactionType;
 use App\Models\User;
+use App\Services\FinanceReportService;
 use App\Services\ReportExportService;
 use App\Services\SimpleSpreadsheetReader;
 use Carbon\Carbon;
@@ -20,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -1505,6 +1507,216 @@ class AdminController extends Controller
         ];
     }
 
+    public function finance(Request $request, FinanceReportService $financeReport): View
+    {
+        $dateRange = $this->extractDateRange($request);
+        $summary = $financeReport->summarizePeriod($dateRange['start_date'], $dateRange['end_date']);
+        $breakdown = $financeReport->serviceBreakdown($dateRange['start_date'], $dateRange['end_date']);
+
+        $mutationsBaseQuery = $this->buildMutationsQuery($dateRange);
+        $mutations = (clone $mutationsBaseQuery)
+            ->paginate(15, ['*'], 'mutations_page')
+            ->withQueryString();
+
+        $allPeriodMutations = (clone $mutationsBaseQuery)->get();
+        $mutationSummary = [
+            'count' => $allPeriodMutations->count(),
+            'total_topup_bni' => round((float) $allPeriodMutations->where('type', BalanceMutation::TYPE_TOPUP_BNI)->sum('amount'), 2),
+            'total_deposit_bni' => round((float) $allPeriodMutations->where('type', BalanceMutation::TYPE_DEPOSIT_CASH_TO_BNI)->sum('amount'), 2),
+            'total_add_cash' => round((float) $allPeriodMutations->where('type', BalanceMutation::TYPE_ADD_CASH)->sum('amount'), 2),
+            'total_withdraw_cash' => round((float) $allPeriodMutations->where('type', BalanceMutation::TYPE_WITHDRAW_CASH)->sum('amount'), 2),
+            'net_bni_delta' => round((float) $allPeriodMutations->sum('bni_delta'), 2),
+            'net_cash_delta' => round((float) $allPeriodMutations->sum('cash_delta'), 2),
+        ];
+
+        $breakdownTotals = [
+            'transactions_count' => (int) $breakdown->sum('transactions_count'),
+            'total_amount' => round((float) $breakdown->sum('total_amount'), 2),
+            'total_admin_fee' => round((float) $breakdown->sum('total_admin_fee'), 2),
+            'total_payment' => round((float) $breakdown->sum('total_payment'), 2),
+            'profit' => round((float) $breakdown->sum('profit'), 2),
+        ];
+
+        return view('admin.finance', [
+            'summary' => $summary,
+            'breakdown' => $breakdown,
+            'breakdownTotals' => $breakdownTotals,
+            'mutations' => $mutations,
+            'mutationSummary' => $mutationSummary,
+            'mutationTypes' => BalanceMutation::TYPES,
+            'startDate' => $dateRange['start_date'],
+            'endDate' => $dateRange['end_date'],
+            'periodLabel' => $dateRange['period_label'],
+        ]);
+    }
+
+    public function exportFinance(
+        Request $request,
+        string $format,
+        FinanceReportService $financeReport,
+        ReportExportService $exporter
+    ): StreamedResponse|Response {
+        $dateRange = $this->extractDateRange($request);
+        $summary = $financeReport->summarizePeriod($dateRange['start_date'], $dateRange['end_date']);
+        $breakdown = $financeReport->serviceBreakdown($dateRange['start_date'], $dateRange['end_date']);
+        $mutations = $this->buildMutationsQuery($dateRange)->get();
+
+        $filterNotes = [
+            'Fee Jasa: Rp '.number_format($summary['total_admin_fee'], 0, ',', '.'),
+            'Margin Materai: Rp '.number_format($summary['materai_profit'], 0, ',', '.'),
+            'Laba Bersih: Rp '.number_format($summary['net_profit'], 0, ',', '.'),
+        ];
+
+        $metadata = $this->formatExportMetadata(
+            $dateRange['period_label'],
+            $filterNotes,
+            $breakdown->count().' jenis layanan / '.$summary['total_transactions'].' transaksi'
+        );
+
+        $dateSuffix = now()->format('Ymd_His');
+        $filename = "laporan_keuangan_siap46_{$dateSuffix}";
+
+        if ($format === 'excel') {
+            $headers = [
+                'No',
+                'Nama Layanan',
+                'Kode',
+                'Jumlah Transaksi',
+                'Porsi (%)',
+                'Total Nominal (Rp)',
+                'Fee Admin (Rp)',
+                'Total Pembayaran (Rp)',
+                'Estimasi Laba (Rp)',
+            ];
+
+            $rows = [];
+            foreach ($breakdown as $idx => $item) {
+                $rows[] = [
+                    $idx + 1,
+                    $item['name'],
+                    $item['code'],
+                    $item['transactions_count'],
+                    number_format($item['share_pct'], 1, '.', ''),
+                    (float) $item['total_amount'],
+                    (float) $item['total_admin_fee'],
+                    (float) $item['total_payment'],
+                    (float) $item['profit'],
+                ];
+            }
+
+            $totalRow = [
+                '',
+                'TOTAL KESELURUHAN',
+                '-',
+                $summary['total_transactions'],
+                '100.0',
+                (float) $breakdown->sum('total_amount'),
+                (float) $breakdown->sum('total_admin_fee'),
+                (float) $breakdown->sum('total_payment'),
+                (float) $summary['net_profit'],
+            ];
+
+            return $exporter->downloadExcel(
+                "{$filename}.xlsx",
+                'Laporan Keuangan & Pendapatan SIAP46',
+                $metadata,
+                $headers,
+                $rows,
+                [5, 6, 7, 8],
+                [0, 3],
+                $totalRow
+            );
+        }
+
+        return $exporter->downloadPdf(
+            "{$filename}.pdf",
+            'admin.exports.finance-pdf',
+            [
+                'reportTitle' => 'Laporan Keuangan & Pendapatan SIAP46',
+                'metadata' => $metadata,
+                'summary' => $summary,
+                'breakdown' => $breakdown,
+                'mutations' => $mutations,
+            ],
+            'landscape'
+        );
+    }
+
+    public function storeMutation(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'mutation_date' => ['required', 'date'],
+            'type' => ['required', 'string', Rule::in(array_keys(BalanceMutation::TYPES))],
+            'amount' => ['required', 'numeric', 'min:1000'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ], [
+            'mutation_date.required' => 'Tanggal mutasi wajib diisi.',
+            'mutation_date.date' => 'Format tanggal mutasi tidak valid.',
+            'type.required' => 'Jenis mutasi wajib dipilih.',
+            'type.in' => 'Jenis mutasi yang dipilih tidak valid.',
+            'amount.required' => 'Nominal mutasi wajib diisi.',
+            'amount.numeric' => 'Nominal mutasi harus berupa angka.',
+            'amount.min' => 'Nominal mutasi minimal Rp 1.000.',
+        ]);
+
+        $mutationDate = Carbon::parse($validated['mutation_date']);
+        if (DailyRecap::isLockedForDate($mutationDate)) {
+            return back()->withErrors([
+                'mutation_date' => 'Laporan EOD untuk tanggal '.$mutationDate->format('d/m/Y').' sudah diverifikasi Guru. Mutasi modal baru tidak dapat dicatat.',
+            ])->withInput();
+        }
+
+        $amount = (float) $validated['amount'];
+        $deltas = BalanceMutation::deltasFor($validated['type'], $amount);
+
+        DB::transaction(function () use ($mutationDate, $validated, $amount, $deltas): void {
+            BalanceMutation::create([
+                'mutation_date' => $mutationDate->toDateString(),
+                'type' => $validated['type'],
+                'amount' => $amount,
+                'bni_delta' => $deltas['bni_delta'],
+                'cash_delta' => $deltas['cash_delta'],
+                'user_id' => auth()->id(),
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            if (abs($deltas['bni_delta']) > 0) {
+                $this->recalculateDailyBniTrail($mutationDate);
+            }
+        });
+
+        $label = BalanceMutation::TYPES[$validated['type']]['label'];
+
+        return redirect()->route('admin.finance')
+            ->with('success', $label.' sebesar Rp '.number_format($amount, 0, ',', '.').' berhasil dicatat.');
+    }
+
+    public function destroyMutation(BalanceMutation $balanceMutation): RedirectResponse
+    {
+        $mutationDate = $balanceMutation->mutation_date
+            ? Carbon::parse($balanceMutation->mutation_date)
+            : today();
+
+        if (DailyRecap::isLockedForDate($mutationDate)) {
+            return redirect()->route('admin.finance')->with(
+                'error',
+                'Laporan EOD tanggal '.$mutationDate->format('d/m/Y').' sudah diverifikasi Guru sehingga mutasi modal tidak dapat dihapus.'
+            );
+        }
+
+        DB::transaction(function () use ($balanceMutation, $mutationDate): void {
+            $bniDelta = (float) $balanceMutation->bni_delta;
+            $balanceMutation->delete();
+
+            if (abs($bniDelta) > 0) {
+                $this->recalculateDailyBniTrail($mutationDate);
+            }
+        });
+
+        return redirect()->route('admin.finance')
+            ->with('success', 'Catatan mutasi modal berhasil dihapus dan saldo harian telah direkalkulasi.');
+    }
+
     /**
      * Rekalkulasi berantai bni_balance_after transaksi dan saldo BNI recap pada tanggal tertentu,
      * dengan menyisipkan mutasi modal secara kronologis.
@@ -1618,6 +1830,18 @@ class AdminController extends Controller
         if ($recap && ! $recap->is_closed) {
             $recap->update(['bni_balance_remaining' => $runningBalance]);
         }
+    }
+
+    /**
+     * @param  array{start_date: ?string, end_date: ?string, period_label: string}  $dateRange
+     */
+    private function buildMutationsQuery(array $dateRange): Builder
+    {
+        return BalanceMutation::with('user')
+            ->when($dateRange['start_date'] !== null, fn (Builder $q) => $q->whereDate('mutation_date', '>=', $dateRange['start_date']))
+            ->when($dateRange['end_date'] !== null, fn (Builder $q) => $q->whereDate('mutation_date', '<=', $dateRange['end_date']))
+            ->orderByDesc('mutation_date')
+            ->orderByDesc('id');
     }
 
 }

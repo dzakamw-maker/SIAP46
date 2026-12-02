@@ -22,6 +22,12 @@ Route::middleware('auth')->group(function () {
             ->whereIn('format', ['excel', 'pdf'])
             ->name('admin.transactions.export');
         Route::delete('/transactions/{transaction}', [AdminController::class, 'destroyTransaction'])->name('admin.transactions.destroy');
+        Route::get('/finance', [AdminController::class, 'finance'])->name('admin.finance');
+        Route::get('/finance/export/{format}', [AdminController::class, 'exportFinance'])
+            ->whereIn('format', ['excel', 'pdf'])
+            ->name('admin.finance.export');
+        Route::post('/mutations', [AdminController::class, 'storeMutation'])->name('admin.mutations.store');
+        Route::delete('/mutations/{balanceMutation}', [AdminController::class, 'destroyMutation'])->name('admin.mutations.destroy');
         Route::get('/attendance', [AdminController::class, 'attendance'])->name('admin.attendance');
         Route::get('/attendance/export/{format}', [AdminController::class, 'exportAttendance'])
             ->whereIn('format', ['excel', 'pdf'])
