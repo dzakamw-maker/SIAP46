@@ -195,7 +195,7 @@
 
             <div>
                 <label for="admin_mutation_amount" class="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">Nominal (Rp)</label>
-                <input type="number" step="any" min="1000" id="admin_mutation_amount" name="amount" value="{{ old('amount') }}" required placeholder="Contoh: 1000000"
+                <input type="text" inputmode="numeric" data-thousand-format id="admin_mutation_amount" name="amount" value="{{ old('amount') }}" required placeholder="Contoh: 1.000.000"
                     class="w-full py-2 px-3 text-sm bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 font-mono">
             </div>
 

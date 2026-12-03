@@ -261,7 +261,7 @@
                     <div id="regularAmountWrapper" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 {{ $initialIsMaterai ? 'hidden' : '' }}">
                         <div>
                             <label for="amount" id="amountLabel" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">{{ $initialIsSpp ? 'Nominal SPP (Rp)' : 'Nominal Uang (Rp)' }}</label>
-                            <input type="number" name="amount" id="amount" value="{{ old('amount') }}" min="0" step="any" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 @error('amount') border-red-500 @enderror" placeholder="0" {{ $initialIsMaterai ? '' : 'required' }}>
+                            <input type="text" inputmode="numeric" data-thousand-format name="amount" id="amount" value="{{ old('amount') }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 @error('amount') border-red-500 @enderror" placeholder="0" {{ $initialIsMaterai ? '' : 'required' }}>
                             @error('amount')
                                 <p class="text-red-500 dark:text-red-400 text-xs mt-1">{{ $message }}</p>
                             @enderror
@@ -271,7 +271,7 @@
                                 <span>Biaya Admin (Rp)</span>
                                 <span class="text-[11px] font-medium text-gray-500 dark:text-zinc-400 bg-gray-100 dark:bg-zinc-800 px-2 py-0.5 rounded">Tarif Admin</span>
                             </label>
-                            <input type="number" name="admin_fee" id="admin_fee" value="{{ $initialAdminFee }}" min="0" step="any" readonly class="bg-gray-100 dark:bg-zinc-800/70 border border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 font-mono font-medium text-sm rounded-lg block w-full p-2.5 cursor-not-allowed @error('admin_fee') border-red-500 @enderror" placeholder="0">
+                            <input type="text" inputmode="numeric" data-thousand-format name="admin_fee" id="admin_fee" value="{{ $initialAdminFee }}" readonly class="bg-gray-100 dark:bg-zinc-800/70 border border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 font-mono font-medium text-sm rounded-lg block w-full p-2.5 cursor-not-allowed @error('admin_fee') border-red-500 @enderror" placeholder="0">
                             @error('admin_fee')
                                 <p class="text-red-500 dark:text-red-400 text-xs mt-1">{{ $message }}</p>
                             @enderror
@@ -285,7 +285,7 @@
                                 <span>Jumlah Pembelian</span>
                                 <span class="text-xs text-gray-400 dark:text-zinc-500 font-normal ml-1">(pcs)</span>
                             </label>
-                            <input type="number" name="stamp_quantity" id="stamp_quantity" value="{{ old('stamp_quantity') }}" min="1" step="1" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 @error('stamp_quantity') border-red-500 @enderror" placeholder="0" {{ $initialIsMaterai ? 'required' : '' }}>
+                            <input type="text" inputmode="numeric" data-thousand-format name="stamp_quantity" id="stamp_quantity" value="{{ old('stamp_quantity') }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 @error('stamp_quantity') border-red-500 @enderror" placeholder="0" {{ $initialIsMaterai ? 'required' : '' }}>
                             @error('stamp_quantity')
                                 <p class="text-red-500 dark:text-red-400 text-xs mt-1">{{ $message }}</p>
                             @enderror
@@ -295,7 +295,7 @@
                                 <span>Harga Jual per pcs (Rp)</span>
                                 <span class="text-xs text-orange-600 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/15 border border-orange-200 dark:border-orange-500/30 px-1.5 py-0.5 rounded font-medium ml-1">Default Rp {{ number_format($stampSellingPrice ?? 11000, 0, ',', '.') }}</span>
                             </label>
-                            <input type="number" name="stamp_price" id="stamp_price" value="{{ $stampSellingPrice ?? 11000 }}" min="0" step="any" readonly class="bg-gray-100 dark:bg-zinc-800/70 border border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 font-mono font-medium text-sm rounded-lg block w-full p-2.5 cursor-not-allowed @error('stamp_price') border-red-500 @enderror" placeholder="{{ $stampSellingPrice ?? 11000 }}">
+                            <input type="text" inputmode="numeric" data-thousand-format name="stamp_price" id="stamp_price" value="{{ $stampSellingPrice ?? 11000 }}" readonly class="bg-gray-100 dark:bg-zinc-800/70 border border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 font-mono font-medium text-sm rounded-lg block w-full p-2.5 cursor-not-allowed @error('stamp_price') border-red-500 @enderror" placeholder="{{ $stampSellingPrice ?? 11000 }}">
                             @error('stamp_price')
                                 <p class="text-red-500 dark:text-red-400 text-xs mt-1">{{ $message }}</p>
                             @enderror
@@ -324,7 +324,7 @@
                                     <label for="cash_received" class="text-xs font-medium text-gray-700 dark:text-zinc-300">Uang Diterima (Rp) <span class="text-[11px] text-gray-400 font-normal">(Kalkulator Bantu)</span></label>
                                     <button type="button" onclick="fillExactCash()" class="text-[11px] font-semibold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer">Uang Pas</button>
                                 </div>
-                                <input type="number" id="cash_received" min="0" step="any" placeholder="Contoh: 100000" class="bg-white dark:bg-zinc-950/70 border border-orange-200 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2 font-mono">
+                                <input type="text" inputmode="numeric" data-thousand-format id="cash_received" placeholder="Contoh: 100.000" class="bg-white dark:bg-zinc-950/70 border border-orange-200 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2 font-mono">
                             </div>
                             <div class="bg-white/80 dark:bg-zinc-900/70 rounded-lg px-3.5 py-2 border border-orange-200/70 dark:border-zinc-700 flex items-center justify-between">
                                 <span id="changeLabel" class="text-xs font-medium text-gray-600 dark:text-zinc-300">Kembalian:</span>
@@ -570,15 +570,15 @@
                     </label>
                     <div class="relative">
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 dark:text-zinc-400 text-sm font-bold">Rp</span>
-                        <input type="number" step="any" min="0" name="opening_bni_balance" id="opening_bni_balance" required
+                        <input type="text" inputmode="numeric" data-thousand-format name="opening_bni_balance" id="opening_bni_balance" required
                             value="{{ old('opening_bni_balance', $suggestedBniBalance > 0 ? $suggestedBniBalance : '') }}"
-                            placeholder="Contoh: 5000000"
+                            placeholder="Contoh: 5.000.000"
                             class="pl-10 bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium">
                     </div>
                     @if($suggestedBniBalance > 0)
                         <div class="mt-1.5 flex items-center justify-between text-xs">
                             <span class="text-gray-500 dark:text-zinc-400">Sisa saldo hari kemarin: <strong>Rp {{ number_format($suggestedBniBalance, 0, ',', '.') }}</strong></span>
-                            <button type="button" onclick="document.getElementById('opening_bni_balance').value = '{{ $suggestedBniBalance }}'" class="text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-medium hover:underline cursor-pointer">
+                            <button type="button" onclick="document.getElementById('opening_bni_balance').value = window.formatThousand('{{ $suggestedBniBalance }}')" class="text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-medium hover:underline cursor-pointer">
                                 Gunakan Sisa Kemarin
                             </button>
                         </div>
@@ -592,9 +592,9 @@
                     </label>
                     <div class="relative">
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 dark:text-zinc-400 text-sm font-bold">Rp</span>
-                        <input type="number" step="any" min="0" name="opening_cash_balance" id="opening_cash_balance"
+                        <input type="text" inputmode="numeric" data-thousand-format name="opening_cash_balance" id="opening_cash_balance"
                             value="{{ old('opening_cash_balance', 0) }}"
-                            placeholder="Contoh: 500000"
+                            placeholder="Contoh: 500.000"
                             class="pl-10 bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono">
                     </div>
                     <span class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1 block">Uang kembalian / modal kas fisik di laci saat loket dibuka.</span>
@@ -804,7 +804,7 @@
                 </label>
                 <div class="relative">
                     <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 dark:text-zinc-400 text-sm font-bold">Rp</span>
-                    <input type="number" step="any" min="1000" name="amount" id="mutation_amount" required
+                    <input type="text" inputmode="numeric" data-thousand-format name="amount" id="mutation_amount" required
                         placeholder="Contoh: 1000000"
                         class="pl-10 bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono">
                 </div>
@@ -873,22 +873,22 @@
     function getDueFromCustomer() {
         const selectedOption = typeSelect ? typeSelect.options[typeSelect.selectedIndex] : null;
         if (checkIsMaterai(selectedOption)) {
-            const qty = parseFloat(stampQtyInput ? stampQtyInput.value : 0) || 0;
-            const price = parseFloat(stampPriceInput ? stampPriceInput.value : 0) || 0;
+            const qty = window.parseThousand(stampQtyInput ? stampQtyInput.value : 0);
+            const price = window.parseThousand(stampPriceInput ? stampPriceInput.value : 0);
             return qty * price;
         }
         if (checkIsTarik(selectedOption)) {
-            return parseFloat(adminFeeInput ? adminFeeInput.value : 0) || 0;
+            return window.parseThousand(adminFeeInput ? adminFeeInput.value : 0);
         }
-        const amount = parseFloat(amountInput ? amountInput.value : 0) || 0;
-        const fee = parseFloat(adminFeeInput ? adminFeeInput.value : 0) || 0;
+        const amount = window.parseThousand(amountInput ? amountInput.value : 0);
+        const fee = window.parseThousand(adminFeeInput ? adminFeeInput.value : 0);
         return amount + fee;
     }
 
     function updateChange() {
         if (!changeDisplay) return;
         const due = getDueFromCustomer();
-        const received = parseFloat(cashReceivedInput ? cashReceivedInput.value : '') || 0;
+        const received = window.parseThousand(cashReceivedInput ? cashReceivedInput.value : '');
         const selectedOption = typeSelect ? typeSelect.options[typeSelect.selectedIndex] : null;
         const isTarik = checkIsTarik(selectedOption);
 
@@ -919,7 +919,8 @@
 
     window.fillExactCash = function() {
         if (!cashReceivedInput) return;
-        cashReceivedInput.value = getDueFromCustomer();
+        const due = getDueFromCustomer();
+        cashReceivedInput.value = due > 0 ? window.formatThousand(due) : '0';
         updateChange();
     };
 
@@ -929,22 +930,22 @@
         const isMaterai = checkIsMaterai(selectedOption);
 
         if (isMaterai) {
-            const qty = parseFloat(stampQtyInput ? stampQtyInput.value : 0) || 0;
-            const price = parseFloat(stampPriceInput ? stampPriceInput.value : 0) || 0;
+            const qty = window.parseThousand(stampQtyInput ? stampQtyInput.value : 0);
+            const price = window.parseThousand(stampPriceInput ? stampPriceInput.value : 0);
             const total = qty * price;
             totalDisplay.textContent = 'Rp ' + total.toLocaleString('id-ID');
             if (totalSubtitle) {
                 totalSubtitle.textContent = '(Jumlah Pembelian × Harga Satuan)';
             }
             if (amountInput) {
-                amountInput.value = total > 0 ? total : '';
+                amountInput.value = total > 0 ? window.formatThousand(total) : '';
             }
             if (adminFeeInput) {
                 adminFeeInput.value = 0;
             }
         } else {
-            const amount = parseFloat(amountInput.value) || 0;
-            const fee = parseFloat(adminFeeInput.value) || 0;
+            const amount = window.parseThousand(amountInput.value);
+            const fee = window.parseThousand(adminFeeInput.value);
             const total = amount + fee;
             totalDisplay.textContent = 'Rp ' + total.toLocaleString('id-ID');
             if (totalSubtitle) {
@@ -1108,7 +1109,7 @@
             if (stampQtyInput) stampQtyInput.removeAttribute('required');
 
             if (adminFeeInput) {
-                adminFeeInput.value = selectedOption.getAttribute('data-fee') ?? 0;
+                adminFeeInput.value = window.formatThousand(selectedOption.getAttribute('data-fee') ?? 0);
             }
 
             const sppPrefixAddon = document.getElementById('sppPrefixAddon');

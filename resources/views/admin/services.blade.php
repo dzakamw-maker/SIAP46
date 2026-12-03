@@ -45,7 +45,7 @@
             </div>
             <div>
                 <label for="new_service_fee" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Tarif Admin (Rp) <span class="text-red-500">*</span></label>
-                <input type="number" name="default_admin_fee" id="new_service_fee" min="0" step="100" value="{{ old('default_admin_fee', 2500) }}" required class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 font-mono">
+                <input type="text" inputmode="numeric" data-thousand-format name="default_admin_fee" id="new_service_fee" value="{{ old('default_admin_fee', 2500) }}" required class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 font-mono">
             </div>
             <div>
                 <label for="new_service_status" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Status</label>
@@ -166,7 +166,7 @@
 
                 <div>
                     <label for="edit_service_fee" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Tarif Admin Default (Rp) <span class="text-red-500">*</span></label>
-                    <input type="number" name="default_admin_fee" id="edit_service_fee" min="0" step="100" required class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 font-mono">
+                    <input type="text" inputmode="numeric" data-thousand-format name="default_admin_fee" id="edit_service_fee" required class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 font-mono">
                     <p id="edit_materai_note" class="hidden text-[11px] text-amber-600 dark:text-amber-400 mt-1">
                         Khusus layanan Materai, biaya admin selalu Rp 0 dan harga jual mengikuti pengaturan Harga Materai di menu EOD.
                     </p>
@@ -204,7 +204,7 @@
         const materaiNote = document.getElementById('edit_materai_note');
 
         document.getElementById('edit_service_name').value = name;
-        feeInput.value = isMaterai ? 0 : fee;
+        feeInput.value = isMaterai ? '0' : window.formatThousand(fee);
         feeInput.readOnly = Boolean(isMaterai);
         feeInput.classList.toggle('bg-gray-100', Boolean(isMaterai));
         feeInput.classList.toggle('dark:bg-zinc-800', Boolean(isMaterai));

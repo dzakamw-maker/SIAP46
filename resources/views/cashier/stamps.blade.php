@@ -45,11 +45,11 @@
                 </div>
                 <div class="mb-4">
                     <label for="quantity_purchased" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Jumlah Materai Ditambahkan (pcs) <span class="text-red-500">*</span></label>
-                    <input type="number" id="quantity_purchased" name="quantity_purchased" value="{{ old('quantity_purchased') }}" min="1" required class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5" placeholder="Contoh: 50">
+                    <input type="text" inputmode="numeric" data-thousand-format id="quantity_purchased" name="quantity_purchased" value="{{ old('quantity_purchased') }}" required class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5" placeholder="Contoh: 50">
                 </div>
                 <div class="mb-4">
                     <label for="amount" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Total Harga Beli (Rp)</label>
-                    <input type="number" id="amount" name="amount" value="{{ old('amount') }}" min="0" step="any" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5" placeholder="Contoh: 500000">
+                    <input type="text" inputmode="numeric" data-thousand-format id="amount" name="amount" value="{{ old('amount') }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5" placeholder="Contoh: 500.000">
                     <span class="text-xs text-gray-400 dark:text-zinc-500 mt-1 block">Acuan harga modal saat ini: Rp {{ number_format($stampCostPrice ?? 10000, 0, ',', '.') }} / pcs</span>
                 </div>
                 <div class="mb-6">

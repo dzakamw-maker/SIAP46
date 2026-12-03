@@ -626,7 +626,7 @@
                             <label for="simAmount" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">Nominal Uang Transaksi (Rp)</label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 font-semibold text-sm">Rp</span>
-                                <input type="number" id="simAmount" value="50000" min="5000" step="5000" oninput="updateSimulation()" class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm rounded-xl focus:ring-[#005e6a] dark:focus:ring-teal-500 focus:border-[#005e6a] dark:focus:border-teal-500 block pl-10 p-3.5 font-bold" placeholder="50.000">
+                                <input type="text" inputmode="numeric" data-thousand-format id="simAmount" value="50000" oninput="updateSimulation()" class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm rounded-xl focus:ring-[#005e6a] dark:focus:ring-teal-500 focus:border-[#005e6a] dark:focus:border-teal-500 block pl-10 p-3.5 font-bold" placeholder="50.000">
                             </div>
                         </div>
                     </div>
@@ -803,11 +803,11 @@ function updateSimulation() {
     const note = selectedOption.getAttribute('data-note') || '';
     
     const amountInput = document.getElementById('simAmount');
-    let amount = parseInt(amountInput.value || '0', 10);
+    let amount = window.parseThousand ? window.parseThousand(amountInput.value) : (parseInt(String(amountInput.value || '0').replace(/\D+/g, ''), 10) || 0);
 
     if (fixedPrice) {
         amount = parseInt(fixedPrice, 10);
-        amountInput.value = fixedPrice;
+        amountInput.value = window.formatThousand ? window.formatThousand(fixedPrice) : fixedPrice;
         amountInput.setAttribute('disabled', 'disabled');
     } else {
         amountInput.removeAttribute('disabled');
