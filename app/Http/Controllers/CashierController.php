@@ -517,6 +517,30 @@ class CashierController extends Controller
             ->with('receipt_transaction_id', $createdTransaction?->id);
     }
 
+    public function transactions(Request $request): View
+    {
+        $dateRange = Transaction::extractReportDateRange($request);
+        $filters = Transaction::extractReportFilters($request);
+
+        $transactions = Transaction::filterReport($filters, $dateRange)
+            ->paginate(15)
+            ->withQueryString();
+
+        $transactionTypes = TransactionType::orderBy('name')->get(['id', 'name']);
+        $cashiers = User::orderBy('full_name')->get(['id', 'full_name', 'class_group']);
+
+        return view('cashier.transactions', [
+            'transactions' => $transactions,
+            'transactionTypes' => $transactionTypes,
+            'cashiers' => $cashiers,
+            'startDate' => $dateRange['start_date'],
+            'endDate' => $dateRange['end_date'],
+            'selectedTypeId' => $filters['transaction_type_id'],
+            'selectedCashierId' => $filters['cashier_id'],
+            'search' => $filters['search'],
+        ]);
+    }
+
     public function downloadReceipt(Transaction $transaction): Response
     {
         $transaction->loadMissing(['customer', 'transactionType', 'cashier']);

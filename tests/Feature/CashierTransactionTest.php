@@ -995,4 +995,178 @@ class CashierTransactionTest extends TestCase
         $this->assertStringContainsString('struk_siap46_', (string) $receiptResponse->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('%PDF-', $receiptResponse->getContent());
     }
+
+    public function test_cashier_can_view_all_transactions_across_dates_and_cashiers_with_receipt_action_only(): void
+    {
+        $kasir1 = $this->createCashierUser();
+        $kasirRole = Role::firstOrCreate(['name' => 'Kasir']);
+        $kasir2 = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Kedua',
+            'username' => 'kasir_kedua',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $type = TransactionType::firstOrCreate(
+            ['code' => 'setor_tunai_bni'],
+            ['name' => 'Setor Tunai BNI', 'is_active' => true]
+        );
+
+        $customer1 = Customer::create([
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '0111111111',
+            'customer_name' => 'Nasabah Hari Ini',
+            'is_default' => false,
+        ]);
+
+        $customer2 = Customer::create([
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '0222222222',
+            'customer_name' => 'Nasabah Kemarin',
+            'is_default' => false,
+        ]);
+
+        $txToday = Transaction::create([
+            'transaction_number' => 1,
+            'transaction_date' => today(),
+            'customer_id' => $customer1->id,
+            'cashier_id' => $kasir1->id,
+            'transaction_type_id' => $type->id,
+            'amount' => 100000,
+            'admin_fee' => 3000,
+            'total_payment' => 103000,
+            'bni_balance_after' => 900000,
+        ]);
+
+        $txOlderOtherCashier = Transaction::create([
+            'transaction_number' => 2,
+            'transaction_date' => today()->subDays(3),
+            'customer_id' => $customer2->id,
+            'cashier_id' => $kasir2->id,
+            'transaction_type_id' => $type->id,
+            'amount' => 50000,
+            'admin_fee' => 2000,
+            'total_payment' => 52000,
+            'bni_balance_after' => 950000,
+        ]);
+
+        $response = $this->actingAs($kasir1)->get(route('kasir.transactions'));
+
+        $response->assertOk();
+        $response->assertSee('Nasabah Hari Ini');
+        $response->assertSee('Nasabah Kemarin');
+        $response->assertSee('Kasir Kedua');
+        $response->assertSee(route('kasir.transactions.receipt', $txToday->id));
+        $response->assertSee(route('kasir.transactions.receipt', $txOlderOtherCashier->id));
+        $response->assertDontSee('Export Excel');
+        $response->assertDontSee('Export PDF');
+        $response->assertDontSee('Hapus');
+
+        $receiptResponse = $this->actingAs($kasir1)->get(route('kasir.transactions.receipt', $txOlderOtherCashier->id));
+        $receiptResponse->assertOk();
+        $receiptResponse->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_cashier_transactions_filters_and_date_validation(): void
+    {
+        $kasir1 = $this->createCashierUser();
+        $kasirRole = Role::firstOrCreate(['name' => 'Kasir']);
+        $kasir2 = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Filter',
+            'username' => 'kasir_filter',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $type1 = TransactionType::firstOrCreate(
+            ['code' => 'setor_tunai_bni'],
+            ['name' => 'Setor Tunai BNI', 'is_active' => true]
+        );
+        $type2 = TransactionType::firstOrCreate(
+            ['code' => 'tarik_tunai_bni'],
+            ['name' => 'Tarik Tunai BNI', 'is_active' => true]
+        );
+
+        $customerA = Customer::create([
+            'transaction_type_id' => $type1->id,
+            'customer_identifier' => '0100000001',
+            'customer_name' => 'Budi Santoso',
+            'is_default' => false,
+        ]);
+        $customerB = Customer::create([
+            'transaction_type_id' => $type2->id,
+            'customer_identifier' => '0200000002',
+            'customer_name' => 'Siti Aminah',
+            'is_default' => false,
+        ]);
+
+        Transaction::create([
+            'transaction_number' => 11,
+            'transaction_date' => today()->subDays(5),
+            'customer_id' => $customerA->id,
+            'cashier_id' => $kasir1->id,
+            'transaction_type_id' => $type1->id,
+            'amount' => 100000,
+            'admin_fee' => 3000,
+            'total_payment' => 103000,
+            'bni_balance_after' => 900000,
+        ]);
+
+        Transaction::create([
+            'transaction_number' => 22,
+            'transaction_date' => today(),
+            'customer_id' => $customerB->id,
+            'cashier_id' => $kasir2->id,
+            'transaction_type_id' => $type2->id,
+            'amount' => 200000,
+            'admin_fee' => 5000,
+            'total_payment' => 205000,
+            'bni_balance_after' => 1100000,
+        ]);
+
+        // Filter by #transaction_number
+        $this->actingAs($kasir1)
+            ->get(route('kasir.transactions', ['search' => '#22']))
+            ->assertOk()
+            ->assertSee('Siti Aminah')
+            ->assertDontSee('Budi Santoso');
+
+        // Filter by cashier_id & transaction_type_id & date range
+        $this->actingAs($kasir1)
+            ->get(route('kasir.transactions', [
+                'start_date' => today()->subDays(6)->toDateString(),
+                'end_date' => today()->subDays(4)->toDateString(),
+                'transaction_type_id' => $type1->id,
+                'cashier_id' => $kasir1->id,
+            ]))
+            ->assertOk()
+            ->assertSee('Budi Santoso')
+            ->assertDontSee('Siti Aminah');
+
+        // Invalid date range
+        $this->actingAs($kasir1)
+            ->get(route('kasir.transactions', [
+                'start_date' => today()->toDateString(),
+                'end_date' => today()->subDay()->toDateString(),
+            ]))
+            ->assertSessionHasErrors('end_date');
+    }
+
+    public function test_admin_cannot_access_cashier_transactions_route(): void
+    {
+        $adminRole = Role::firstOrCreate(['name' => 'Admin']);
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Guru',
+            'username' => 'admin_guru',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('kasir.transactions'))
+            ->assertForbidden();
+    }
 }

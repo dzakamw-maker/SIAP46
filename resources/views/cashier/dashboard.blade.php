@@ -459,7 +459,10 @@
         <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-200 dark:border-zinc-800 overflow-hidden">
             <div class="px-5 py-3 border-b border-gray-100 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800/50 flex justify-between items-center">
                 <h3 class="font-semibold text-gray-800 dark:text-zinc-100 text-sm">Riwayat Hari Ini</h3>
-                <span class="text-xs font-bold text-orange-600 dark:text-orange-300 bg-orange-100/60 dark:bg-orange-500/15 px-2 py-0.5 rounded-full">{{ $todayTransactions->count() }} Transaksi</span>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-orange-600 dark:text-orange-300 bg-orange-100/60 dark:bg-orange-500/15 px-2 py-0.5 rounded-full">{{ $todayTransactions->count() }} Transaksi</span>
+                    <a href="{{ route('kasir.transactions') }}" class="text-xs font-semibold text-orange-600 dark:text-orange-400 hover:underline">Lihat Semua</a>
+                </div>
             </div>
             <div class="divide-y divide-gray-100 dark:divide-zinc-800 max-h-96 overflow-y-auto">
                 @forelse($todayTransactions as $tx)
