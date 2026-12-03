@@ -593,7 +593,7 @@
                     <div class="relative">
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 dark:text-zinc-400 text-sm font-bold">Rp</span>
                         <input type="text" inputmode="numeric" data-thousand-format name="opening_cash_balance" id="opening_cash_balance"
-                            value="{{ old('opening_cash_balance', 0) }}"
+                            value="{{ old('opening_cash_balance') }}"
                             placeholder="Contoh: 500.000"
                             class="pl-10 bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono">
                     </div>
@@ -1209,7 +1209,7 @@
         const stampsStock = {{ $stampsStock }};
 
         if (isMaterai) {
-            const qty = parseInt(stampQtyInput ? stampQtyInput.value : 0, 10) || 0;
+            const qty = window.parseThousand(stampQtyInput ? stampQtyInput.value : 0);
             if (qty <= 0) {
                 alert('Silakan masukkan jumlah pembelian materai (minimal 1 pcs).');
                 if (stampQtyInput) stampQtyInput.focus();
@@ -1247,8 +1247,7 @@
         const name = document.getElementById('customer_name').value.trim();
 
         if (!typeId || !ident || !name) {
-            isSubmitting = true;
-            document.getElementById('transactionForm').submit();
+            submitTransactionForm();
             return;
         }
 
@@ -1264,15 +1263,20 @@
                 document.getElementById('defaultVerificationModal').classList.remove('hidden');
             } else {
                 document.getElementById('is_default').value = data.is_current_default ? '1' : '0';
-                isSubmitting = true;
-                document.getElementById('transactionForm').submit();
+                submitTransactionForm();
             }
         } catch (err) {
             document.getElementById('is_default').value = '0';
-            isSubmitting = true;
-            document.getElementById('transactionForm').submit();
+            submitTransactionForm();
         }
         return false;
+    }
+
+    function submitTransactionForm() {
+        const form = document.getElementById('transactionForm');
+        window.sanitizeThousandInputs(form);
+        isSubmitting = true;
+        form.submit();
     }
 
     // Helper fungsi untuk modal pembukaan loket & saldo awal
@@ -1424,9 +1428,7 @@
     window.submitWithDefault = function(val) {
         document.getElementById('is_default').value = val;
         document.getElementById('defaultVerificationModal').classList.add('hidden');
-        isSubmitting = true;
-        const form = document.getElementById('transactionForm');
-        form.submit();
+        submitTransactionForm();
     };
 
     window.closeDefaultModal = function() {
