@@ -54,8 +54,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/users', [AdminController::class, 'storeUser'])->name('admin.users.store');
         Route::get('/users/template', [AdminController::class, 'downloadUserTemplate'])->name('admin.users.template');
         Route::post('/users/import', [AdminController::class, 'importUsers'])->name('admin.users.import');
+        Route::get('/users/cashiers', [AdminController::class, 'cashierOptions'])->name('admin.users.cashiers');
+        Route::post('/users/activate-cashiers', [AdminController::class, 'activateCashiers'])->name('admin.users.activate-cashiers');
         Route::post('/users/deactivate-all-cashiers', [AdminController::class, 'deactivateAllCashiers'])->name('admin.users.deactivate-all-cashiers');
         Route::delete('/users/delete-all-cashiers', [AdminController::class, 'deleteAllCashiers'])->name('admin.users.delete-all-cashiers');
+        Route::patch('/users/{user}/toggle-status', [AdminController::class, 'toggleUserStatus'])->name('admin.users.toggle-status');
         Route::get('/users/{user}/edit', [AdminController::class, 'editUser'])->name('admin.users.edit');
         Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('admin.users.update');
         Route::match(['put', 'patch'], '/users/{user}/edit', [AdminController::class, 'updateUser']);

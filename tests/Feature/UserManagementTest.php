@@ -477,15 +477,18 @@ class UserManagementTest extends TestCase
             ]);
         }
 
-        $this->assertEquals(3, User::where('role_id', $kasirRole->id)->count());
+        $cashierIds = User::where('role_id', $kasirRole->id)->pluck('id')->all();
+        $this->assertCount(3, $cashierIds);
         $this->assertEquals(2, User::where('role_id', $adminRole->id)->count());
 
-        $response = $this->actingAs($admin)->delete(route('admin.users.delete-all-cashiers'));
+        $response = $this->actingAs($admin)->delete(route('admin.users.delete-all-cashiers'), [
+            'user_ids' => $cashierIds,
+        ]);
 
         $response->assertRedirect(route('admin.users'));
         $response->assertSessionHas('success');
 
-        // Seluruh kasir terhapus
+        // Seluruh kasir terpilih terhapus
         $this->assertEquals(0, User::where('role_id', $kasirRole->id)->count());
 
         // Akun Admin tetap aman
@@ -494,10 +497,10 @@ class UserManagementTest extends TestCase
         $this->assertDatabaseHas('users', ['username' => 'admin_kedua']);
     }
 
-    public function test_delete_all_cashiers_returns_error_when_no_cashiers_exist(): void
+    public function test_delete_cashiers_returns_error_when_selection_is_empty_or_invalid(): void
     {
         $adminRole = Role::create(['name' => 'Admin']);
-        Role::create(['name' => 'Kasir']);
+        $kasirRole = Role::create(['name' => 'Kasir']);
 
         $admin = User::create([
             'role_id' => $adminRole->id,
@@ -507,10 +510,35 @@ class UserManagementTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->actingAs($admin)->delete(route('admin.users.delete-all-cashiers'));
+        $otherAdmin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Kedua',
+            'username' => 'admin_kedua',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
 
-        $response->assertRedirect(route('admin.users'));
-        $response->assertSessionHas('error');
+        $kasir = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Aman',
+            'username' => 'kasir_aman',
+            'student_number' => '12410001',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $emptyResp = $this->actingAs($admin)->delete(route('admin.users.delete-all-cashiers'));
+        $emptyResp->assertRedirect(route('admin.users'));
+        $emptyResp->assertSessionHas('error');
+
+        $tamperedResp = $this->actingAs($admin)->delete(route('admin.users.delete-all-cashiers'), [
+            'user_ids' => [$kasir->id, $otherAdmin->id],
+        ]);
+        $tamperedResp->assertRedirect(route('admin.users'));
+        $tamperedResp->assertSessionHas('error');
+
+        $this->assertDatabaseHas('users', ['id' => $kasir->id]);
+        $this->assertDatabaseHas('users', ['id' => $otherAdmin->id]);
     }
 
     public function test_non_admin_cannot_delete_all_cashiers(): void
@@ -609,7 +637,9 @@ class UserManagementTest extends TestCase
             'student_note' => 'Shift pagi',
         ]);
 
-        $resp = $this->actingAs($admin)->post(route('admin.users.deactivate-all-cashiers'));
+        $resp = $this->actingAs($admin)->post(route('admin.users.deactivate-all-cashiers'), [
+            'user_ids' => [$kasir->id],
+        ]);
 
         $resp->assertRedirect(route('admin.users'));
         $resp->assertSessionHas('success');
@@ -618,6 +648,190 @@ class UserManagementTest extends TestCase
         $this->assertFalse($kasir->is_active);
         $this->assertDatabaseHas('transactions', ['id' => $trx->id]);
         $this->assertDatabaseHas('staff_attendances', ['user_id' => $kasir->id]);
+    }
+
+    public function test_admin_users_page_provides_cashier_modal_items_with_nis_prefix_and_history_flag(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $kasirRole = Role::create(['name' => 'Kasir']);
+
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Utama',
+            'username' => 'admin_modal',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $kasirWithHistory = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Siswa 124 Histori',
+            'username' => '12410001',
+            'student_number' => '12410001',
+            'class_group' => 'XI AKL 1',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $kasir125 = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Siswa 125 Bersih',
+            'username' => '12510001',
+            'student_number' => '12510001',
+            'class_group' => 'X AKL 1',
+            'password' => 'secret123',
+            'is_active' => false,
+        ]);
+
+        $kasirNoNis = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Tanpa NIS',
+            'username' => 'kasir_nonis',
+            'student_number' => null,
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        StaffAttendance::create([
+            'attendance_date' => today(),
+            'user_id' => $kasirWithHistory->id,
+            'student_note' => 'Hadir',
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.users'));
+        $response->assertStatus(200);
+        $response->assertSee('Nonaktifkan Kasir (2)');
+        $response->assertSee('Hapus Kasir (3)');
+
+        $cashierListResponse = $this->actingAs($admin)->getJson(route('admin.users.cashiers'));
+        $cashierListResponse->assertStatus(200);
+
+        $items = collect($cashierListResponse->json('cashiers'))->keyBy('id');
+
+        $this->assertFalse($items->has($admin->id));
+        $this->assertSame('124', $items[$kasirWithHistory->id]['nis_prefix']);
+        $this->assertTrue($items[$kasirWithHistory->id]['has_history']);
+        $this->assertSame('125', $items[$kasir125->id]['nis_prefix']);
+        $this->assertFalse($items[$kasir125->id]['has_history']);
+        $this->assertNull($items[$kasirNoNis->id]['nis_prefix']);
+
+        $this->actingAs($kasirWithHistory)->getJson(route('admin.users.cashiers'))->assertStatus(403);
+    }
+
+    public function test_admin_can_deactivate_and_delete_selected_cashiers_by_batch_or_specific_nis(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $kasirRole = Role::create(['name' => 'Kasir']);
+
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Seleksi',
+            'username' => 'admin_select',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $k124a = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Angkatan 124 A',
+            'username' => '12410101',
+            'student_number' => '12410101',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $k124b = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Angkatan 124 B',
+            'username' => '12410102',
+            'student_number' => '12410102',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $k125a = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Angkatan 125 A',
+            'username' => '12510201',
+            'student_number' => '12510201',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $k125b = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Angkatan 125 B',
+            'username' => '12510202',
+            'student_number' => '12510202',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        // Nonaktifkan seluruh angkatan 124 + 1 NIS spesifik dari 125
+        $deactivateResp = $this->actingAs($admin)->post(route('admin.users.deactivate-all-cashiers'), [
+            'user_ids' => [$k124a->id, $k124b->id, $k125a->id],
+        ]);
+        $deactivateResp->assertRedirect(route('admin.users'));
+        $deactivateResp->assertSessionHas('success');
+
+        $this->assertFalse($k124a->fresh()->is_active);
+        $this->assertFalse($k124b->fresh()->is_active);
+        $this->assertFalse($k125a->fresh()->is_active);
+        $this->assertTrue($k125b->fresh()->is_active);
+        $this->assertTrue($admin->fresh()->is_active);
+
+        // Hapus hanya angkatan 124
+        $deleteResp = $this->actingAs($admin)->delete(route('admin.users.delete-all-cashiers'), [
+            'user_ids' => [$k124a->id, $k124b->id],
+        ]);
+        $deleteResp->assertRedirect(route('admin.users'));
+        $deleteResp->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('users', ['id' => $k124a->id]);
+        $this->assertDatabaseMissing('users', ['id' => $k124b->id]);
+        $this->assertDatabaseHas('users', ['id' => $k125a->id]);
+        $this->assertDatabaseHas('users', ['id' => $k125b->id]);
+    }
+
+    public function test_deactivate_selected_cashiers_rejects_empty_and_non_cashier_ids(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $kasirRole = Role::create(['name' => 'Kasir']);
+
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Guard',
+            'username' => 'admin_guard',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $otherAdmin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Lain',
+            'username' => 'admin_lain',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $kasir = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Aktif',
+            'username' => 'kasir_aktif',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)->post(route('admin.users.deactivate-all-cashiers'), [])
+            ->assertRedirect(route('admin.users'))
+            ->assertSessionHas('error');
+
+        $this->actingAs($admin)->post(route('admin.users.deactivate-all-cashiers'), [
+            'user_ids' => [$kasir->id, $otherAdmin->id],
+        ])->assertRedirect(route('admin.users'))->assertSessionHas('error');
+
+        $this->assertTrue($kasir->fresh()->is_active);
+        $this->assertTrue($otherAdmin->fresh()->is_active);
     }
 
     public function test_destroy_user_and_delete_all_cashiers_block_deletion_when_cashier_has_operational_history(): void
@@ -670,10 +884,21 @@ class UserManagementTest extends TestCase
         $singleDeleteAction->assertSessionHas('error');
         $this->assertDatabaseHas('users', ['id' => $kasirWithTx->id]);
 
-        $bulkDeleteAction = $this->actingAs($admin)->delete(route('admin.users.delete-all-cashiers'));
+        $kasirClean = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Bersih',
+            'username' => 'kasir_clean',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $bulkDeleteAction = $this->actingAs($admin)->delete(route('admin.users.delete-all-cashiers'), [
+            'user_ids' => [$kasirWithTx->id, $kasirClean->id],
+        ]);
         $bulkDeleteAction->assertRedirect(route('admin.users'));
         $bulkDeleteAction->assertSessionHas('error');
         $this->assertDatabaseHas('users', ['id' => $kasirWithTx->id]);
+        $this->assertDatabaseHas('users', ['id' => $kasirClean->id]);
     }
 
     public function test_non_standard_roles_are_hidden_from_user_management_and_rejected_on_save(): void
@@ -763,5 +988,199 @@ class UserManagementTest extends TestCase
         $this->assertDatabaseMissing('roles', ['name' => 'Guru']);
         $this->assertDatabaseHas('roles', ['id' => $adminRole->id, 'name' => 'Admin']);
         $this->assertDatabaseHas('users', ['id' => $legacyGuru->id, 'role_id' => $adminRole->id]);
+    }
+
+    public function test_admin_users_page_shows_activate_cashiers_button_only_when_inactive_cashiers_exist_and_renders_row_toggles(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $kasirRole = Role::create(['name' => 'Kasir']);
+
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Utama',
+            'username' => 'admin_btn',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $activeKasir = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Aktif',
+            'username' => 'kasir_on',
+            'student_number' => '12410001',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)->get(route('admin.users'))
+            ->assertStatus(200)
+            ->assertDontSee("openCashierBulkModal('activate')", false)
+            ->assertSee(route('admin.users.toggle-status', $activeKasir->id), false)
+            ->assertDontSee(route('admin.users.toggle-status', $admin->id), false);
+
+        $inactiveKasir = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Nonaktif',
+            'username' => 'kasir_off',
+            'student_number' => '12510001',
+            'password' => 'secret123',
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($admin)->get(route('admin.users'))
+            ->assertStatus(200)
+            ->assertSee('Aktifkan Kasir (1)')
+            ->assertSee(route('admin.users.toggle-status', $inactiveKasir->id), false);
+    }
+
+    public function test_admin_can_activate_selected_cashiers_and_rejects_invalid_or_already_active_selections(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $kasirRole = Role::create(['name' => 'Kasir']);
+
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Aktifkan',
+            'username' => 'admin_act',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $otherAdmin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Nonaktif',
+            'username' => 'admin_nonaktif',
+            'password' => 'secret123',
+            'is_active' => false,
+        ]);
+
+        $k124 = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir 124 Off',
+            'username' => '12410999',
+            'student_number' => '12410999',
+            'password' => 'secret123',
+            'is_active' => false,
+        ]);
+
+        $k125 = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir 125 Off',
+            'username' => '12510999',
+            'student_number' => '12510999',
+            'password' => 'secret123',
+            'is_active' => false,
+        ]);
+
+        $kActive = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Sudah Aktif',
+            'username' => '12510888',
+            'student_number' => '12510888',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        // Empty selection rejected
+        $this->actingAs($admin)->post(route('admin.users.activate-cashiers'), [])
+            ->assertRedirect(route('admin.users'))
+            ->assertSessionHas('error');
+
+        // Selecting Admin ID rejected
+        $this->actingAs($admin)->post(route('admin.users.activate-cashiers'), [
+            'user_ids' => [$k124->id, $otherAdmin->id],
+        ])->assertRedirect(route('admin.users'))->assertSessionHas('error');
+        $this->assertFalse($k124->fresh()->is_active);
+
+        // Selecting already-active-only cashier returns error
+        $this->actingAs($admin)->post(route('admin.users.activate-cashiers'), [
+            'user_ids' => [$kActive->id],
+        ])->assertRedirect(route('admin.users'))->assertSessionHas('error');
+
+        // Non-admin receives 403
+        $this->actingAs($kActive)->post(route('admin.users.activate-cashiers'), [
+            'user_ids' => [$k124->id],
+        ])->assertStatus(403);
+
+        // Activate only angkatan 124, leaving 125 inactive
+        $this->actingAs($admin)->post(route('admin.users.activate-cashiers'), [
+            'user_ids' => [$k124->id],
+        ])->assertRedirect(route('admin.users'))->assertSessionHas('success');
+
+        $this->assertTrue($k124->fresh()->is_active);
+        $this->assertFalse($k125->fresh()->is_active);
+    }
+
+    public function test_admin_can_toggle_user_status_per_row_with_self_and_last_admin_guards(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $kasirRole = Role::create(['name' => 'Kasir']);
+
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Utama',
+            'username' => 'admin_toggle_1',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $secondAdmin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Kedua',
+            'username' => 'admin_toggle_2',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $kasir = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Toggle',
+            'username' => 'kasir_toggle',
+            'password' => 'secret123',
+            'is_active' => false,
+        ]);
+
+        // Non-admin forbidden
+        $this->actingAs($kasir)->patch(route('admin.users.toggle-status', $secondAdmin->id))
+            ->assertStatus(403);
+
+        // Cannot toggle self
+        $this->actingAs($admin)->patch(route('admin.users.toggle-status', $admin->id))
+            ->assertRedirect(route('admin.users'))
+            ->assertSessionHas('error');
+        $this->assertTrue($admin->fresh()->is_active);
+
+        // Activate kasir via row toggle while preserving filter query string
+        $this->actingAs($admin)
+            ->from(route('admin.users', ['status' => '0']))
+            ->patch(route('admin.users.toggle-status', $kasir->id))
+            ->assertRedirect(route('admin.users', ['status' => '0']))
+            ->assertSessionHas('success');
+        $this->assertTrue($kasir->fresh()->is_active);
+
+        // Deactivate kasir back
+        $this->actingAs($admin)
+            ->from(route('admin.users'))
+            ->patch(route('admin.users.toggle-status', $kasir->id))
+            ->assertRedirect(route('admin.users'))
+            ->assertSessionHas('success');
+        $this->assertFalse($kasir->fresh()->is_active);
+
+        // Can deactivate second admin when another active admin exists
+        $this->actingAs($admin)->patch(route('admin.users.toggle-status', $secondAdmin->id))
+            ->assertRedirect(route('admin.users'))
+            ->assertSessionHas('success');
+        $this->assertFalse($secondAdmin->fresh()->is_active);
+
+        // If sole active admin is targeted (e.g. secondAdmin is inactive and inactive admin somehow acts, or direct test):
+        // Reactivate secondAdmin and deactivate admin from secondAdmin, leaving secondAdmin as sole active admin
+        $this->actingAs($admin)->patch(route('admin.users.toggle-status', $secondAdmin->id))
+            ->assertSessionHas('success');
+        $admin->update(['is_active' => false]);
+
+        $this->actingAs($admin)->patch(route('admin.users.toggle-status', $secondAdmin->id))
+            ->assertRedirect(route('admin.users'))
+            ->assertSessionHas('error');
+        $this->assertTrue($secondAdmin->fresh()->is_active);
     }
 }

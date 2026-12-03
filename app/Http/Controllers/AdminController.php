@@ -18,6 +18,7 @@ use App\Services\SimpleSpreadsheetReader;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -555,12 +556,47 @@ class AdminController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        $cashierCount = User::whereRelation('role', 'name', 'Kasir')->count();
-        $activeCashierCount = User::whereRelation('role', 'name', 'Kasir')
-            ->where('is_active', true)
-            ->count();
+        $cashierQuery = User::whereRelation('role', 'name', 'Kasir')
+            ->where('id', '!=', auth()->id() ?? 0);
+        $cashierCount = (clone $cashierQuery)->count();
+        $activeCashierCount = (clone $cashierQuery)->where('is_active', true)->count();
+        $inactiveCashierCount = $cashierCount - $activeCashierCount;
 
-        return view('admin.users', compact('users', 'search', 'selectedRole', 'selectedStatus', 'roles', 'cashierCount', 'activeCashierCount'));
+        return view('admin.users', compact(
+            'users',
+            'search',
+            'selectedRole',
+            'selectedStatus',
+            'roles',
+            'cashierCount',
+            'activeCashierCount',
+            'inactiveCashierCount'
+        ));
+    }
+
+    public function cashierOptions(): JsonResponse
+    {
+        $cashierUsers = User::whereRelation('role', 'name', 'Kasir')
+            ->where('id', '!=', auth()->id() ?? 0)
+            ->orderByRaw("CASE WHEN student_number IS NULL OR student_number = '' THEN 1 ELSE 0 END")
+            ->orderBy('student_number')
+            ->orderBy('full_name')
+            ->get(['id', 'full_name', 'username', 'student_number', 'class_group', 'is_active']);
+
+        $historyIdsMap = array_flip(User::idsWithOperationalHistory($cashierUsers->pluck('id')));
+
+        $cashiers = $cashierUsers->map(fn (User $cashier): array => [
+            'id' => $cashier->id,
+            'full_name' => $cashier->full_name,
+            'username' => $cashier->username,
+            'student_number' => $cashier->student_number,
+            'nis_prefix' => self::extractNisPrefix($cashier->student_number),
+            'class_group' => $cashier->class_group,
+            'is_active' => (bool) $cashier->is_active,
+            'has_history' => isset($historyIdsMap[$cashier->id]),
+        ])->values();
+
+        return response()->json(['cashiers' => $cashiers]);
     }
 
     public function createUser(): View
@@ -1053,53 +1089,92 @@ class AdminController extends Controller
         return redirect()->route('admin.users')->with('success', 'User '.$fullName.' berhasil dihapus secara permanen.');
     }
 
-    public function deactivateAllCashiers(): RedirectResponse
+    public function activateCashiers(Request $request): RedirectResponse
     {
-        $kasirRole = Role::where('name', 'Kasir')->first();
-        if (! $kasirRole) {
-            return redirect()->route('admin.users')->with('error', 'Role Kasir tidak ditemukan di sistem.');
-        }
-
-        $activeCashiers = User::where('role_id', $kasirRole->id)
-            ->where('id', '!=', auth()->id())
-            ->where('is_active', true);
-
-        $count = $activeCashiers->count();
-        if ($count === 0) {
-            return redirect()->route('admin.users')->with('error', 'Tidak ada akun Kasir aktif yang perlu dinonaktifkan.');
-        }
-
-        $activeCashiers->update(['is_active' => false]);
-
-        return redirect()->route('admin.users')
-            ->with('success', "Berhasil menonaktifkan {$count} akun Kasir. Histori transaksi dan presensi tetap tersimpan aman.");
+        return $this->toggleSelectedCashiersStatus($request, true);
     }
 
-    public function deleteAllCashiers(): RedirectResponse
+    public function deactivateAllCashiers(Request $request): RedirectResponse
     {
-        $kasirRole = Role::where('name', 'Kasir')->first();
-        if (! $kasirRole) {
-            return redirect()->route('admin.users')->with('error', 'Role Kasir tidak ditemukan di sistem.');
+        return $this->toggleSelectedCashiersStatus($request, false);
+    }
+
+    public function toggleUserStatus(User $user): RedirectResponse
+    {
+        if ($user->id === (auth()->id() ?? 0)) {
+            return back(fallback: route('admin.users'))
+                ->with('error', 'Anda tidak dapat mengubah status aktif akun Anda sendiri.');
         }
 
-        $cashiersQuery = User::where('role_id', $kasirRole->id)->where('id', '!=', auth()->id());
-        $count = $cashiersQuery->count();
+        $user->loadMissing('role');
+        $nextActive = ! $user->is_active;
 
+        if (! $nextActive && $user->role?->name === 'Admin') {
+            $otherActiveAdminExists = User::whereRelation('role', 'name', 'Admin')
+                ->where('id', '!=', $user->id)
+                ->where('is_active', true)
+                ->exists();
+
+            if (! $otherActiveAdminExists) {
+                return back(fallback: route('admin.users'))
+                    ->with('error', 'Tidak dapat menonaktifkan satu-satunya Admin aktif yang tersisa di sistem.');
+            }
+        }
+
+        $user->update(['is_active' => $nextActive]);
+        $statusLabel = $nextActive ? 'diaktifkan kembali' : 'dinonaktifkan';
+
+        return back(fallback: route('admin.users'))
+            ->with('success', "Akun {$user->full_name} berhasil {$statusLabel}.");
+    }
+
+    private function toggleSelectedCashiersStatus(Request $request, bool $targetActive): RedirectResponse
+    {
+        $resolved = $this->resolveSelectedCashiers($request);
+        if (isset($resolved['error'])) {
+            return $resolved['error'];
+        }
+
+        $targetCashiers = User::whereIn('id', $resolved['ids'])
+            ->where('is_active', ! $targetActive);
+
+        $count = $targetCashiers->count();
         if ($count === 0) {
-            return redirect()->route('admin.users')->with('error', 'Tidak ada data user dengan role Kasir untuk dihapus.');
+            $emptyMessage = $targetActive
+                ? 'Tidak ada akun Kasir nonaktif yang perlu diaktifkan dari pilihan tersebut.'
+                : 'Tidak ada akun Kasir aktif yang perlu dinonaktifkan dari pilihan tersebut.';
+
+            return redirect()->route('admin.users')->with('error', $emptyMessage);
         }
 
-        $cashierIds = $cashiersQuery->pluck('id');
+        $targetCashiers->update(['is_active' => $targetActive]);
+
+        $successMessage = $targetActive
+            ? "Berhasil mengaktifkan kembali {$count} akun Kasir terpilih."
+            : "Berhasil menonaktifkan {$count} akun Kasir terpilih. Histori transaksi dan presensi tetap tersimpan aman.";
+
+        return redirect()->route('admin.users')->with('success', $successMessage);
+    }
+
+    public function deleteAllCashiers(Request $request): RedirectResponse
+    {
+        $resolved = $this->resolveSelectedCashiers($request);
+        if (isset($resolved['error'])) {
+            return $resolved['error'];
+        }
+
+        $cashierIds = $resolved['ids'];
         if (User::anyHasOperationalHistory($cashierIds)) {
             return redirect()->route('admin.users')->with(
                 'error',
-                'Sebagian kasir sudah memiliki histori transaksi, presensi, materai, mutasi, atau EOD sehingga tidak boleh dihapus permanen. Gunakan tombol "Nonaktifkan Semua Kasir" agar histori audit tetap aman.'
+                'Sebagian kasir yang dipilih sudah memiliki histori transaksi, presensi, materai, mutasi, atau EOD sehingga tidak boleh dihapus permanen. Gunakan fitur "Nonaktifkan Kasir" agar histori audit tetap aman.'
             );
         }
 
+        $count = count($cashierIds);
         User::whereIn('id', $cashierIds)->delete();
 
-        return redirect()->route('admin.users')->with('success', "Berhasil menghapus seluruh user dengan role Kasir ({$count} user) secara permanen.");
+        return redirect()->route('admin.users')->with('success', "Berhasil menghapus {$count} akun Kasir terpilih secara permanen.");
     }
 
     public function eod(Request $request): View
@@ -1544,6 +1619,59 @@ class AdminController extends Controller
     private function allowedRoleRule(): Exists
     {
         return Rule::exists('roles', 'id')->whereIn('name', self::ALLOWED_ROLES);
+    }
+
+    private static function extractNisPrefix(?string $studentNumber): ?string
+    {
+        $trimmed = trim((string) $studentNumber);
+
+        return strlen($trimmed) >= 3 ? substr($trimmed, 0, 3) : null;
+    }
+
+    /**
+     * Memvalidasi daftar ID kasir terpilih untuk aksi massal nonaktif/hapus.
+     *
+     * @return array{ids?: array<int, int>, error?: RedirectResponse}
+     */
+    private function resolveSelectedCashiers(Request $request): array
+    {
+        $kasirRole = Role::where('name', 'Kasir')->first();
+        if (! $kasirRole) {
+            return ['error' => redirect()->route('admin.users')->with('error', 'Role Kasir tidak ditemukan di sistem.')];
+        }
+
+        $rawIds = $request->input('user_ids');
+        if (! is_array($rawIds) || $rawIds === []) {
+            return ['error' => redirect()->route('admin.users')->with('error', 'Pilih minimal satu akun Kasir terlebih dahulu.')];
+        }
+
+        $selectedIds = [];
+        foreach ($rawIds as $rawId) {
+            if (is_bool($rawId) || (! is_int($rawId) && ! (is_string($rawId) && ctype_digit($rawId)))) {
+                return ['error' => redirect()->route('admin.users')->with('error', 'Pilihan akun Kasir tidak valid.')];
+            }
+
+            $intId = (int) $rawId;
+            if ($intId <= 0) {
+                return ['error' => redirect()->route('admin.users')->with('error', 'Pilihan akun Kasir tidak valid.')];
+            }
+
+            $selectedIds[$intId] = $intId;
+        }
+        $selectedIds = array_values($selectedIds);
+
+        $resolvedIds = User::where('role_id', $kasirRole->id)
+            ->where('id', '!=', auth()->id() ?? 0)
+            ->whereIn('id', $selectedIds)
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        if (count($resolvedIds) !== count($selectedIds)) {
+            return ['error' => redirect()->route('admin.users')->with('error', 'Sebagian akun yang dipilih tidak valid atau bukan akun Kasir.')];
+        }
+
+        return ['ids' => $resolvedIds];
     }
 
     private function ensureCanDeleteUser(User $user): ?RedirectResponse
