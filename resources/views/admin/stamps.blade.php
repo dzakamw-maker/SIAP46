@@ -3,6 +3,27 @@
 @section('page_title', 'Audit Stok & Mutasi Materai')
 
 @section('admin_content')
+@if(session('success'))
+<div class="mb-4 p-4 rounded-xl bg-green-50 dark:bg-emerald-500/10 border border-green-200 dark:border-emerald-500/25 text-green-700 dark:text-emerald-300 text-sm flex items-center justify-between">
+    <div class="flex items-center">
+        <svg class="w-5 h-5 mr-3 text-green-500 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+        </svg>
+        <span>{{ session('success') }}</span>
+    </div>
+</div>
+@endif
+
+@if($errors->any())
+<div class="mb-4 p-4 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/25 text-red-700 dark:text-red-300 text-sm">
+    <ul class="list-disc list-inside space-y-1 text-xs text-red-600 dark:text-red-400">
+        @foreach($errors->all() as $error)
+            <li>{{ $error }}</li>
+        @endforeach
+    </ul>
+</div>
+@endif
+
 @php
     $hasActiveFilter = !empty($startDate) || !empty($endDate) || ($movementType ?? 'all') !== 'all';
 @endphp
@@ -86,6 +107,34 @@
         <p class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1">
             Berdasarkan HPP Rp {{ number_format($stampCostPrice, 0, ',', '.') }}/pcs
         </p>
+    </div>
+</div>
+
+<!-- Pengaturan Harga Materai -->
+<div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden mb-6">
+    <div class="p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+            <div>
+                <h3 class="text-base font-semibold text-gray-800 dark:text-zinc-100">Pengaturan Harga Materai</h3>
+                <p class="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">Atur harga jual standar di loket kasir dan harga beli (modal) untuk valuasi aset EOD.</p>
+            </div>
+        </div>
+        <form method="POST" action="{{ route('admin.settings.stamp-prices') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+            @csrf
+            <div>
+                <label for="stamp_selling_price" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Harga Jual Materai (Rp / pcs)</label>
+                <input type="text" inputmode="numeric" data-thousand-format name="stamp_selling_price" id="stamp_selling_price" required value="{{ old('stamp_selling_price', $stampSellingPrice) }}" class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 border font-mono">
+            </div>
+            <div>
+                <label for="stamp_cost_price" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Harga Beli / Modal (Rp / pcs)</label>
+                <input type="text" inputmode="numeric" data-thousand-format name="stamp_cost_price" id="stamp_cost_price" required value="{{ old('stamp_cost_price', $stampCostPrice) }}" class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 border font-mono">
+            </div>
+            <div>
+                <button type="submit" class="w-full sm:w-auto px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium shadow-sm transition-colors cursor-pointer">
+                    Simpan Harga Materai
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 

@@ -156,8 +156,8 @@ class AdminAttendanceTest extends TestCase
         $this->assertEquals(12000, Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000));
         $this->assertEquals(10500, Setting::getInt(Setting::STAMP_COST_PRICE, 10000));
 
-        // Pastikan halaman EOD admin dan kasir serta landing page menampilkan harga baru
-        $this->actingAs($admin)->get(route('admin.eod'))
+        // Pastikan halaman Stok Materai admin, EOD kasir, dan landing page menampilkan harga baru
+        $this->actingAs($admin)->get(route('admin.stamps'))
             ->assertStatus(200)
             ->assertSee('value="12000"', false)
             ->assertSee('value="10500"', false);

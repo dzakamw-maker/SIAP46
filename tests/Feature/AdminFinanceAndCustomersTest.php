@@ -236,6 +236,19 @@ class AdminFinanceAndCustomersTest extends TestCase
         $this->actingAs($admin)->get(route('admin.stamps.export', 'pdf'))->assertStatus(200);
     }
 
+    public function test_stamp_price_settings_rendered_on_stamps_page_not_eod(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_stamp_settings');
+
+        $this->actingAs($admin)->get(route('admin.stamps'))
+            ->assertStatus(200)
+            ->assertSee('Pengaturan Harga Materai');
+
+        $this->actingAs($admin)->get(route('admin.eod'))
+            ->assertStatus(200)
+            ->assertDontSee('Pengaturan Harga Materai');
+    }
+
     public function test_admin_customer_management_edits_spp_prefix_and_blocks_delete_with_transactions(): void
     {
         $admin = $this->createUserWithRole('Admin', 'admin_cust');
