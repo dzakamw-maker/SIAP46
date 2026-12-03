@@ -1218,7 +1218,7 @@ class AdminController extends Controller
         }
 
         $verifiedCount = $recaps->filter(fn (DailyRecap $recap) => $recap->verified_by !== null)->count();
-        $pendingCount = $recaps->count() - $verifiedCount;
+        $pendingCount = $recaps->filter(fn (DailyRecap $recap) => $recap->is_closed && $recap->verified_by === null)->count();
         $latestRecap = $recaps->first();
 
         $filterNotes = [];
@@ -1264,14 +1264,22 @@ class AdminController extends Controller
                     $recap->openedBy?->full_name ?? '-',
                     $recap->opening_bni_balance !== null ? (float) $recap->opening_bni_balance : null,
                     $recap->recordedBy?->full_name ?? ($recap->is_closed ? 'Kasir Umum' : '-'),
-                    $recap->bni_balance_remaining !== null ? (float) $recap->bni_balance_remaining : null,
+                    $recap->is_closed
+                        ? ($recap->bni_balance_remaining !== null ? (float) $recap->bni_balance_remaining : null)
+                        : (float) $audit['system_bni_balance'],
                     $audit['diff_bni'],
-                    $recap->cash_amount !== null ? (float) $recap->cash_amount : null,
+                    $recap->is_closed
+                        ? ($recap->cash_amount !== null ? (float) $recap->cash_amount : null)
+                        : (float) $audit['system_cash_amount'],
                     $audit['diff_cash'],
-                    $recap->stamp_remaining_value !== null ? (int) $recap->stamp_remaining_value : null,
+                    $recap->is_closed
+                        ? ($recap->stamp_remaining_value !== null ? (int) $recap->stamp_remaining_value : null)
+                        : (int) $audit['system_stamp_count'],
                     $audit['diff_stamp'],
                     $recap->total !== null ? (float) $recap->total : null,
-                    $recap->verified_by ? 'Terverifikasi' : 'Menunggu Verifikasi',
+                    $recap->verified_by
+                        ? 'Terverifikasi'
+                        : ($recap->is_closed ? 'Menunggu Verifikasi' : 'Loket Aktif (Belum EOD)'),
                     $recap->verifiedBy?->full_name ?? '-',
                     $recap->notes ?? '-',
                 ];
@@ -1429,6 +1437,18 @@ class AdminController extends Controller
 
     public function verifyEod(Request $request, DailyRecap $dailyRecap)
     {
+        if (! $dailyRecap->is_closed) {
+            return back()->withErrors([
+                'eod' => 'Laporan EOD tanggal '.$dailyRecap->recap_date->format('d/m/Y').' belum dapat diverifikasi karena kasir belum mengirim laporan tutup shift (EOD).',
+            ]);
+        }
+
+        if ($dailyRecap->verified_by !== null) {
+            return back()->withErrors([
+                'eod' => 'Laporan EOD tanggal '.$dailyRecap->recap_date->format('d/m/Y').' sudah diverifikasi sebelumnya.',
+            ]);
+        }
+
         $dailyRecap->update([
             'verified_by' => auth()->id(),
             'notes' => $request->filled('teacher_note')
@@ -1584,7 +1604,7 @@ class AdminController extends Controller
             ->when($dateRange['start_date'] !== null, fn (Builder $q) => $q->whereDate('recap_date', '>=', $dateRange['start_date']))
             ->when($dateRange['end_date'] !== null, fn (Builder $q) => $q->whereDate('recap_date', '<=', $dateRange['end_date']))
             ->when($verificationStatus === 'verified', fn (Builder $q) => $q->whereNotNull('verified_by'))
-            ->when($verificationStatus === 'pending', fn (Builder $q) => $q->whereNull('verified_by'))
+            ->when($verificationStatus === 'pending', fn (Builder $q) => $q->where('is_closed', true)->whereNull('verified_by'))
             ->orderByDesc('recap_date')
             ->orderByDesc('id');
     }

@@ -162,4 +162,54 @@ class AdminServiceAndEodVarianceTest extends TestCase
         $pdf->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
     }
+
+    public function test_admin_cannot_verify_open_eod_before_cashier_closes_shift(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_open_eod', 'Guru Pembimbing');
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_open_eod', 'Kasir Siswa');
+
+        $openRecap = DailyRecap::create([
+            'recap_date' => '2026-12-04',
+            'opening_bni_balance' => 5000000,
+            'opening_cash_balance' => 250000,
+            'opened_by' => $cashier->id,
+            'is_closed' => false,
+            'verified_by' => null,
+        ]);
+
+        // Halaman admin.eod menampilkan status Loket Aktif (Belum EOD), Estimasi Sistem, dan tanpa tombol Verifikasi
+        $page = $this->actingAs($admin)->get(route('admin.eod'));
+        $page->assertOk();
+        $page->assertSee('Loket Aktif (Belum EOD)');
+        $page->assertSee('Estimasi Sistem');
+        $page->assertSee('Belum Tutup Shift');
+        $page->assertDontSee('openVerifyModal('.$openRecap->id.',', false);
+
+        // Filter Menunggu Verifikasi (pending) tidak menampilkan loket yang belum tutup shift
+        $pendingPage = $this->actingAs($admin)->get(route('admin.eod', ['verification_status' => 'pending']));
+        $pendingPage->assertOk();
+        $pendingPage->assertDontSee('Loket Aktif (Belum EOD)');
+
+        // Backend menolak POST verify jika is_closed masih false
+        $this->actingAs($admin)
+            ->post(route('admin.eod.verify', $openRecap->id))
+            ->assertSessionHasErrors(['eod']);
+
+        $this->assertNull($openRecap->fresh()->verified_by);
+
+        // Setelah kasir mengirim EOD (is_closed = true), admin dapat memverifikasi
+        $openRecap->update([
+            'bni_balance_remaining' => 5000000,
+            'cash_amount' => 250000,
+            'stamp_remaining_value' => 10,
+            'recorded_by' => $cashier->id,
+            'is_closed' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.eod.verify', $openRecap->id))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($admin->id, $openRecap->fresh()->verified_by);
+    }
 }

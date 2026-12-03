@@ -61,13 +61,28 @@
                         @endif
                     </td>
                     <td class="text-right">
-                        {{ $recap->bni_balance_remaining !== null ? 'Rp '.number_format((float) $recap->bni_balance_remaining, 0, ',', '.') : '-' }}
+                        @if($recap->is_closed)
+                            {{ $recap->bni_balance_remaining !== null ? 'Rp '.number_format((float) $recap->bni_balance_remaining, 0, ',', '.') : '-' }}
+                        @else
+                            Rp {{ number_format((float) ($audit['system_bni_balance'] ?? 0), 0, ',', '.') }}
+                            <div class="muted">Estimasi</div>
+                        @endif
                     </td>
                     <td class="text-right">
-                        {{ $recap->cash_amount !== null ? 'Rp '.number_format((float) $recap->cash_amount, 0, ',', '.') : '-' }}
+                        @if($recap->is_closed)
+                            {{ $recap->cash_amount !== null ? 'Rp '.number_format((float) $recap->cash_amount, 0, ',', '.') : '-' }}
+                        @else
+                            Rp {{ number_format((float) ($audit['system_cash_amount'] ?? 0), 0, ',', '.') }}
+                            <div class="muted">Estimasi</div>
+                        @endif
                     </td>
                     <td class="text-center">
-                        {{ $recap->stamp_remaining_value !== null ? number_format((int) $recap->stamp_remaining_value, 0, ',', '.').' pcs' : '-' }}
+                        @if($recap->is_closed)
+                            {{ $recap->stamp_remaining_value !== null ? number_format((int) $recap->stamp_remaining_value, 0, ',', '.').' pcs' : '-' }}
+                        @else
+                            {{ number_format((int) ($audit['system_stamp_count'] ?? 0), 0, ',', '.') }} pcs
+                            <div class="muted">Estimasi</div>
+                        @endif
                     </td>
                     <td>
                         @if(! $recap->is_closed)
@@ -93,8 +108,10 @@
                         @if($recap->verified_by)
                             <span class="badge-success">Terverifikasi</span>
                             <div class="muted">oleh {{ $recap->verifiedBy?->full_name ?? 'Guru' }}</div>
-                        @else
+                        @elseif($recap->is_closed)
                             <span class="badge-pending">Menunggu</span>
+                        @else
+                            <span class="muted">Loket Aktif</span>
                         @endif
                     </td>
                     <td>{{ $recap->notes ?? '-' }}</td>

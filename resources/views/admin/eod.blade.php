@@ -153,15 +153,32 @@
                             <div class="text-xs text-gray-400 dark:text-zinc-500">{{ $recap->recordedBy->class_group ?? '-' }}</div>
                         </td>
                         <td class="px-4 py-3 text-right font-medium whitespace-nowrap">
-                            Rp {{ number_format($recap->bni_balance_remaining ?? 0, 0, ',', '.') }}
+                            @if($recap->is_closed)
+                                Rp {{ number_format($recap->bni_balance_remaining ?? 0, 0, ',', '.') }}
+                            @else
+                                Rp {{ number_format($audit['system_bni_balance'] ?? 0, 0, ',', '.') }}
+                                <div class="text-[11px] font-normal text-gray-400 dark:text-zinc-500">Estimasi Sistem</div>
+                            @endif
                         </td>
                         <td class="px-4 py-3 text-right font-medium text-gray-800 dark:text-zinc-100 whitespace-nowrap">
-                            Rp {{ number_format($recap->cash_amount ?? 0, 0, ',', '.') }}
+                            @if($recap->is_closed)
+                                Rp {{ number_format($recap->cash_amount ?? 0, 0, ',', '.') }}
+                            @else
+                                Rp {{ number_format($audit['system_cash_amount'] ?? 0, 0, ',', '.') }}
+                                <div class="text-[11px] font-normal text-gray-400 dark:text-zinc-500">Estimasi Sistem</div>
+                            @endif
                         </td>
                         <td class="px-4 py-3 text-center whitespace-nowrap">
-                            <span class="bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-xs px-2.5 py-1 rounded-full font-medium">
-                                {{ (int) ($recap->stamp_remaining_value ?? 0) }} pcs
-                            </span>
+                            @if($recap->is_closed)
+                                <span class="bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-xs px-2.5 py-1 rounded-full font-medium">
+                                    {{ (int) ($recap->stamp_remaining_value ?? 0) }} pcs
+                                </span>
+                            @else
+                                <span class="bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-xs px-2.5 py-1 rounded-full font-medium">
+                                    {{ (int) ($audit['system_stamp_count'] ?? 0) }} pcs
+                                </span>
+                                <div class="text-[11px] text-gray-400 dark:text-zinc-500 mt-0.5">Estimasi Sistem</div>
+                            @endif
                         </td>
                         <td class="px-4 py-3 whitespace-nowrap text-xs">
                             @if(! $recap->is_closed)
@@ -202,21 +219,27 @@
                                     Terverifikasi
                                 </span>
                                 <div class="text-xs text-gray-400 dark:text-zinc-500 mt-0.5">oleh {{ $recap->verifiedBy->full_name ?? 'Guru' }}</div>
-                            @else
+                            @elseif($recap->is_closed)
                                 <span class="inline-flex items-center text-xs font-medium bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 px-2.5 py-1 rounded-full">
                                     <svg class="w-3.5 h-3.5 mr-1 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                     Menunggu Verifikasi
+                                </span>
+                            @else
+                                <span class="inline-flex items-center text-xs font-medium bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 px-2.5 py-1 rounded-full">
+                                    Loket Aktif (Belum EOD)
                                 </span>
                             @endif
                         </td>
                         <td class="px-4 py-3 text-center whitespace-nowrap">
                             @if($recap->verified_by)
                                 <span class="text-xs text-gray-400 dark:text-zinc-500 italic">Sudah Disetujui</span>
-                            @else
+                            @elseif($recap->is_closed)
                                 <button type="button" onclick='openVerifyModal(@json($recap->id), @json($recap->recap_date?->format("d/m/Y") ?? "-"), @json($recap->recordedBy->full_name ?? "Kasir"), @json((float) ($recap->bni_balance_remaining ?? 0)), @json((float) ($audit["system_bni_balance"] ?? 0)), @json($diffBni ?? 0), @json((float) ($recap->cash_amount ?? 0)), @json((float) ($audit["system_cash_amount"] ?? 0)), @json($diffCash ?? 0), @json((int) ($recap->stamp_remaining_value ?? 0)), @json((int) ($audit["system_stamp_count"] ?? 0)), @json($diffStamp ?? 0))' class="inline-flex items-center px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium rounded-lg transition-colors shadow-sm cursor-pointer">
                                     <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                                     Verifikasi
                                 </button>
+                            @else
+                                <span class="text-xs text-gray-400 dark:text-zinc-500 italic">Belum Tutup Shift</span>
                             @endif
                         </td>
                     </tr>
