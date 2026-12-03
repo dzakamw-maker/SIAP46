@@ -173,7 +173,7 @@
     <!-- Form Tambah Mutasi Modal -->
     <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 p-6">
         <h3 class="font-semibold text-gray-800 dark:text-zinc-100 mb-1">Catat Mutasi Modal</h3>
-        <p class="text-xs text-gray-500 dark:text-zinc-400 mb-4">Catat top-up rekening BNI atau perpindahan kas laci oleh Admin / Guru.</p>
+        <p class="text-xs text-gray-500 dark:text-zinc-400 mb-4">Catat top-up rekening BNI atau perpindahan kas laci oleh Admin.</p>
 
         <form method="POST" action="{{ route('admin.mutations.store') }}" class="space-y-4">
             @csrf

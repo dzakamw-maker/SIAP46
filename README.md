@@ -10,10 +10,10 @@
   - **POS Transaksi**: Tarif biaya admin dan harga jual materai mengikuti pengaturan Admin, prefix otomatis VA SPP (`98844565`), *autocomplete* nasabah default, kalkulator kembalian cepat, serta **Struk PDF 80mm**.
   - **Saldo Live & Mutasi Modal**: Pemantauan sisa saldo BNI dan estimasi kas laci secara *real-time*, guard penolakan transaksi jika saldo BNI tidak mencukupi, serta pencatatan mutasi modal tengah hari.
   - **Tutup Buku Harian (EOD)**: Perbandingan angka sistem vs fisik aktual beserta penguncian otomatis setelah diverifikasi Guru.
-- **Panel Admin & Guru Pembimbing (`/admin`)**:
+- **Panel Admin (`/admin`)**:
   - **Dashboard Analitik**: Ringkasan transaksi, laba bersih harian, stok materai, kuota kasir hadir dinamis, grafik tren 14 hari, dan layanan terlaris.
   - **Laporan & Ekspor**: Laporan Transaksi, **Laporan Keuangan & Mutasi Modal**, **Audit Stok Materai**, Rekap Presensi, dan Rekap EOD lengkap dengan ekspor **Excel (`.xlsx`)** dan **PDF**.
-  - **Master Data & Keamanan**: Manajemen Layanan & Tarif, Kelola Nasabah tersimpan, Kelola User (Admin, Guru, Kasir, impor Excel/CSV siswa, serta aksi aman **Nonaktifkan Semua Kasir** tanpa menghapus histori audit), dan Ganti Password.
+  - **Master Data & Keamanan**: Manajemen Layanan & Tarif, Kelola Nasabah tersimpan, Kelola User (Admin dan Kasir, impor Excel/CSV siswa, serta aksi aman **Nonaktifkan Semua Kasir** tanpa menghapus histori audit), dan Ganti Password.
 
 ## Kebutuhan Sistem
 
@@ -58,9 +58,8 @@
 
 | Role | Akses Utama |
 | --- | --- |
-| **Admin** | Akses penuh `/admin` dan `/kasir`, termasuk pengelolaan akun `Admin` dan seluruh laporan. |
-| **Guru** | Akses penuh dashboard pembimbing `/admin` (verifikasi EOD, keuangan, audit materai, layanan, nasabah, presensi, dan kelola siswa Kasir). |
-| **Kasir** | Akses `/kasir` (buka loket, presensi shift, POS transaksi, unduh struk PDF, mutasi modal, restock materai, dan submit EOD). |
+| **Admin** | Akses penuh panel `/admin` (dashboard, verifikasi EOD, keuangan, audit materai, layanan, nasabah, presensi, kelola user, dan ganti password). Tidak memiliki akses ke `/kasir`. |
+| **Kasir** | Akses khusus panel `/kasir` (buka loket, presensi shift, POS transaksi, unduh struk PDF, mutasi modal, restock materai, submit EOD, dan ganti password). Tidak memiliki akses ke `/admin`. |
 
 ## Pengujian & Pemeriksaan Kualitas Kode
 

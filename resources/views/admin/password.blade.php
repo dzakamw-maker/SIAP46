@@ -34,7 +34,7 @@
     </div>
     @endif
 
-    <!-- Profil Akun Admin / Guru -->
+    <!-- Profil Akun Admin -->
     <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
         <div class="p-5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between bg-gray-50/50 dark:bg-zinc-800/50">
             <div class="flex items-center space-x-3">
@@ -71,7 +71,7 @@
         <div class="p-5 border-b border-gray-100 dark:border-zinc-800 bg-teal-50/50 dark:bg-teal-500/10 flex items-center justify-between">
             <div>
                 <h3 class="text-base font-bold text-gray-800 dark:text-zinc-100">Perbarui Password Login</h3>
-                <p class="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">Minimal 6 karakter untuk keamanan akses panel Admin &amp; Guru.</p>
+                <p class="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">Minimal 6 karakter untuk keamanan akses panel Admin.</p>
             </div>
             <svg class="w-6 h-6 text-teal-600 dark:text-teal-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />

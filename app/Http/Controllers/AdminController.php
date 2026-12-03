@@ -17,17 +17,21 @@ use App\Services\ReportExportService;
 use App\Services\SimpleSpreadsheetReader;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminController extends Controller
 {
+    private const ALLOWED_ROLES = ['Admin', 'Kasir'];
+
     public function dashboard(?FinanceReportService $financeReport = null): View
     {
         $financeReport ??= app(FinanceReportService::class);
@@ -522,9 +526,8 @@ class AdminController extends Controller
         $selectedRole = trim((string) $request->query('role', ''));
         $selectedStatus = $request->query('status');
 
-        $roles = Role::all();
+        $roles = $this->availableRoles();
         $adminRoleId = $roles->firstWhere('name', 'Admin')?->id;
-        $guruRoleId = $roles->firstWhere('name', 'Guru')?->id;
 
         $users = User::with('role')
             ->when($search !== '', function ($query) use ($search) {
@@ -542,13 +545,12 @@ class AdminController extends Controller
                 $query->where('is_active', (bool) $selectedStatus);
             })
             ->orderByRaw('
-                CASE 
+                CASE
                     WHEN users.id = ? THEN 0
                     WHEN role_id = ? THEN 1
-                    WHEN role_id = ? THEN 2
-                    ELSE 3
+                    ELSE 2
                 END
-            ', [auth()->id() ?? 0, $adminRoleId ?? 0, $guruRoleId ?? 0])
+            ', [auth()->id() ?? 0, $adminRoleId ?? 0])
             ->latest('id')
             ->paginate(20)
             ->withQueryString();
@@ -563,7 +565,7 @@ class AdminController extends Controller
 
     public function createUser(): View
     {
-        $roles = Role::all();
+        $roles = $this->availableRoles();
 
         return view('admin.users-create', compact('roles'));
     }
@@ -573,7 +575,7 @@ class AdminController extends Controller
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'max:255', 'unique:users,username'],
-            'role_id' => ['required', 'exists:roles,id'],
+            'role_id' => ['required', $this->allowedRoleRule()],
             'student_number' => ['nullable', 'string', 'max:50'],
             'class_group' => ['nullable', 'string', 'max:50'],
             'password' => ['required', 'string', 'min:6'],
@@ -587,10 +589,6 @@ class AdminController extends Controller
             'password.required' => 'Password wajib diisi.',
             'password.min' => 'Password minimal harus 6 karakter.',
         ]);
-
-        if ($this->isNonAdminAssigningAdminRole((int) $validated['role_id'])) {
-            return back()->withErrors(['role_id' => 'Hanya akun Admin yang dapat membuat user dengan role Admin.'])->withInput();
-        }
 
         User::create($validated);
 
@@ -985,7 +983,7 @@ class AdminController extends Controller
 
     public function editUser(User $user): View
     {
-        $roles = Role::all();
+        $roles = $this->availableRoles();
 
         return view('admin.users-edit', compact('user', 'roles'));
     }
@@ -995,7 +993,7 @@ class AdminController extends Controller
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'max:255', 'unique:users,username,'.$user->id],
-            'role_id' => ['required', 'exists:roles,id'],
+            'role_id' => ['required', $this->allowedRoleRule()],
             'student_number' => ['nullable', 'string', 'max:50'],
             'class_group' => ['nullable', 'string', 'max:50'],
             'password' => ['nullable', 'string', 'min:6'],
@@ -1009,13 +1007,9 @@ class AdminController extends Controller
             'password.min' => 'Password minimal harus 6 karakter.',
         ]);
 
-        // Cegah perubahan yang membahayakan jika user ini Admin, non-Admin menaikkan role ke Admin, atau satu-satunya Admin tersisa
+        // Cegah perubahan yang membahayakan jika user ini satu-satunya Admin tersisa
         $user->loadMissing('role');
         if ($user->role && $user->role->name === 'Admin') {
-            if (auth()->user()?->role?->name !== 'Admin') {
-                return back()->withErrors(['role_id' => 'Hanya akun Admin yang dapat mengubah data atau hak akses sesama Admin.'])->withInput();
-            }
-
             $totalAdmin = User::whereRelation('role', 'name', 'Admin')->count();
             if ($totalAdmin <= 1) {
                 $adminRole = Role::where('name', 'Admin')->first();
@@ -1027,8 +1021,6 @@ class AdminController extends Controller
                     return back()->withErrors(['is_active' => 'Tidak dapat menonaktifkan satu-satunya Admin yang tersisa di sistem.'])->withInput();
                 }
             }
-        } elseif ($this->isNonAdminAssigningAdminRole((int) $validated['role_id'])) {
-            return back()->withErrors(['role_id' => 'Hanya akun Admin yang dapat menetapkan role Admin.'])->withInput();
         }
 
         if (empty($validated['password'])) {
@@ -1539,13 +1531,19 @@ class AdminController extends Controller
         ];
     }
 
-    private function isNonAdminAssigningAdminRole(int $roleId): bool
+    /**
+     * @return Collection<int, Role>
+     */
+    private function availableRoles(): Collection
     {
-        if (auth()->user()?->role?->name === 'Admin') {
-            return false;
-        }
+        return Role::whereIn('name', self::ALLOWED_ROLES)
+            ->orderBy('id')
+            ->get();
+    }
 
-        return Role::where('id', $roleId)->value('name') === 'Admin';
+    private function allowedRoleRule(): Exists
+    {
+        return Rule::exists('roles', 'id')->whereIn('name', self::ALLOWED_ROLES);
     }
 
     private function ensureCanDeleteUser(User $user): ?RedirectResponse
@@ -1556,10 +1554,6 @@ class AdminController extends Controller
 
         $user->loadMissing('role');
         if ($user->role && $user->role->name === 'Admin') {
-            if (auth()->user()?->role?->name !== 'Admin') {
-                return redirect()->route('admin.users')->with('error', 'Hanya akun Admin yang dapat menghapus akun dengan role Admin.');
-            }
-
             $totalAdmin = User::whereRelation('role', 'name', 'Admin')->count();
             if ($totalAdmin <= 1) {
                 return redirect()->route('admin.users')->with('error', 'Tidak dapat menghapus user ini karena merupakan satu-satunya Admin yang tersisa di sistem.');

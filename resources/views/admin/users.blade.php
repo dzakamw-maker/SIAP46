@@ -180,11 +180,9 @@
                         <td class="px-4 py-3">{{ $user->username }}</td>
                         <td class="px-4 py-3">
                             @php
-                                $roleBadge = match($user->role?->name) {
-                                    'Admin' => 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300',
-                                    'Guru' => 'bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300',
-                                    default => 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300',
-                                };
+                                $roleBadge = ($user->role?->name === 'Admin')
+                                    ? 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300'
+                                    : 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300';
                             @endphp
                             <span class="{{ $roleBadge }} text-xs px-2.5 py-0.5 rounded font-medium">
                                 {{ $user->role?->name ?? '-' }}
@@ -346,7 +344,7 @@
                     <svg class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span>Akun <strong>Admin / Guru</strong> tetap aman. Penghapusan massal otomatis dibatalkan jika ada kasir yang sudah memiliki histori transaksi, presensi, atau EOD (gunakan <strong>Nonaktifkan Semua Kasir</strong>).</span>
+                    <span>Akun <strong>Admin</strong> tetap aman. Penghapusan massal otomatis dibatalkan jika ada kasir yang sudah memiliki histori transaksi, presensi, atau EOD (gunakan <strong>Nonaktifkan Semua Kasir</strong>).</span>
                 </div>
             </div>
 

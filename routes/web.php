@@ -14,8 +14,8 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\CashierController;
 
 Route::middleware('auth')->group(function () {
-    // Admin & Guru Routes
-    Route::prefix('admin')->middleware('role:Admin,Guru')->group(function () {
+    // Admin Routes
+    Route::prefix('admin')->middleware('role:Admin')->group(function () {
         Route::get('/', [AdminController::class, 'dashboard'])->name('admin.dashboard');
         Route::get('/transactions', [AdminController::class, 'transactions'])->name('admin.transactions');
         Route::get('/transactions/export/{format}', [AdminController::class, 'exportTransactions'])
@@ -67,7 +67,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Cashier Routes
-    Route::prefix('kasir')->middleware('role:Kasir,Admin')->group(function () {
+    Route::prefix('kasir')->middleware('role:Kasir')->group(function () {
         Route::get('/', [CashierController::class, 'dashboard'])->name('kasir.dashboard');
         Route::post('/transactions', [CashierController::class, 'storeTransaction'])->name('kasir.transactions.store');
         Route::get('/transactions/{transaction}/receipt', [CashierController::class, 'downloadReceipt'])->name('kasir.transactions.receipt');

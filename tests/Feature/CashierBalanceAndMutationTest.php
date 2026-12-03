@@ -195,7 +195,7 @@ class CashierBalanceAndMutationTest extends TestCase
     public function test_cashier_cannot_record_mutation_before_opening_or_after_eod_verification(): void
     {
         $cashier = $this->createUserWithRole('Kasir', 'kasir_locked');
-        $guru = $this->createUserWithRole('Guru', 'guru_verify');
+        $admin = $this->createUserWithRole('Admin', 'admin_verify');
 
         // 1. Belum buka loket
         $beforeOpen = $this->actingAs($cashier)->post(route('kasir.mutations.store'), [
@@ -205,7 +205,7 @@ class CashierBalanceAndMutationTest extends TestCase
         $beforeOpen->assertSessionHasErrors('amount');
         $this->assertDatabaseCount('balance_mutations', 0);
 
-        // 2. Loket dibuka lalu EOD diverifikasi Guru
+        // 2. Loket dibuka lalu EOD diverifikasi Admin
         DailyRecap::create([
             'recap_date' => today(),
             'opening_bni_balance' => 1000000,
@@ -213,7 +213,7 @@ class CashierBalanceAndMutationTest extends TestCase
             'bni_balance_remaining' => 1000000,
             'cash_amount' => 100000,
             'is_closed' => true,
-            'verified_by' => $guru->id,
+            'verified_by' => $admin->id,
         ]);
 
         $afterVerify = $this->actingAs($cashier)->post(route('kasir.mutations.store'), [

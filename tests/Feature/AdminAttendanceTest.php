@@ -143,6 +143,7 @@ class AdminAttendanceTest extends TestCase
     public function test_admin_can_update_stamp_selling_and_cost_prices(): void
     {
         $admin = $this->createAdminUser();
+        $cashier = $this->createCashierUser();
 
         $response = $this->actingAs($admin)->post(route('admin.settings.stamp-prices'), [
             'stamp_selling_price' => 12000,
@@ -161,7 +162,7 @@ class AdminAttendanceTest extends TestCase
             ->assertSee('value="12000"', false)
             ->assertSee('value="10500"', false);
 
-        $this->actingAs($admin)->get(route('kasir.eod'))
+        $this->actingAs($cashier)->get(route('kasir.eod'))
             ->assertStatus(200)
             ->assertSee('10.500');
 

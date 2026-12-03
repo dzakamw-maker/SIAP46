@@ -39,32 +39,43 @@ class AdminFinanceAndCustomersTest extends TestCase
         ]);
     }
 
-    public function test_guru_can_access_admin_panel_while_kasir_is_blocked_and_guru_cannot_alter_admin_accounts(): void
+    public function test_admin_and_kasir_panels_are_strictly_isolated_by_role(): void
     {
         $admin = $this->createUserWithRole('Admin', 'admin_main');
-        $guru = $this->createUserWithRole('Guru', 'guru_pembimbing');
-        $kasir = $this->createUserWithRole('Kasir', 'kasir_denied');
-        $guruRole = Role::where('name', 'Guru')->first();
+        $kasir = $this->createUserWithRole('Kasir', 'kasir_only');
+        $legacyGuru = $this->createUserWithRole('Guru', 'legacy_guru');
 
+        // Admin hanya boleh akses / dan /admin/*, ditolak di /kasir/*
+        $this->actingAs($admin)->get(route('home'))->assertStatus(200);
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertStatus(200);
+        $this->actingAs($admin)->get(route('admin.finance'))->assertStatus(200);
+        $this->actingAs($admin)->get(route('admin.stamps'))->assertStatus(200);
+        $this->actingAs($admin)->get(route('admin.customers'))->assertStatus(200);
+        $this->actingAs($admin)->get(route('admin.users'))->assertStatus(200);
+        $this->actingAs($admin)->get(route('admin.password'))->assertStatus(200);
+
+        $this->actingAs($admin)->get(route('kasir.dashboard'))->assertStatus(403);
+        $this->actingAs($admin)->get(route('kasir.eod'))->assertStatus(403);
+        $this->actingAs($admin)->get(route('kasir.stamps'))->assertStatus(403);
+        $this->actingAs($admin)->get(route('kasir.password'))->assertStatus(403);
+        $this->actingAs($admin)->post(route('kasir.transactions.store'), [])->assertStatus(403);
+
+        // Kasir hanya boleh akses / dan /kasir/*, ditolak di /admin/*
+        $this->actingAs($kasir)->get(route('home'))->assertStatus(200);
+        $this->actingAs($kasir)->get(route('kasir.dashboard'))->assertStatus(200);
+        $this->actingAs($kasir)->get(route('kasir.eod'))->assertStatus(200);
+        $this->actingAs($kasir)->get(route('kasir.stamps'))->assertStatus(200);
+        $this->actingAs($kasir)->get(route('kasir.password'))->assertStatus(200);
+
+        $this->actingAs($kasir)->get(route('admin.dashboard'))->assertStatus(403);
         $this->actingAs($kasir)->get(route('admin.finance'))->assertStatus(403);
+        $this->actingAs($kasir)->get(route('admin.users'))->assertStatus(403);
+        $this->actingAs($kasir)->get(route('admin.password'))->assertStatus(403);
 
-        $this->actingAs($guru)->get(route('admin.dashboard'))->assertStatus(200);
-        $this->actingAs($guru)->get(route('admin.finance'))->assertStatus(200);
-        $this->actingAs($guru)->get(route('admin.stamps'))->assertStatus(200);
-        $this->actingAs($guru)->get(route('admin.customers'))->assertStatus(200);
-        $this->actingAs($guru)->get(route('admin.password'))->assertStatus(200);
-
-        $updateAttempt = $this->actingAs($guru)->put(route('admin.users.update', $admin->id), [
-            'full_name' => $admin->full_name,
-            'username' => $admin->username,
-            'role_id' => $guruRole->id,
-            'is_active' => 1,
-        ]);
-        $updateAttempt->assertSessionHasErrors('role_id');
-
-        $deletePageAttempt = $this->actingAs($guru)->get(route('admin.users.delete', $admin->id));
-        $deletePageAttempt->assertRedirect(route('admin.users'));
-        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+        // Role selain Admin dan Kasir ditolak di seluruh panel
+        $this->actingAs($legacyGuru)->get(route('home'))->assertStatus(403);
+        $this->actingAs($legacyGuru)->get(route('admin.dashboard'))->assertStatus(403);
+        $this->actingAs($legacyGuru)->get(route('kasir.dashboard'))->assertStatus(403);
     }
 
     public function test_admin_dashboard_uses_dynamic_cashier_quota_setting(): void
@@ -295,17 +306,17 @@ class AdminFinanceAndCustomersTest extends TestCase
         $this->assertDatabaseMissing('customers', ['id' => $orphanCustomer->id]);
     }
 
-    public function test_admin_and_guru_can_update_their_own_password(): void
+    public function test_admin_can_update_their_own_password(): void
     {
-        $guru = $this->createUserWithRole('Guru', 'guru_pass');
+        $admin = $this->createUserWithRole('Admin', 'admin_pass');
 
-        $resp = $this->actingAs($guru)->put(route('admin.password.update'), [
+        $resp = $this->actingAs($admin)->put(route('admin.password.update'), [
             'password' => 'newpass123',
             'password_confirmation' => 'newpass123',
         ]);
 
         $resp->assertRedirect(route('admin.password'));
-        $guru->refresh();
-        $this->assertTrue(Hash::check('newpass123', $guru->password));
+        $admin->refresh();
+        $this->assertTrue(Hash::check('newpass123', $admin->password));
     }
 }

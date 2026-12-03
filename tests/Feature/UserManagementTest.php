@@ -676,16 +676,16 @@ class UserManagementTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $kasirWithTx->id]);
     }
 
-    public function test_guru_cannot_create_admin_user_or_promote_to_admin(): void
+    public function test_non_standard_roles_are_hidden_from_user_management_and_rejected_on_save(): void
     {
         $adminRole = Role::create(['name' => 'Admin']);
         $guruRole = Role::create(['name' => 'Guru']);
         $kasirRole = Role::create(['name' => 'Kasir']);
 
-        $guru = User::create([
-            'role_id' => $guruRole->id,
-            'full_name' => 'Guru Pembimbing',
-            'username' => 'guru_only',
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Pembimbing',
+            'username' => 'admin_only',
             'password' => 'secret123',
             'is_active' => true,
         ]);
@@ -698,32 +698,70 @@ class UserManagementTest extends TestCase
             'is_active' => true,
         ]);
 
-        $createResp = $this->actingAs($guru)->post(route('admin.users.store'), [
-            'full_name' => 'Admin Ilegal',
-            'username' => 'admin_ilegal',
-            'role_id' => $adminRole->id,
+        $this->actingAs($admin)->get(route('admin.users'))
+            ->assertStatus(200)
+            ->assertSee('value="Admin"', false)
+            ->assertSee('value="Kasir"', false)
+            ->assertDontSee('value="Guru"', false);
+
+        $this->actingAs($admin)->get(route('admin.users.create'))
+            ->assertStatus(200)
+            ->assertSee('value="'.$adminRole->id.'"', false)
+            ->assertSee('value="'.$kasirRole->id.'"', false)
+            ->assertDontSee('value="'.$guruRole->id.'"', false);
+
+        $this->actingAs($admin)->get(route('admin.users.edit', $kasir->id))
+            ->assertStatus(200)
+            ->assertDontSee('value="'.$guruRole->id.'"', false);
+
+        $createResp = $this->actingAs($admin)->post(route('admin.users.store'), [
+            'full_name' => 'User Guru Terlarang',
+            'username' => 'guru_ilegal',
+            'role_id' => $guruRole->id,
             'password' => 'secret123',
             'is_active' => 1,
         ]);
         $createResp->assertSessionHasErrors('role_id');
-        $this->assertDatabaseMissing('users', ['username' => 'admin_ilegal']);
+        $this->assertDatabaseMissing('users', ['username' => 'guru_ilegal']);
 
-        $promoteResp = $this->actingAs($guru)->put(route('admin.users.update', $kasir->id), [
+        $updateResp = $this->actingAs($admin)->put(route('admin.users.update', $kasir->id), [
             'full_name' => $kasir->full_name,
             'username' => $kasir->username,
-            'role_id' => $adminRole->id,
+            'role_id' => $guruRole->id,
             'is_active' => 1,
         ]);
-        $promoteResp->assertSessionHasErrors('role_id');
+        $updateResp->assertSessionHasErrors('role_id');
         $this->assertSame($kasirRole->id, $kasir->fresh()->role_id);
     }
 
-    public function test_database_seeder_ensures_guru_role_exists(): void
+    public function test_database_seeder_only_creates_admin_and_kasir_roles(): void
     {
         $this->seed(DatabaseSeeder::class);
 
         $this->assertDatabaseHas('roles', ['name' => 'Admin']);
-        $this->assertDatabaseHas('roles', ['name' => 'Guru']);
         $this->assertDatabaseHas('roles', ['name' => 'Kasir']);
+        $this->assertDatabaseMissing('roles', ['name' => 'Guru']);
+        $this->assertSame(2, Role::count());
+    }
+
+    public function test_cleanup_migration_migrates_guru_users_to_admin_and_removes_guru_role(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $guruRole = Role::create(['name' => 'Guru']);
+
+        $legacyGuru = User::create([
+            'role_id' => $guruRole->id,
+            'full_name' => 'Guru Lama',
+            'username' => 'guru_lama',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $migration = require base_path('database/migrations/2026_12_03_000001_remove_guru_role_from_roles_table.php');
+        $migration->up();
+
+        $this->assertDatabaseMissing('roles', ['name' => 'Guru']);
+        $this->assertDatabaseHas('roles', ['id' => $adminRole->id, 'name' => 'Admin']);
+        $this->assertDatabaseHas('users', ['id' => $legacyGuru->id, 'role_id' => $adminRole->id]);
     }
 }
