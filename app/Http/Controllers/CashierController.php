@@ -568,7 +568,10 @@ class CashierController extends Controller
         $latestRecord = StampDutyRecord::latest('id')->first();
         $currentStock = $latestRecord ? (int) $latestRecord->remaining_stock : 0;
         $quantityPurchased = (int) $validated['quantity_purchased'];
-        $amount = (float) ($validated['amount'] ?? 0);
+        $unitCost = Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
+        $amount = isset($validated['amount'])
+            ? (float) $validated['amount']
+            : (float) ($quantityPurchased * $unitCost);
         $newStock = $currentStock + $quantityPurchased;
 
         StampDutyRecord::create([

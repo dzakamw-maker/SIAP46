@@ -506,6 +506,24 @@ class CashierTransactionTest extends TestCase
         $response->assertSessionHasErrors(['record_date', 'quantity_purchased', 'amount']);
     }
 
+    public function test_cashier_restock_stamps_auto_calculates_amount_when_empty(): void
+    {
+        $cashier = $this->createCashierUser();
+        Setting::setValue(Setting::STAMP_COST_PRICE, 9500);
+
+        $response = $this->actingAs($cashier)->post(route('kasir.stamps.store'), [
+            'record_date' => today()->format('Y-m-d'),
+            'quantity_purchased' => 20,
+            'amount' => '',
+        ]);
+
+        $response->assertRedirect(route('kasir.stamps'));
+
+        $latestRecord = StampDutyRecord::latest('id')->first();
+        $this->assertEquals(20, $latestRecord->quantity_purchased);
+        $this->assertEquals(190000, (float) $latestRecord->amount);
+    }
+
     public function test_materai_transaction_without_customer_identifier_succeeds_and_generates_identifier(): void
     {
         $cashier = $this->createCashierUser();

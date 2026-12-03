@@ -114,4 +114,26 @@
         </div>
     </div>
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const qtyInput = document.getElementById('quantity_purchased');
+        const amountInput = document.getElementById('amount');
+        const unitCost = {{ (int) ($stampCostPrice ?? 10000) }};
+
+        if (!qtyInput || !amountInput) return;
+
+        let isManual = amountInput.value.trim() !== '';
+
+        qtyInput.addEventListener('input', () => {
+            if (isManual) return;
+            const qty = window.parseThousand(qtyInput.value);
+            amountInput.value = qty > 0 ? window.formatThousand(qty * unitCost) : '';
+        });
+
+        amountInput.addEventListener('input', () => {
+            isManual = amountInput.value.trim() !== '';
+        });
+    });
+</script>
 @endsection
