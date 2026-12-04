@@ -1406,6 +1406,23 @@ class AdminController extends Controller
         return redirect()->route('admin.services')->with('success', 'Layanan '.$transactionType->name.' berhasil diperbarui!');
     }
 
+    public function destroyService(TransactionType $transactionType): RedirectResponse
+    {
+        $hasUsage = Transaction::where('transaction_type_id', $transactionType->id)->exists()
+            || Customer::where('transaction_type_id', $transactionType->id)->exists();
+
+        if ($hasUsage) {
+            return back()->withErrors([
+                'service' => 'Layanan '.$transactionType->name.' tidak dapat dihapus karena sudah memiliki riwayat transaksi atau pelanggan. Silakan nonaktifkan layanan ini.',
+            ]);
+        }
+
+        $name = $transactionType->name;
+        $transactionType->delete();
+
+        return redirect()->route('admin.services')->with('success', 'Layanan '.$name.' berhasil dihapus!');
+    }
+
     /**
      * Validasi input form tambah/edit layanan.
      *

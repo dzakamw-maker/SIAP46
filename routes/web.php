@@ -47,6 +47,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/services', [AdminController::class, 'services'])->name('admin.services');
         Route::post('/services', [AdminController::class, 'storeService'])->name('admin.services.store');
         Route::put('/services/{transactionType}', [AdminController::class, 'updateService'])->name('admin.services.update');
+        Route::delete('/services/{transactionType}', [AdminController::class, 'destroyService'])->name('admin.services.destroy');
         Route::get('/customers', [AdminController::class, 'customers'])->name('admin.customers');
         Route::put('/customers/{customer}', [AdminController::class, 'updateCustomer'])->name('admin.customers.update');
         Route::delete('/customers/{customer}', [AdminController::class, 'destroyCustomer'])->name('admin.customers.destroy');

@@ -85,6 +85,7 @@ class AdminServiceAndEodVarianceTest extends TestCase
             'default_agent_fee' => 5000,
             'is_active' => true,
         ])->assertForbidden();
+        $this->actingAs($cashier)->delete(route('admin.services.destroy', $type->id))->assertForbidden();
     }
 
     public function test_admin_can_create_and_update_services_and_sync_to_home_and_cashier(): void
@@ -266,6 +267,42 @@ class AdminServiceAndEodVarianceTest extends TestCase
         $this->assertDatabaseMissing('transaction_types', [
             'name' => 'Layanan Invalid Fee',
         ]);
+    }
+
+    public function test_admin_can_delete_unused_service_and_cannot_delete_used_service(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_del_srv', 'Guru Pembimbing');
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_del_srv', 'Kasir Siswa');
+
+        // Layanan baru yang belum dipakai bisa dihapus
+        $unused = TransactionType::create([
+            'code' => 'layanan_tes_hapus',
+            'name' => 'Layanan Tes Hapus',
+            'default_admin_fee' => 3000,
+            'default_agent_fee' => 1500,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.services.destroy', $unused->id))
+            ->assertRedirect(route('admin.services'));
+
+        $this->assertDatabaseMissing('transaction_types', ['id' => $unused->id]);
+
+        // Layanan yang sudah punya transaksi tidak boleh dihapus
+        $used = TransactionType::where('code', 'setor_tunai_bni')->firstOrFail();
+        $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $used->id,
+            'customer_identifier' => '0123456789',
+            'customer_name' => 'Nasabah Setor',
+            'amount' => 100000,
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)
+            ->delete(route('admin.services.destroy', $used->id))
+            ->assertSessionHasErrors(['service']);
+
+        $this->assertDatabaseHas('transaction_types', ['id' => $used->id]);
     }
 
     public function test_cashier_transaction_records_agent_fee_and_dashboard_uses_agent_fee_for_net_profit(): void

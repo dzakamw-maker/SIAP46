@@ -138,13 +138,25 @@
                             @endif
                         </td>
                         <td class="px-4 py-3 text-center whitespace-nowrap">
-                            <button
-                                type="button"
-                                onclick='openServiceModal(@json($service->id), @json($service->name), @json((float) $service->default_admin_fee), @json((float) $service->default_agent_fee), @json($service->description ?? ""), @json((bool) $service->is_active), @json($isMaterai))'
-                                class="text-xs text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 dark:hover:bg-teal-500/25 border border-teal-200 dark:border-teal-500/30 px-3 py-1 rounded-md font-medium transition-colors cursor-pointer"
-                            >
-                                Edit Tarif
-                            </button>
+                            <div class="inline-flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    onclick='openServiceModal(@json($service->id), @json($service->name), @json((float) $service->default_admin_fee), @json((float) $service->default_agent_fee), @json($service->description ?? ""), @json((bool) $service->is_active), @json($isMaterai))'
+                                    class="text-xs text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 dark:hover:bg-teal-500/25 border border-teal-200 dark:border-teal-500/30 px-3 py-1 rounded-md font-medium transition-colors cursor-pointer"
+                                >
+                                    Edit Tarif
+                                </button>
+                                <form method="POST" action="{{ route('admin.services.destroy', $service) }}" onsubmit="return confirm('Yakin ingin menghapus layanan {{ addslashes($service->name) }}?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button
+                                        type="submit"
+                                        class="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:hover:bg-red-500/25 border border-red-200 dark:border-red-500/30 px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer"
+                                    >
+                                        Hapus
+                                    </button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                     @empty
