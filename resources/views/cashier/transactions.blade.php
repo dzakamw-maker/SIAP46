@@ -121,6 +121,8 @@
                         <th class="px-4 py-3 text-right">Nominal</th>
                         <th class="px-4 py-3 text-right">Biaya Admin</th>
                         <th class="px-4 py-3 text-right">Total</th>
+                        <th class="px-4 py-3 text-right">Dibayar</th>
+                        <th class="px-4 py-3 text-right">Kembalian</th>
                         <th class="px-4 py-3 text-center rounded-r-lg">Aksi</th>
                     </tr>
                 </thead>
@@ -138,6 +140,8 @@
                         <td class="px-4 py-3 text-right">Rp {{ number_format($trx->amount, 0, ',', '.') }}</td>
                         <td class="px-4 py-3 text-right">Rp {{ number_format($trx->admin_fee, 0, ',', '.') }}</td>
                         <td class="px-4 py-3 text-right font-bold text-gray-900 dark:text-white">Rp {{ number_format($trx->total_payment, 0, ',', '.') }}</td>
+                        <td class="px-4 py-3 text-right">{{ $trx->cash_received !== null ? 'Rp '.number_format($trx->cash_received, 0, ',', '.') : '-' }}</td>
+                        <td class="px-4 py-3 text-right">{{ $trx->change_amount !== null ? 'Rp '.number_format($trx->change_amount, 0, ',', '.') : '-' }}</td>
                         <td class="px-4 py-3 text-center">
                             <a href="{{ route('kasir.transactions.receipt', $trx->id) }}" class="inline-flex items-center gap-1.5 text-xs text-orange-600 dark:text-orange-400 hover:text-orange-800 dark:hover:text-orange-300 bg-orange-50 dark:bg-orange-500/10 hover:bg-orange-100 dark:hover:bg-orange-500/20 border border-orange-200 dark:border-orange-500/30 px-3 py-1 rounded-md font-medium transition-colors" title="Download Struk PDF">
                                 Struk PDF
@@ -146,7 +150,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="9" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">Belum ada data transaksi</td>
+                        <td colspan="11" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">Belum ada data transaksi</td>
                     </tr>
                     @endforelse
                 </tbody>

@@ -321,6 +321,7 @@ class CashierController extends Controller
             'is_default' => ['nullable', 'in:0,1,true,false'],
             'amount' => [$isMaterai ? 'nullable' : 'required', 'numeric', 'min:0'],
             'stamp_quantity' => ['nullable', 'integer', 'min:1'],
+            'cash_received' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:255'],
         ];
 
@@ -336,6 +337,8 @@ class CashierController extends Controller
             'stamp_quantity.required' => 'Jumlah pembelian materai wajib diisi.',
             'stamp_quantity.min' => 'Jumlah pembelian materai minimal 1 pcs.',
             'stamp_quantity.integer' => 'Jumlah pembelian materai harus berupa angka bulat.',
+            'cash_received.numeric' => 'Uang diterima harus berupa angka.',
+            'cash_received.min' => 'Uang diterima tidak boleh bernilai negatif.',
         ]);
 
         $type = $selectedType ?? TransactionType::findOrFail($validated['transaction_type_id']);
@@ -402,6 +405,18 @@ class CashierController extends Controller
         }
 
         $totalPayment = $amount + $adminFee;
+        $dueAmount = $type->isTarikTunai() ? $adminFee : $totalPayment;
+        $cashReceived = isset($validated['cash_received']) && $validated['cash_received'] !== ''
+            ? (float) $validated['cash_received']
+            : null;
+
+        if ($cashReceived !== null && $cashReceived < $dueAmount) {
+            return back()->withErrors([
+                'cash_received' => 'Uang diterima kurang dari tagihan (Rp '.number_format($dueAmount, 0, ',', '.').').',
+            ])->withInput();
+        }
+
+        $changeAmount = $cashReceived !== null ? max(0.0, $cashReceived - $dueAmount) : null;
         $txNumber = 1;
         $createdTransaction = null;
         $createdCustomer = null;
@@ -409,7 +424,7 @@ class CashierController extends Controller
 
         DB::transaction(function () use (
             $type, $isMaterai, $shouldBeDefault, $existingDefault, $customerName, $customerIdent,
-            $amount, $adminFee, $agentFee, $totalPayment, $validated,
+            $amount, $adminFee, $agentFee, $totalPayment, $cashReceived, $changeAmount, $validated,
             $quantityPurchased, $stampPrice, $stampsStock,
             &$txNumber, &$createdTransaction, &$createdCustomer, &$insufficientBniBalance
         ): void {
@@ -482,6 +497,8 @@ class CashierController extends Controller
                 'admin_fee' => $adminFee,
                 'agent_fee' => $agentFee,
                 'total_payment' => $totalPayment,
+                'cash_received' => $cashReceived,
+                'change_amount' => $changeAmount,
                 'bni_balance_after' => $bniBalanceAfter,
                 'cashier_id' => auth()->id(),
                 'notes' => $validated['notes'] ?? null,

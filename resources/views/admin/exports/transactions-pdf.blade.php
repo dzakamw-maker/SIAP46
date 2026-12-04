@@ -26,15 +26,17 @@
         <thead>
             <tr>
                 <th style="width: 5%;">No. Trx</th>
-                <th style="width: 8%;">Tanggal</th>
-                <th style="width: 15%;">Nasabah</th>
-                <th style="width: 12%;">ID / Rekening</th>
-                <th style="width: 12%;">Jenis Transaksi</th>
-                <th style="width: 10%;">Kasir</th>
-                <th class="text-right" style="width: 10%;">Nominal</th>
-                <th class="text-right" style="width: 8%;">Admin</th>
-                <th class="text-right" style="width: 10%;">Total Bayar</th>
-                <th class="text-right" style="width: 10%;">Saldo BNI</th>
+                <th style="width: 7%;">Tanggal</th>
+                <th style="width: 13%;">Nasabah</th>
+                <th style="width: 10%;">ID / Rekening</th>
+                <th style="width: 11%;">Jenis Transaksi</th>
+                <th style="width: 9%;">Kasir</th>
+                <th class="text-right" style="width: 9%;">Nominal</th>
+                <th class="text-right" style="width: 7%;">Admin</th>
+                <th class="text-right" style="width: 9%;">Total Bayar</th>
+                <th class="text-right" style="width: 7%;">Dibayar</th>
+                <th class="text-right" style="width: 6%;">Kembali</th>
+                <th class="text-right" style="width: 7%;">Saldo BNI</th>
             </tr>
         </thead>
         <tbody>
@@ -54,13 +56,15 @@
                     <td class="text-right">Rp {{ number_format((float) $trx->amount, 0, ',', '.') }}</td>
                     <td class="text-right">Rp {{ number_format((float) $trx->admin_fee, 0, ',', '.') }}</td>
                     <td class="text-right"><strong>Rp {{ number_format((float) $trx->total_payment, 0, ',', '.') }}</strong></td>
+                    <td class="text-right">{{ $trx->cash_received !== null ? 'Rp '.number_format((float) $trx->cash_received, 0, ',', '.') : '-' }}</td>
+                    <td class="text-right">{{ $trx->change_amount !== null ? 'Rp '.number_format((float) $trx->change_amount, 0, ',', '.') : '-' }}</td>
                     <td class="text-right">
                         {{ $trx->bni_balance_after !== null ? 'Rp '.number_format((float) $trx->bni_balance_after, 0, ',', '.') : '-' }}
                     </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="10" class="text-center">Tidak ada data transaksi yang sesuai dengan filter.</td>
+                    <td colspan="12" class="text-center">Tidak ada data transaksi yang sesuai dengan filter.</td>
                 </tr>
             @endforelse
         </tbody>
@@ -71,6 +75,8 @@
                     <td class="text-right">Rp {{ number_format($summary['total_amount'], 0, ',', '.') }}</td>
                     <td class="text-right">Rp {{ number_format($summary['total_admin_fee'], 0, ',', '.') }}</td>
                     <td class="text-right">Rp {{ number_format($summary['total_payment'], 0, ',', '.') }}</td>
+                    <td></td>
+                    <td></td>
                     <td></td>
                 </tr>
             </tfoot>

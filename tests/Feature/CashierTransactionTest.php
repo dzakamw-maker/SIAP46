@@ -1172,4 +1172,82 @@ class CashierTransactionTest extends TestCase
             ->get(route('kasir.transactions'))
             ->assertForbidden();
     }
+
+    public function test_cashier_can_record_cash_received_and_change_for_normal_and_tarik_tunai_transactions(): void
+    {
+        $cashier = $this->createCashierUser();
+        $normalType = TransactionType::firstOrCreate(
+            ['code' => 'setor_tunai_bni'],
+            ['name' => 'Setor Tunai BNI', 'default_admin_fee' => 3000, 'is_active' => true]
+        );
+        $tarikType = TransactionType::firstOrCreate(
+            ['code' => 'tarik_tunai_bni'],
+            ['name' => 'Tarik Tunai BNI', 'default_admin_fee' => 5000, 'is_active' => true]
+        );
+
+        $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $normalType->id,
+            'customer_identifier' => '0123456789',
+            'customer_name' => 'Nasabah Kembalian',
+            'amount' => 100000,
+            'cash_received' => 150000,
+        ])->assertRedirect(route('kasir.dashboard'));
+
+        $normalTx = Transaction::latest('id')->first();
+        $expectedNormalChange = 150000 - (100000 + (float) $normalType->default_admin_fee);
+        $this->assertEquals(150000, (float) $normalTx->cash_received);
+        $this->assertEquals($expectedNormalChange, (float) $normalTx->change_amount);
+
+        $this->actingAs($cashier)
+            ->get(route('kasir.transactions'))
+            ->assertOk()
+            ->assertSee('Rp 150.000')
+            ->assertSee('Rp '.number_format($expectedNormalChange, 0, ',', '.'));
+
+        $this->actingAs($cashier)
+            ->get(route('kasir.transactions.receipt', $normalTx->id))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+
+        $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $tarikType->id,
+            'customer_identifier' => '0987654321',
+            'customer_name' => 'Nasabah Tarik Tunai',
+            'amount' => 100000,
+            'cash_received' => 10000,
+        ])->assertRedirect(route('kasir.dashboard'));
+
+        $tarikTx = Transaction::latest('id')->first();
+        $expectedTarikChange = 10000 - (float) $tarikType->default_admin_fee;
+        $this->assertEquals(10000, (float) $tarikTx->cash_received);
+        $this->assertEquals($expectedTarikChange, (float) $tarikTx->change_amount);
+    }
+
+    public function test_cashier_transaction_allows_empty_cash_received_and_rejects_insufficient_cash(): void
+    {
+        $cashier = $this->createCashierUser();
+        $type = TransactionType::firstOrCreate(
+            ['code' => 'setor_tunai_bni'],
+            ['name' => 'Setor Tunai BNI', 'default_admin_fee' => 3000, 'is_active' => true]
+        );
+
+        $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '0123456789',
+            'customer_name' => 'Nasabah Tanpa Input Bayar',
+            'amount' => 100000,
+        ])->assertRedirect(route('kasir.dashboard'));
+
+        $tx = Transaction::latest('id')->first();
+        $this->assertNull($tx->cash_received);
+        $this->assertNull($tx->change_amount);
+
+        $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '0123456789',
+            'customer_name' => 'Nasabah Uang Kurang',
+            'amount' => 100000,
+            'cash_received' => 50000,
+        ])->assertSessionHasErrors('cash_received');
+    }
 }

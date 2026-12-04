@@ -23,6 +23,8 @@ class Transaction extends Model
             'admin_fee' => 'decimal:2',
             'agent_fee' => 'decimal:2',
             'total_payment' => 'decimal:2',
+            'cash_received' => 'decimal:2',
+            'change_amount' => 'decimal:2',
             'bni_balance_after' => 'decimal:2',
         ];
     }

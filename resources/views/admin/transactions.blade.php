@@ -149,6 +149,8 @@
                     <th class="px-4 py-3 text-right">Nominal</th>
                     <th class="px-4 py-3 text-right">Biaya Admin</th>
                     <th class="px-4 py-3 text-right">Total</th>
+                    <th class="px-4 py-3 text-right">Dibayar</th>
+                    <th class="px-4 py-3 text-right">Kembalian</th>
                     <th class="px-4 py-3 text-center rounded-r-lg">Aksi</th>
                 </tr>
             </thead>
@@ -166,6 +168,8 @@
                     <td class="px-4 py-3 text-right">Rp {{ number_format($trx->amount, 0, ',', '.') }}</td>
                     <td class="px-4 py-3 text-right">Rp {{ number_format($trx->admin_fee, 0, ',', '.') }}</td>
                     <td class="px-4 py-3 text-right font-bold text-gray-900 dark:text-white">Rp {{ number_format($trx->total_payment, 0, ',', '.') }}</td>
+                    <td class="px-4 py-3 text-right">{{ $trx->cash_received !== null ? 'Rp '.number_format($trx->cash_received, 0, ',', '.') : '-' }}</td>
+                    <td class="px-4 py-3 text-right">{{ $trx->change_amount !== null ? 'Rp '.number_format($trx->change_amount, 0, ',', '.') : '-' }}</td>
                     <td class="px-4 py-3 text-center">
                         <form method="POST" action="{{ route('admin.transactions.destroy', $trx->id) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus transaksi #{{ $trx->transaction_number }} ({{ $trx->customer->customer_name ?? 'Nasabah' }})? Data yang dihapus tidak dapat dikembalikan.')" class="inline">
                             @csrf
@@ -178,7 +182,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="9" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">Belum ada data transaksi</td>
+                    <td colspan="11" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">Belum ada data transaksi</td>
                 </tr>
                 @endforelse
             </tbody>

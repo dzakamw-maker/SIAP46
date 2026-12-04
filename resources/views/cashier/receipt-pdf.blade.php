@@ -162,6 +162,16 @@
                 <td class="label" style="color: #005e6a;">TOTAL BAYAR</td>
                 <td class="val">Rp {{ number_format((float) $transaction->total_payment, 0, ',', '.') }}</td>
             </tr>
+            @if($transaction->cash_received !== null)
+                <tr>
+                    <td class="label">Uang Dibayar</td>
+                    <td class="val">Rp {{ number_format((float) $transaction->cash_received, 0, ',', '.') }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Kembalian</td>
+                    <td class="val">Rp {{ number_format((float) ($transaction->change_amount ?? 0), 0, ',', '.') }}</td>
+                </tr>
+            @endif
         </table>
 
         @if(! empty($transaction->notes))

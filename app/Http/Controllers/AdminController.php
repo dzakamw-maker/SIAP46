@@ -168,6 +168,8 @@ class AdminController extends Controller
                 'Nominal',
                 'Biaya Admin',
                 'Total Bayar',
+                'Uang Dibayar',
+                'Kembalian',
                 'Saldo BNI Setelah',
                 'Catatan',
             ];
@@ -183,6 +185,8 @@ class AdminController extends Controller
                     (float) $trx->amount,
                     (float) $trx->admin_fee,
                     (float) $trx->total_payment,
+                    $trx->cash_received !== null ? (float) $trx->cash_received : null,
+                    $trx->change_amount !== null ? (float) $trx->change_amount : null,
                     $trx->bni_balance_after !== null ? (float) $trx->bni_balance_after : null,
                     $trx->notes ?? '-',
                 ];
@@ -199,6 +203,8 @@ class AdminController extends Controller
                 $totalAdminFee,
                 $totalPayment,
                 null,
+                null,
+                null,
                 '',
             ];
 
@@ -208,7 +214,7 @@ class AdminController extends Controller
                 $metadata,
                 $headers,
                 $rows,
-                [6, 7, 8, 9],
+                [6, 7, 8, 9, 10, 11],
                 [],
                 $totalRow,
             );

@@ -321,10 +321,11 @@
                         <div class="pt-3 border-t border-orange-200/70 dark:border-orange-500/20 grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                             <div>
                                 <div class="flex items-center justify-between mb-1">
-                                    <label for="cash_received" class="text-xs font-medium text-gray-700 dark:text-zinc-300">Uang Diterima (Rp) <span class="text-[11px] text-gray-400 font-normal">(Kalkulator Bantu)</span></label>
+                                    <label for="cash_received" class="text-xs font-medium text-gray-700 dark:text-zinc-300">Uang Diterima (Rp) <span class="text-[11px] text-gray-400 font-normal">(Opsional)</span></label>
                                     <button type="button" onclick="fillExactCash()" class="text-[11px] font-semibold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer">Uang Pas</button>
                                 </div>
-                                <input type="text" inputmode="numeric" data-thousand-format id="cash_received" placeholder="Contoh: 100.000" class="bg-white dark:bg-zinc-950/70 border border-orange-200 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2 font-mono">
+                                <input type="text" inputmode="numeric" data-thousand-format name="cash_received" id="cash_received" value="{{ old('cash_received') }}" placeholder="Contoh: 100.000" class="bg-white dark:bg-zinc-950/70 border border-orange-200 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2 font-mono @error('cash_received') border-red-500 @enderror">
+                                @error('cash_received') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                             </div>
                             <div class="bg-white/80 dark:bg-zinc-900/70 rounded-lg px-3.5 py-2 border border-orange-200/70 dark:border-zinc-700 flex items-center justify-between">
                                 <span id="changeLabel" class="text-xs font-medium text-gray-600 dark:text-zinc-300">Kembalian:</span>
