@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\DailyRecap;
 use App\Models\Role;
+use App\Models\Setting;
 use App\Models\StaffAttendance;
 use App\Models\TransactionType;
 use App\Models\User;
@@ -139,7 +140,7 @@ class CashierAttendanceTest extends TestCase
             'admin_fee' => 2500,
         ]);
 
-        $blockedTx->assertSessionHasErrors(['transaction_type_id' => 'Anda sudah melakukan presensi pulang hari ini. Transaksi baru tidak dapat diproses.']);
+        $blockedTx->assertSessionHasErrors(['transaction_type_id' => 'Shift Anda hari ini sudah selesai (presensi pulang). Akun dalam mode read-only.']);
         $this->assertDatabaseCount('transactions', 0);
 
         $blockedNoteEdit = $this->actingAs($cashier)->post(route('kasir.attendance.store'), [
@@ -220,5 +221,92 @@ class CashierAttendanceTest extends TestCase
         $after->assertSee('08:00 WIB');
         $after->assertSee('Shift Siang Lancar');
         $after->assertSee('Presensi Pulang');
+    }
+
+    public function test_active_cashier_quota_blocks_excess_check_in_until_someone_checks_out(): void
+    {
+        $this->travelTo('2026-12-01 08:00:00');
+        Setting::setValue(Setting::MAX_DAILY_CASHIERS, '3');
+
+        $cashier1 = $this->createCashierUser('kasir_q1');
+        $cashier2 = $this->createCashierUser('kasir_q2');
+        $cashier3 = $this->createCashierUser('kasir_q3');
+        $cashier4 = $this->createCashierUser('kasir_q4');
+
+        foreach ([$cashier1, $cashier2, $cashier3] as $cashier) {
+            $this->actingAs($cashier)
+                ->post(route('kasir.attendance.store'), ['student_note' => 'Masuk'])
+                ->assertRedirect(route('kasir.dashboard'));
+        }
+
+        // Kasir ke-4 tetap bisa login/buka dashboard, tapi melihat status kuota penuh & tidak bisa presensi masuk
+        $this->actingAs($cashier4)
+            ->get(route('kasir.dashboard'))
+            ->assertOk()
+            ->assertSee('Kuota Kasir Bertugas Saat Ini Penuh');
+
+        $this->actingAs($cashier4)
+            ->post(route('kasir.attendance.store'), ['student_note' => 'Ikut jaga'])
+            ->assertSessionHasErrors(['student_note']);
+
+        $this->assertDatabaseMissing('staff_attendances', [
+            'user_id' => $cashier4->id,
+        ]);
+
+        // Setelah kasir ke-1 presensi pulang, slot terbuka untuk kasir ke-4
+        $this->actingAs($cashier1)
+            ->post(route('kasir.attendance.checkout'))
+            ->assertRedirect(route('kasir.dashboard'));
+
+        $this->actingAs($cashier4)
+            ->post(route('kasir.attendance.store'), ['student_note' => 'Shift pengganti'])
+            ->assertRedirect(route('kasir.dashboard'));
+
+        $this->assertDatabaseHas('staff_attendances', [
+            'user_id' => $cashier4->id,
+        ]);
+    }
+
+    public function test_cashier_without_active_shift_is_read_only_except_receipt_and_password(): void
+    {
+        $this->travelTo('2026-12-01 08:00:00');
+        config(['app.enforce_shift_gates' => true]);
+
+        $readOnlyCashier = $this->createCashierUser('kasir_ro');
+
+        // Halaman GET tetap dapat diakses
+        $this->actingAs($readOnlyCashier)->get(route('kasir.dashboard'))->assertOk();
+        $this->actingAs($readOnlyCashier)->get(route('kasir.transactions'))->assertOk();
+        $this->actingAs($readOnlyCashier)->get(route('kasir.stamps'))->assertOk()->assertSee('Mode Read-Only');
+        $this->actingAs($readOnlyCashier)->get(route('kasir.eod'))->assertOk()->assertSee('Mode Read-Only');
+        $this->actingAs($readOnlyCashier)->get(route('kasir.password'))->assertOk();
+
+        // Ganti password tetap diizinkan
+        $this->actingAs($readOnlyCashier)->put(route('kasir.password.update'), [
+            'current_password' => 'secret123',
+            'password' => 'newsecret123',
+            'password_confirmation' => 'newsecret123',
+        ])->assertRedirect(route('kasir.password'));
+
+        // Semua aksi tulis operasional ditolak
+        $this->actingAs($readOnlyCashier)
+            ->post(route('kasir.opening-balance.store'), ['opening_bni_balance' => 1000000])
+            ->assertSessionHasErrors(['opening_bni_balance']);
+
+        $this->actingAs($readOnlyCashier)
+            ->post(route('kasir.stamps.store'), ['record_date' => '2026-12-01', 'quantity_purchased' => 5])
+            ->assertSessionHasErrors(['quantity_purchased']);
+
+        $this->actingAs($readOnlyCashier)
+            ->post(route('kasir.mutations.store'), ['type' => 'topup_bni', 'amount' => 50000])
+            ->assertSessionHasErrors(['amount']);
+
+        $this->actingAs($readOnlyCashier)
+            ->post(route('kasir.eod.store'), ['actual_bni_balance' => 0, 'actual_cash_amount' => 0, 'actual_stamp_count' => 0])
+            ->assertSessionHasErrors(['actual_bni_balance']);
+
+        $this->assertDatabaseCount('daily_recaps', 0);
+        $this->assertDatabaseCount('stamp_duty_records', 0);
+        $this->assertDatabaseCount('balance_mutations', 0);
     }
 }

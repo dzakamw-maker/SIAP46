@@ -91,12 +91,18 @@
             </p>
         </div>
     </div>
-    <button type="button" onclick="openOpeningBalanceModal()" class="inline-flex items-center justify-center px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors whitespace-nowrap cursor-pointer">
-        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-        </svg>
-        Buka Loket Sekarang
-    </button>
+    @if($hasActiveShift ?? false)
+        <button type="button" onclick="openOpeningBalanceModal()" class="inline-flex items-center justify-center px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors whitespace-nowrap cursor-pointer">
+            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+            </svg>
+            Buka Loket Sekarang
+        </button>
+    @else
+        <span class="inline-flex items-center justify-center px-4 py-2 bg-amber-200/70 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 text-xs font-semibold rounded-lg whitespace-nowrap cursor-not-allowed">
+            Mode Read-Only
+        </span>
+    @endif
 </div>
 @endif
 
@@ -156,22 +162,37 @@
     </div>
 </div>
 @else
+@php
+    $isCashierQuotaFull = ($activeCashiersCount ?? 0) >= ($maxDailyCashiers ?? 3);
+@endphp
 <!-- Banner Peringatan Wajib Presensi -->
-<div class="mb-6 p-4 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/25 text-blue-900 dark:text-blue-200 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+<div class="mb-6 p-4 rounded-xl {{ $isCashierQuotaFull ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/25 text-amber-900 dark:text-amber-200' : 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/25 text-blue-900 dark:text-blue-200' }} border text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
     <div class="flex items-start gap-3">
-        <svg class="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg class="w-5 h-5 {{ $isCashierQuotaFull ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400' }} shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
         <div>
-            <span class="font-bold text-blue-800 dark:text-blue-300">Presensi Shift Anda Belum Tercatat Hari Ini</span>
-            <p class="text-xs text-blue-700 dark:text-blue-200/80 mt-0.5">
-                Setiap kasir wajib mencatat presensi jam masuk sebelum dapat memproses transaksi.
+            <span class="font-bold {{ $isCashierQuotaFull ? 'text-amber-800 dark:text-amber-300' : 'text-blue-800 dark:text-blue-300' }}">
+                {{ $isCashierQuotaFull ? 'Kuota Kasir Bertugas Saat Ini Penuh' : 'Presensi Shift Anda Belum Tercatat Hari Ini' }}
+            </span>
+            <p class="text-xs {{ $isCashierQuotaFull ? 'text-amber-700 dark:text-amber-200/80' : 'text-blue-700 dark:text-blue-200/80' }} mt-0.5">
+                @if($isCashierQuotaFull)
+                    Kasir aktif saat ini: <strong>{{ $activeCashiersCount }}/{{ $maxDailyCashiers }} siswa</strong>. Tunggu salah satu kasir melakukan presensi pulang untuk dapat presensi masuk.
+                @else
+                    Setiap kasir wajib mencatat presensi jam masuk sebelum dapat memproses transaksi (kasir aktif: <strong>{{ $activeCashiersCount ?? 0 }}/{{ $maxDailyCashiers ?? 3 }} siswa</strong>).
+                @endif
             </p>
         </div>
     </div>
-    <button type="button" onclick="openAttendanceModal()" class="inline-flex items-center justify-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors whitespace-nowrap cursor-pointer">
-        Catat Presensi Sekarang
-    </button>
+    @if($isCashierQuotaFull)
+        <span class="inline-flex items-center justify-center px-4 py-2 bg-amber-200/70 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 text-xs font-semibold rounded-lg whitespace-nowrap cursor-not-allowed">
+            Kuota Penuh ({{ $activeCashiersCount }}/{{ $maxDailyCashiers }})
+        </span>
+    @else
+        <button type="button" onclick="openAttendanceModal()" class="inline-flex items-center justify-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors whitespace-nowrap cursor-pointer">
+            Catat Presensi Sekarang
+        </button>
+    @endif
 </div>
 @endif
 
@@ -345,12 +366,9 @@
                         <button type="button" disabled class="text-slate-400 dark:text-zinc-500 bg-slate-200 dark:bg-zinc-800 font-medium rounded-lg text-sm px-6 py-2.5 cursor-not-allowed">
                             Loket Terkunci (EOD Terverifikasi)
                         </button>
-                        @elseif(! $hasOpeningBalance)
-                        <button type="button" onclick="openOpeningBalanceModal()" class="text-white bg-amber-600 hover:bg-amber-700 focus:ring-4 focus:outline-none focus:ring-amber-300 font-medium rounded-lg text-sm px-6 py-2.5 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
-                            </svg>
-                            Buka Loket Dahulu
+                        @elseif(! $hasAttendance && ($isCashierQuotaFull ?? false))
+                        <button type="button" disabled class="text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-500/20 font-medium rounded-lg text-sm px-6 py-2.5 cursor-not-allowed">
+                            Kuota Kasir Penuh ({{ $activeCashiersCount }}/{{ $maxDailyCashiers }})
                         </button>
                         @elseif(! $hasAttendance)
                         <button type="button" onclick="openAttendanceModal()" class="text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-6 py-2.5 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
@@ -362,6 +380,13 @@
                         @elseif($hasCheckedOut ?? false)
                         <button type="button" disabled class="text-slate-400 dark:text-zinc-500 bg-slate-200 dark:bg-zinc-800 font-medium rounded-lg text-sm px-6 py-2.5 cursor-not-allowed">
                             Shift Selesai (Sudah Presensi Pulang)
+                        </button>
+                        @elseif(! $hasOpeningBalance)
+                        <button type="button" onclick="openOpeningBalanceModal()" class="text-white bg-amber-600 hover:bg-amber-700 focus:ring-4 focus:outline-none focus:ring-amber-300 font-medium rounded-lg text-sm px-6 py-2.5 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                            </svg>
+                            Buka Loket Dahulu
                         </button>
                         @else
                         <button type="submit" class="text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:outline-none focus:ring-orange-300 font-medium rounded-lg text-sm px-6 py-2.5 shadow-sm transition-all hover:scale-[1.01] cursor-pointer">
@@ -407,7 +432,7 @@
                     </div>
                 </div>
 
-                @if(! ($isTodayEodVerified ?? false))
+                @if(! ($isTodayEodVerified ?? false) && ($hasActiveShift ?? false))
                     <button type="button" onclick="openMutationModal()" class="mt-3 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/15 hover:bg-orange-100 dark:hover:bg-orange-500/25 border border-orange-200 dark:border-orange-500/30 rounded-lg transition-colors cursor-pointer">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
@@ -434,9 +459,15 @@
                 @endif
             @else
                 <p class="text-xs text-gray-500 dark:text-zinc-400 mb-3">Input saldo awal pembukaan loket terlebih dahulu untuk memantau saldo BNI dan kas laci secara real-time.</p>
-                <button type="button" onclick="openOpeningBalanceModal()" class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors cursor-pointer">
-                    Buka Loket Sekarang
-                </button>
+                @if($hasActiveShift ?? false)
+                    <button type="button" onclick="openOpeningBalanceModal()" class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors cursor-pointer">
+                        Buka Loket Sekarang
+                    </button>
+                @else
+                    <button type="button" disabled class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-400 dark:text-zinc-500 bg-slate-100 dark:bg-zinc-800 rounded-lg cursor-not-allowed">
+                        Mode Read-Only (Presensi Diperlukan)
+                    </button>
+                @endif
             @endif
         </div>
 
@@ -631,7 +662,7 @@
 </div>
 
 <!-- Modal Presensi Shift Kasir -->
-<div id="attendanceModal" class="fixed inset-0 z-50 flex items-center justify-center {{ ($hasOpeningBalance && ! $hasAttendance) ? '' : 'hidden' }} bg-black/50 dark:bg-black/75 backdrop-blur-xs transition-opacity p-4">
+<div id="attendanceModal" class="fixed inset-0 z-50 flex items-center justify-center {{ ($hasOpeningBalance && ! $hasAttendance && ! ($isCashierQuotaFull ?? false)) ? '' : 'hidden' }} bg-black/50 dark:bg-black/75 backdrop-blur-xs transition-opacity p-4">
     <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100 dark:border-zinc-800">
         <div class="px-6 py-5 bg-gradient-to-r from-blue-600 to-teal-600 text-white flex items-center justify-between">
             <div class="flex items-center gap-3">
@@ -1193,9 +1224,14 @@
         }
 
         const hasAttendance = {{ $hasAttendance ? 'true' : 'false' }};
+        const isCashierQuotaFull = {{ ($isCashierQuotaFull ?? false) ? 'true' : 'false' }};
         if (!hasAttendance) {
-            alert('Anda belum mengisi presensi shift hari ini! Silakan catat presensi terlebih dahulu.');
-            openAttendanceModal();
+            if (isCashierQuotaFull) {
+                alert('Kuota kasir yang sedang bertugas saat ini sudah penuh. Tunggu kasir lain presensi pulang.');
+            } else {
+                alert('Anda belum mengisi presensi shift hari ini! Silakan catat presensi terlebih dahulu.');
+                openAttendanceModal();
+            }
             event.preventDefault();
             return false;
         }
@@ -1300,11 +1336,11 @@
         }
     };
 
-    @if(! $hasOpeningBalance)
+    @if(! $hasOpeningBalance && ($hasActiveShift ?? false))
     document.addEventListener('DOMContentLoaded', function() {
         openOpeningBalanceModal();
     });
-    @elseif(! $hasAttendance)
+    @elseif(! $hasAttendance && ! ($isCashierQuotaFull ?? false))
     document.addEventListener('DOMContentLoaded', function() {
         openAttendanceModal();
     });

@@ -61,7 +61,10 @@ class AdminController extends Controller
 
         $maxCashiersCount = max(1, Setting::getInt(Setting::MAX_DAILY_CASHIERS, 3));
         $totalCashiersCount = $maxCashiersCount;
-        $presentCashiersCount = min($maxCashiersCount, StaffAttendance::whereDate('attendance_date', $today)->distinct('user_id')->count('user_id'));
+        $presentCashiersCount = StaffAttendance::whereDate('attendance_date', $today)
+            ->whereNull('checked_out_at')
+            ->distinct('user_id')
+            ->count('user_id');
 
         $recentTransactions = Transaction::with(['customer', 'transactionType'])
             ->latest('id')

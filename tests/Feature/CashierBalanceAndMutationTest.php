@@ -151,7 +151,7 @@ class CashierBalanceAndMutationTest extends TestCase
         $cashier = $this->createUserWithRole('Kasir', 'kasir_topup');
         $setorType = TransactionType::firstOrCreate(
             ['code' => 'setor_tunai_bni'],
-            ['name' => 'Setor Tunai BNI', 'default_admin_fee' => 2500, 'is_active' => true]
+            ['name' => 'Setor Tunai BNI', 'default_admin_fee' => 3000, 'is_active' => true]
         );
 
         DailyRecap::create([
@@ -182,8 +182,8 @@ class CashierBalanceAndMutationTest extends TestCase
             'customer_name' => 'Rani Kusuma',
             'customer_identifier' => '5544332211',
             'amount' => 600000,
-            'admin_fee' => 2500,
-            'cash_received' => 602500,
+            'admin_fee' => 3000,
+            'cash_received' => 603000,
             'is_default' => '0',
         ]);
 

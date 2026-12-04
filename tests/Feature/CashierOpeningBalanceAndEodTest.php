@@ -40,6 +40,11 @@ class CashierOpeningBalanceAndEodTest extends TestCase
     public function test_cashier_dashboard_shows_unopened_banner_when_no_opening_balance(): void
     {
         $cashier = $this->createCashierUser();
+        StaffAttendance::create([
+            'attendance_date' => today(),
+            'user_id' => $cashier->id,
+            'checked_in_at' => now(),
+        ]);
 
         $response = $this->actingAs($cashier)->get(route('kasir.dashboard'));
 
@@ -254,7 +259,7 @@ class CashierOpeningBalanceAndEodTest extends TestCase
             'opening_cash_balance' => 500000,
         ]);
 
-        // Proses 1 transaksi setor 1.000.000 (+ admin 2.500 -> BNI sistem 4.000.000, Kas sistem 1.502.500)
+        // Proses 1 transaksi setor 1.000.000 (+ admin 3.000 -> BNI sistem 4.000.000, Kas sistem 1.503.000)
         $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
             'transaction_type_id' => $type->id,
             'customer_identifier' => '0123456789',
@@ -262,7 +267,7 @@ class CashierOpeningBalanceAndEodTest extends TestCase
             'amount' => 1000000,
         ]);
 
-        // Kasir kirim EOD dengan selisih kurang kas Rp 5.000 (aktual 1.497.500)
+        // Kasir kirim EOD dengan selisih kurang kas Rp 5.500 (aktual 1.497.500)
         $this->actingAs($cashier)->post(route('kasir.eod.store'), [
             'actual_bni_balance' => 4000000,
             'actual_cash_amount' => 1497500,
@@ -272,19 +277,19 @@ class CashierOpeningBalanceAndEodTest extends TestCase
 
         $recap = DailyRecap::whereDate('recap_date', today())->first();
         $this->assertEquals(4000000, (float) $recap->system_bni_balance);
-        $this->assertEquals(1502500, (float) $recap->system_cash_amount);
+        $this->assertEquals(1503000, (float) $recap->system_cash_amount);
         $this->assertEquals(0, (int) $recap->system_stamp_count);
 
         // Sebelum diverifikasi guru, kasir masih boleh revisi EOD
         $this->actingAs($cashier)->post(route('kasir.eod.store'), [
             'actual_bni_balance' => 4000000,
-            'actual_cash_amount' => 1502500,
+            'actual_cash_amount' => 1503000,
             'actual_stamp_count' => 0,
             'notes' => 'Revisi uang laci ditemukan, klop',
         ])->assertRedirect(route('kasir.eod'));
 
         $recap->refresh();
-        $this->assertEquals(1502500, (float) $recap->cash_amount);
+        $this->assertEquals(1503000, (float) $recap->cash_amount);
 
         // Guru memverifikasi EOD
         $this->actingAs($admin)->post(route('admin.eod.verify', $recap->id), [
@@ -310,7 +315,7 @@ class CashierOpeningBalanceAndEodTest extends TestCase
             'actual_stamp_count' => 0,
         ]);
         $blockedEod->assertSessionHasErrors(['actual_bni_balance']);
-        $this->assertEquals(1502500, (float) $recap->fresh()->cash_amount);
+        $this->assertEquals(1503000, (float) $recap->fresh()->cash_amount);
     }
 
     public function test_submitting_eod_automatically_records_checkout_time_for_checked_in_cashier(): void

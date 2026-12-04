@@ -30,6 +30,18 @@
 </div>
 @endif
 
+@if(! ($hasActiveShift ?? false))
+<div class="mb-6 p-4 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-amber-900 dark:text-amber-200 text-sm flex items-start gap-3 shadow-sm">
+    <svg class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+    </svg>
+    <div>
+        <span class="font-semibold block">Mode Read-Only (Shift Tidak Aktif)</span>
+        <span class="text-xs text-amber-700 dark:text-amber-300">Anda belum mencatat presensi masuk atau sudah presensi pulang hari ini, sehingga tidak dapat menambah restock materai.</span>
+    </div>
+</div>
+@endif
+
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
     <!-- Form Restock Materai -->
     <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-200 dark:border-zinc-800 overflow-hidden">
@@ -41,23 +53,27 @@
                 @csrf
                 <div class="mb-4">
                     <label for="record_date" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Tanggal <span class="text-red-500">*</span></label>
-                    <input type="date" id="record_date" name="record_date" value="{{ old('record_date', date('Y-m-d')) }}" required class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5">
+                    <input type="date" id="record_date" name="record_date" value="{{ old('record_date', date('Y-m-d')) }}" required {{ ! ($hasActiveShift ?? false) ? 'disabled' : '' }} class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 disabled:opacity-60 disabled:cursor-not-allowed">
                 </div>
                 <div class="mb-4">
                     <label for="quantity_purchased" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Jumlah Materai Ditambahkan (pcs) <span class="text-red-500">*</span></label>
-                    <input type="text" inputmode="numeric" data-thousand-format id="quantity_purchased" name="quantity_purchased" value="{{ old('quantity_purchased') }}" required class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5" placeholder="Contoh: 50">
+                    <input type="text" inputmode="numeric" data-thousand-format id="quantity_purchased" name="quantity_purchased" value="{{ old('quantity_purchased') }}" required {{ ! ($hasActiveShift ?? false) ? 'disabled' : '' }} class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 disabled:opacity-60 disabled:cursor-not-allowed" placeholder="Contoh: 50">
                 </div>
                 <div class="mb-4">
                     <label for="amount" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Total Harga Beli (Rp)</label>
-                    <input type="text" inputmode="numeric" data-thousand-format id="amount" name="amount" value="{{ old('amount') }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5" placeholder="Contoh: 500.000">
+                    <input type="text" inputmode="numeric" data-thousand-format id="amount" name="amount" value="{{ old('amount') }}" {{ ! ($hasActiveShift ?? false) ? 'disabled' : '' }} class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 disabled:opacity-60 disabled:cursor-not-allowed" placeholder="Contoh: 500.000">
                     <span class="text-xs text-gray-400 dark:text-zinc-500 mt-1 block">Acuan harga modal saat ini: Rp {{ number_format($stampCostPrice ?? 10000, 0, ',', '.') }} / pcs</span>
                 </div>
                 <div class="mb-6">
                     <label for="notes" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Catatan Tambahan (Opsional)</label>
-                    <textarea id="notes" name="notes" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5" rows="2" placeholder="Contoh: Pembelian materai di Kantor Pos">{{ old('notes') }}</textarea>
+                    <textarea id="notes" name="notes" {{ ! ($hasActiveShift ?? false) ? 'disabled' : '' }} class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 disabled:opacity-60 disabled:cursor-not-allowed" rows="2" placeholder="Contoh: Pembelian materai di Kantor Pos">{{ old('notes') }}</textarea>
                 </div>
                 <div class="flex justify-end">
-                    <button type="submit" class="text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:outline-none focus:ring-orange-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center cursor-pointer transition-colors">Simpan Restock</button>
+                    @if($hasActiveShift ?? false)
+                        <button type="submit" class="text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:outline-none focus:ring-orange-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center cursor-pointer transition-colors">Simpan Restock</button>
+                    @else
+                        <button type="button" disabled class="text-slate-400 dark:text-zinc-500 bg-slate-200 dark:bg-zinc-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center cursor-not-allowed">Mode Read-Only</button>
+                    @endif
                 </div>
             </form>
         </div>

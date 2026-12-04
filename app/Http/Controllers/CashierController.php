@@ -46,6 +46,7 @@ class CashierController extends Controller
             ->first();
         $hasAttendance = $todayAttendance !== null;
         $hasCheckedOut = $todayAttendance?->hasCheckedOut() ?? false;
+        $hasActiveShift = $hasAttendance && ! $hasCheckedOut;
         $isTodayEodVerified = $openingBalance !== null && $openingBalance->verified_by !== null;
         $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
         $liveBalances = DailyRecap::calculateSystemBalancesForDate(today(), $openingBalance);
@@ -56,6 +57,10 @@ class CashierController extends Controller
             ->latest('id')
             ->get();
         $mutationTypes = BalanceMutation::TYPES;
+        $maxDailyCashiers = max(1, Setting::getInt(Setting::MAX_DAILY_CASHIERS, 3));
+        $activeCashiersCount = StaffAttendance::whereDate('attendance_date', today())
+            ->whereNull('checked_out_at')
+            ->count();
 
         return view('cashier.dashboard', compact(
             'types',
@@ -67,12 +72,15 @@ class CashierController extends Controller
             'todayAttendance',
             'hasAttendance',
             'hasCheckedOut',
+            'hasActiveShift',
             'isTodayEodVerified',
             'stampSellingPrice',
             'liveBniBalance',
             'liveCashBalance',
             'todayMutations',
-            'mutationTypes'
+            'mutationTypes',
+            'maxDailyCashiers',
+            'activeCashiersCount'
         ));
     }
 
@@ -146,6 +154,10 @@ class CashierController extends Controller
 
     public function storeOpeningBalance(Request $request): RedirectResponse
     {
+        if ($blocked = $this->guardActiveShift('opening_bni_balance')) {
+            return $blocked;
+        }
+
         if (DailyRecap::isLockedForDate(today())) {
             return back()->withErrors([
                 'opening_bni_balance' => 'Loket hari ini sudah ditutup dan diverifikasi Guru. Saldo awal tidak dapat diubah.',
@@ -210,16 +222,39 @@ class CashierController extends Controller
         $note = $rawNote !== '' ? $rawNote : null;
         $isFirstCheckIn = $existing === null;
 
-        $attendance = StaffAttendance::updateOrCreate(
-            [
-                'attendance_date' => today(),
-                'user_id' => auth()->id(),
-            ],
-            [
-                'checked_in_at' => $existing?->checked_in_at ?? now(),
-                'student_note' => $note,
-            ]
-        );
+        $quotaError = null;
+        $attendance = DB::transaction(function () use ($existing, $isFirstCheckIn, $note, &$quotaError): ?StaffAttendance {
+            if ($isFirstCheckIn) {
+                $maxDailyCashiers = max(1, Setting::getInt(Setting::MAX_DAILY_CASHIERS, 3));
+                $activeCashiersCount = StaffAttendance::whereDate('attendance_date', today())
+                    ->whereNull('checked_out_at')
+                    ->lockForUpdate()
+                    ->count();
+
+                if ($activeCashiersCount >= $maxDailyCashiers) {
+                    $quotaError = "Kuota kasir yang sedang bertugas saat ini sudah penuh ({$activeCashiersCount}/{$maxDailyCashiers} siswa). Tunggu kasir lain presensi pulang atau hubungi Guru Pembimbing.";
+
+                    return null;
+                }
+            }
+
+            return StaffAttendance::updateOrCreate(
+                [
+                    'attendance_date' => today(),
+                    'user_id' => auth()->id(),
+                ],
+                [
+                    'checked_in_at' => $existing?->checked_in_at ?? now(),
+                    'student_note' => $note,
+                ]
+            );
+        });
+
+        if ($quotaError !== null || ! $attendance) {
+            return back()->withErrors([
+                'student_note' => $quotaError ?? 'Kuota kasir aktif saat ini sudah penuh.',
+            ]);
+        }
 
         $message = $isFirstCheckIn
             ? 'Presensi masuk berhasil dicatat pada pukul '.$attendance->formattedCheckInTime().'!'
@@ -288,20 +323,8 @@ class CashierController extends Controller
             ])->withInput();
         }
 
-        $todayAttendance = StaffAttendance::whereDate('attendance_date', today())
-            ->where('user_id', auth()->id())
-            ->first();
-
-        if ($enforceGates && ! $todayAttendance) {
-            return back()->withErrors([
-                'transaction_type_id' => 'Anda belum mengisi presensi hari ini! Harap catat kehadiran shift terlebih dahulu sebelum memproses transaksi.',
-            ])->withInput();
-        }
-
-        if ($enforceGates && $todayAttendance?->hasCheckedOut()) {
-            return back()->withErrors([
-                'transaction_type_id' => 'Anda sudah melakukan presensi pulang hari ini. Transaksi baru tidak dapat diproses.',
-            ])->withInput();
+        if ($enforceGates && ($blocked = $this->guardActiveShift('transaction_type_id'))) {
+            return $blocked->withInput();
         }
 
         $selectedType = TransactionType::find($request->input('transaction_type_id'));
@@ -588,11 +611,17 @@ class CashierController extends Controller
             ->take(10)
             ->get();
 
-        return view('cashier.stamps', compact('stampsStock', 'recentRestocks', 'stampCostPrice'));
+        $hasActiveShift = $this->hasActiveShiftToday();
+
+        return view('cashier.stamps', compact('stampsStock', 'recentRestocks', 'stampCostPrice', 'hasActiveShift'));
     }
 
     public function storeStamp(Request $request): RedirectResponse
     {
+        if ($blocked = $this->guardActiveShift('quantity_purchased')) {
+            return $blocked->withInput();
+        }
+
         $validated = $request->validate([
             'record_date' => ['required', 'date'],
             'quantity_purchased' => ['required', 'integer', 'min:1'],
@@ -641,6 +670,7 @@ class CashierController extends Controller
         $cashInSystem = $systemBalances['system_cash_amount'];
         $stampsStock = $systemBalances['system_stamp_count'];
         $stampCostPrice = Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
+        $hasActiveShift = $this->hasActiveShiftToday();
 
         return view('cashier.eod', compact(
             'recap',
@@ -648,12 +678,17 @@ class CashierController extends Controller
             'bniBalanceSystem',
             'cashInSystem',
             'stampsStock',
-            'stampCostPrice'
+            'stampCostPrice',
+            'hasActiveShift'
         ));
     }
 
     public function storeEod(Request $request): RedirectResponse
     {
+        if ($blocked = $this->guardActiveShift('actual_bni_balance')) {
+            return $blocked->withInput();
+        }
+
         if (DailyRecap::isLockedForDate(today())) {
             return back()->withErrors([
                 'actual_bni_balance' => 'Laporan EOD hari ini sudah diverifikasi oleh Guru dan terkunci permanen.',
@@ -740,6 +775,10 @@ class CashierController extends Controller
 
     public function storeMutation(Request $request): RedirectResponse
     {
+        if ($blocked = $this->guardActiveShift('amount')) {
+            return $blocked->withInput();
+        }
+
         if (DailyRecap::isLockedForDate(today())) {
             return back()->withErrors([
                 'amount' => 'Loket hari ini sudah ditutup dan diverifikasi Guru. Mutasi modal baru tidak dapat dicatat.',
@@ -857,5 +896,42 @@ class CashierController extends Controller
                 'is_active' => true,
             ]
         );
+    }
+
+    private function todayUserAttendance(): ?StaffAttendance
+    {
+        return StaffAttendance::whereDate('attendance_date', today())
+            ->where('user_id', auth()->id())
+            ->first();
+    }
+
+    private function hasActiveShiftToday(): bool
+    {
+        $attendance = $this->todayUserAttendance();
+
+        return $attendance !== null && ! $attendance->hasCheckedOut();
+    }
+
+    private function guardActiveShift(string $errorKey = 'attendance'): ?RedirectResponse
+    {
+        $enforceGates = ! app()->runningUnitTests() || config('app.enforce_shift_gates', false);
+        if (! $enforceGates) {
+            return null;
+        }
+
+        $attendance = $this->todayUserAttendance();
+        if (! $attendance) {
+            return back()->withErrors([
+                $errorKey => 'Akun Anda dalam mode read-only karena belum mencatat presensi masuk hari ini.',
+            ]);
+        }
+
+        if ($attendance->hasCheckedOut()) {
+            return back()->withErrors([
+                $errorKey => 'Shift Anda hari ini sudah selesai (presensi pulang). Akun dalam mode read-only.',
+            ]);
+        }
+
+        return null;
     }
 }
