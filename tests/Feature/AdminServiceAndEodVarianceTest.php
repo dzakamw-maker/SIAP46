@@ -34,6 +34,39 @@ class AdminServiceAndEodVarianceTest extends TestCase
         ]);
     }
 
+    public function test_standard_services_use_expected_default_admin_fee_and_agent_fee(): void
+    {
+        $this->assertDatabaseHas('transaction_types', [
+            'code' => 'setor_tunai_bni',
+            'default_admin_fee' => 3000,
+            'default_agent_fee' => 1500,
+        ]);
+
+        $this->assertDatabaseHas('transaction_types', [
+            'code' => 'setor_tunai_antar_bank',
+            'default_admin_fee' => 9000,
+            'default_agent_fee' => 4500,
+        ]);
+
+        $this->assertDatabaseHas('transaction_types', [
+            'code' => 'pulsa_indosat',
+            'default_admin_fee' => 3000,
+            'default_agent_fee' => 1500,
+        ]);
+
+        $this->assertDatabaseHas('transaction_types', [
+            'code' => 'materai',
+            'default_admin_fee' => 0,
+            'default_agent_fee' => 0,
+        ]);
+
+        $this->assertDatabaseHas('transaction_types', [
+            'code' => 'bayar_spp',
+            'default_admin_fee' => 3000,
+            'default_agent_fee' => 1500,
+        ]);
+    }
+
     public function test_cashier_cannot_access_admin_services_endpoints(): void
     {
         $cashier = $this->createUserWithRole('Kasir', 'kasir_srv_403', 'Kasir Siswa');
@@ -43,11 +76,13 @@ class AdminServiceAndEodVarianceTest extends TestCase
         $this->actingAs($cashier)->post(route('admin.services.store'), [
             'name' => 'Layanan Baru',
             'default_admin_fee' => 2500,
+            'default_agent_fee' => 1500,
             'is_active' => true,
         ])->assertForbidden();
         $this->actingAs($cashier)->put(route('admin.services.update', $type->id), [
             'name' => 'Setor Tunai BNI',
             'default_admin_fee' => 9999,
+            'default_agent_fee' => 5000,
             'is_active' => true,
         ])->assertForbidden();
     }
@@ -61,6 +96,7 @@ class AdminServiceAndEodVarianceTest extends TestCase
         $this->actingAs($admin)->post(route('admin.services.store'), [
             'name' => 'TOPUP- OVO',
             'default_admin_fee' => 3500,
+            'default_agent_fee' => 2000,
             'description' => 'Top up saldo OVO pakai nomor HP.',
             'is_active' => '1',
         ])->assertRedirect(route('admin.services'));
@@ -69,14 +105,16 @@ class AdminServiceAndEodVarianceTest extends TestCase
             'code' => 'topup_ovo',
             'name' => 'TOPUP- OVO',
             'default_admin_fee' => 3500,
+            'default_agent_fee' => 2000,
             'is_active' => true,
         ]);
 
-        // Admin mengubah tarif Setor Tunai BNI menjadi Rp 4.000
+        // Admin mengubah tarif Setor Tunai BNI menjadi Rp 4.000 dengan Fee Rp 2.500
         $setor = TransactionType::where('code', 'setor_tunai_bni')->firstOrFail();
         $this->actingAs($admin)->put(route('admin.services.update', $setor->id), [
             'name' => 'Setor Tunai BNI',
             'default_admin_fee' => 4000,
+            'default_agent_fee' => 2500,
             'description' => 'Setoran rekening BNI terbaru.',
             'is_active' => '1',
         ])->assertRedirect(route('admin.services'));
@@ -86,6 +124,7 @@ class AdminServiceAndEodVarianceTest extends TestCase
         $this->actingAs($admin)->put(route('admin.services.update', $pdam->id), [
             'name' => 'PDAM',
             'default_admin_fee' => 2500,
+            'default_agent_fee' => 2500,
             'is_active' => '0',
         ])->assertRedirect(route('admin.services'));
 
@@ -211,5 +250,55 @@ class AdminServiceAndEodVarianceTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame($admin->id, $openRecap->fresh()->verified_by);
+    }
+
+    public function test_admin_cannot_set_agent_fee_higher_than_admin_fee(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_fee_val', 'Guru Pembimbing');
+
+        $this->actingAs($admin)->post(route('admin.services.store'), [
+            'name' => 'Layanan Invalid Fee',
+            'default_admin_fee' => 3000,
+            'default_agent_fee' => 4000,
+            'is_active' => '1',
+        ])->assertSessionHasErrors(['default_agent_fee']);
+
+        $this->assertDatabaseMissing('transaction_types', [
+            'name' => 'Layanan Invalid Fee',
+        ]);
+    }
+
+    public function test_cashier_transaction_records_agent_fee_and_dashboard_uses_agent_fee_for_net_profit(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_profit', 'Guru Pembimbing');
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_profit', 'Kasir Siswa');
+
+        $service = TransactionType::where('code', 'tarik_tunai')->firstOrFail();
+        $this->actingAs($admin)->put(route('admin.services.update', $service->id), [
+            'name' => $service->name,
+            'default_admin_fee' => 5000,
+            'default_agent_fee' => 2000,
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.services'));
+
+        $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $service->id,
+            'customer_identifier' => '987654321',
+            'customer_name' => 'Nasabah Tarik',
+            'amount' => 200000,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('transactions', [
+            'transaction_type_id' => $service->id,
+            'admin_fee' => 5000,
+            'agent_fee' => 2000,
+            'total_payment' => 205000,
+        ]);
+
+        $dashboard = $this->actingAs($admin)->get(route('admin.dashboard'));
+        $dashboard->assertOk();
+        $dashboard->assertViewHas('todayAdminFee', 5000.0);
+        $dashboard->assertViewHas('todayAgentFee', 2000.0);
+        $dashboard->assertViewHas('todayNetProfit', 2000.0);
     }
 }

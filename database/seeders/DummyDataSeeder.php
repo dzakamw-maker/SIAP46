@@ -295,7 +295,8 @@ class DummyDataSeeder extends Seeder
                 ['code' => $code],
                 [
                     'name' => $name,
-                    'default_admin_fee' => TransactionType::defaultFeeForCode($code),
+                    'default_admin_fee' => TransactionType::defaultAdminFeeForCode($code),
+                    'default_agent_fee' => TransactionType::defaultAgentFeeForCode($code),
                     'is_active' => true,
                 ]
             );

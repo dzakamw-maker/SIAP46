@@ -21,6 +21,7 @@ class Transaction extends Model
             'transaction_date' => 'date',
             'amount' => 'decimal:2',
             'admin_fee' => 'decimal:2',
+            'agent_fee' => 'decimal:2',
             'total_payment' => 'decimal:2',
             'bni_balance_after' => 'decimal:2',
         ];

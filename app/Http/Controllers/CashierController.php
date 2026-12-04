@@ -360,9 +360,11 @@ class CashierController extends Controller
                 ? (float) $validated['amount']
                 : (float) ($quantityPurchased * $stampPrice);
             $adminFee = 0.0;
+            $agentFee = 0.0;
         } else {
             $amount = (float) $validated['amount'];
             $adminFee = (float) ($type->default_admin_fee ?? 0);
+            $agentFee = (float) ($type->default_agent_fee ?? 0);
         }
 
         $customerName = trim($validated['customer_name']);
@@ -407,7 +409,7 @@ class CashierController extends Controller
 
         DB::transaction(function () use (
             $type, $isMaterai, $shouldBeDefault, $existingDefault, $customerName, $customerIdent,
-            $amount, $adminFee, $totalPayment, $validated,
+            $amount, $adminFee, $agentFee, $totalPayment, $validated,
             $quantityPurchased, $stampPrice, $stampsStock,
             &$txNumber, &$createdTransaction, &$createdCustomer, &$insufficientBniBalance
         ): void {
@@ -478,6 +480,7 @@ class CashierController extends Controller
                 'customer_id' => $createdCustomer->id,
                 'amount' => $amount,
                 'admin_fee' => $adminFee,
+                'agent_fee' => $agentFee,
                 'total_payment' => $totalPayment,
                 'bni_balance_after' => $bniBalanceAfter,
                 'cashier_id' => auth()->id(),
@@ -832,7 +835,8 @@ class CashierController extends Controller
             ['code' => 'bayar_spp'],
             [
                 'name' => 'Bayar SPP',
-                'default_admin_fee' => TransactionType::defaultFeeForCode('bayar_spp'),
+                'default_admin_fee' => TransactionType::defaultAdminFeeForCode('bayar_spp'),
+                'default_agent_fee' => TransactionType::defaultAgentFeeForCode('bayar_spp'),
                 'is_active' => true,
             ]
         );

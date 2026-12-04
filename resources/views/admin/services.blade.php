@@ -37,7 +37,7 @@
             </a>
         </div>
 
-        <form method="POST" action="{{ route('admin.services.store') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+        <form method="POST" action="{{ route('admin.services.store') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
             @csrf
             <div class="lg:col-span-2">
                 <label for="new_service_name" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Nama Layanan <span class="text-red-500">*</span></label>
@@ -45,7 +45,11 @@
             </div>
             <div>
                 <label for="new_service_fee" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Tarif Admin (Rp) <span class="text-red-500">*</span></label>
-                <input type="text" inputmode="numeric" data-thousand-format name="default_admin_fee" id="new_service_fee" value="{{ old('default_admin_fee', 2500) }}" required class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 font-mono">
+                <input type="text" inputmode="numeric" data-thousand-format name="default_admin_fee" id="new_service_fee" value="{{ old('default_admin_fee', $defaultAdminFee) }}" required class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 font-mono">
+            </div>
+            <div>
+                <label for="new_service_agent_fee" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Fee (Rp) <span class="text-red-500">*</span></label>
+                <input type="text" inputmode="numeric" data-thousand-format name="default_agent_fee" id="new_service_agent_fee" value="{{ old('default_agent_fee', $defaultAgentFee) }}" required class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 font-mono">
             </div>
             <div>
                 <label for="new_service_status" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Status</label>
@@ -59,7 +63,7 @@
                     + Tambah Layanan
                 </button>
             </div>
-            <div class="sm:col-span-2 lg:col-span-5">
+            <div class="sm:col-span-2 lg:col-span-6">
                 <label for="new_service_desc" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Keterangan / Petunjuk Singkat <span class="text-gray-400 font-normal">(Opsional, tampil di simulasi publik)</span></label>
                 <input type="text" name="description" id="new_service_desc" value="{{ old('description') }}" maxlength="255" placeholder="Contoh: Sebutkan nomor HP akun e-wallet yang terdaftar." class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5">
             </div>
@@ -86,7 +90,8 @@
                     <tr>
                         <th class="px-4 py-3 rounded-l-lg">Nama Layanan</th>
                         <th class="px-4 py-3">Kode</th>
-                        <th class="px-4 py-3 text-right">Tarif Admin Default</th>
+                        <th class="px-4 py-3 text-right">Tarif Admin</th>
+                        <th class="px-4 py-3 text-right">Fee</th>
                         <th class="px-4 py-3">Keterangan</th>
                         <th class="px-4 py-3 text-center">Status</th>
                         <th class="px-4 py-3 text-center rounded-r-lg">Aksi</th>
@@ -111,6 +116,13 @@
                                 Rp {{ number_format((float) $service->default_admin_fee, 0, ',', '.') }}
                             @endif
                         </td>
+                        <td class="px-4 py-3 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                            @if($isMaterai)
+                                <span class="text-xs font-normal text-gray-500 dark:text-zinc-400">Rp 0</span>
+                            @else
+                                Rp {{ number_format((float) $service->default_agent_fee, 0, ',', '.') }}
+                            @endif
+                        </td>
                         <td class="px-4 py-3 text-xs text-gray-600 dark:text-zinc-300 max-w-xs truncate" title="{{ $service->description }}">
                             {{ $service->description ?: '-' }}
                         </td>
@@ -128,7 +140,7 @@
                         <td class="px-4 py-3 text-center whitespace-nowrap">
                             <button
                                 type="button"
-                                onclick='openServiceModal(@json($service->id), @json($service->name), @json((float) $service->default_admin_fee), @json($service->description ?? ""), @json((bool) $service->is_active), @json($isMaterai))'
+                                onclick='openServiceModal(@json($service->id), @json($service->name), @json((float) $service->default_admin_fee), @json((float) $service->default_agent_fee), @json($service->description ?? ""), @json((bool) $service->is_active), @json($isMaterai))'
                                 class="text-xs text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 dark:hover:bg-teal-500/25 border border-teal-200 dark:border-teal-500/30 px-3 py-1 rounded-md font-medium transition-colors cursor-pointer"
                             >
                                 Edit Tarif
@@ -137,7 +149,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">Belum ada jenis layanan terdaftar.</td>
+                        <td colspan="7" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">Belum ada jenis layanan terdaftar.</td>
                     </tr>
                     @endforelse
                 </tbody>
@@ -164,13 +176,19 @@
                     <input type="text" name="name" id="edit_service_name" required class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5">
                 </div>
 
-                <div>
-                    <label for="edit_service_fee" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Tarif Admin Default (Rp) <span class="text-red-500">*</span></label>
-                    <input type="text" inputmode="numeric" data-thousand-format name="default_admin_fee" id="edit_service_fee" required class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 font-mono">
-                    <p id="edit_materai_note" class="hidden text-[11px] text-amber-600 dark:text-amber-400 mt-1">
-                        Khusus layanan Materai, biaya admin selalu Rp 0 dan harga jual mengikuti pengaturan Harga Materai di menu EOD.
-                    </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="edit_service_fee" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Tarif Admin (Rp) <span class="text-red-500">*</span></label>
+                        <input type="text" inputmode="numeric" data-thousand-format name="default_admin_fee" id="edit_service_fee" required class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 font-mono">
+                    </div>
+                    <div>
+                        <label for="edit_service_agent_fee" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Fee (Rp) <span class="text-red-500">*</span></label>
+                        <input type="text" inputmode="numeric" data-thousand-format name="default_agent_fee" id="edit_service_agent_fee" required class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 font-mono">
+                    </div>
                 </div>
+                <p id="edit_materai_note" class="hidden text-[11px] text-amber-600 dark:text-amber-400 -mt-2">
+                    Khusus layanan Materai, biaya admin dan fee selalu Rp 0; harga jual mengikuti pengaturan Harga Materai di menu EOD.
+                </p>
 
                 <div>
                     <label for="edit_service_desc" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Keterangan / Petunjuk Singkat</label>
@@ -199,15 +217,20 @@
 </div>
 
 <script>
-    function openServiceModal(id, name, fee, desc, isActive, isMaterai) {
+    function openServiceModal(id, name, fee, agentFee, desc, isActive, isMaterai) {
         const feeInput = document.getElementById('edit_service_fee');
+        const agentFeeInput = document.getElementById('edit_service_agent_fee');
         const materaiNote = document.getElementById('edit_materai_note');
 
         document.getElementById('edit_service_name').value = name;
         feeInput.value = isMaterai ? '0' : window.formatThousand(fee);
-        feeInput.readOnly = Boolean(isMaterai);
-        feeInput.classList.toggle('bg-gray-100', Boolean(isMaterai));
-        feeInput.classList.toggle('dark:bg-zinc-800', Boolean(isMaterai));
+        agentFeeInput.value = isMaterai ? '0' : window.formatThousand(agentFee);
+
+        [feeInput, agentFeeInput].forEach((input) => {
+            input.readOnly = Boolean(isMaterai);
+            input.classList.toggle('bg-gray-100', Boolean(isMaterai));
+            input.classList.toggle('dark:bg-zinc-800', Boolean(isMaterai));
+        });
         materaiNote.classList.toggle('hidden', !isMaterai);
 
         document.getElementById('edit_service_desc').value = desc || '';

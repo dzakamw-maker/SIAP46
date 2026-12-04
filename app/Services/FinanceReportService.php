@@ -18,6 +18,7 @@ class FinanceReportService
      *     total_transactions: int,
      *     total_amount: float,
      *     total_admin_fee: float,
+     *     total_agent_fee: float,
      *     total_payment: float,
      *     materai_transactions: int,
      *     materai_qty_sold: int,
@@ -39,6 +40,7 @@ class FinanceReportService
         $totalTransactions = $transactions->count();
         $totalAmount = round((float) $transactions->sum('amount'), 2);
         $totalAdminFee = round((float) $transactions->sum('admin_fee'), 2);
+        $totalAgentFee = round((float) $transactions->sum('agent_fee'), 2);
         $totalPayment = round((float) $transactions->sum('total_payment'), 2);
 
         $materaiTransactions = $transactions->filter(
@@ -58,12 +60,13 @@ class FinanceReportService
 
         $materaiCogs = round($materaiQtySold * $stampCostPrice, 2);
         $materaiProfit = round($materaiRevenue - $materaiCogs, 2);
-        $netProfit = round($totalAdminFee + $materaiProfit, 2);
+        $netProfit = round($totalAgentFee + $materaiProfit, 2);
 
         return [
             'total_transactions' => $totalTransactions,
             'total_amount' => $totalAmount,
             'total_admin_fee' => $totalAdminFee,
+            'total_agent_fee' => $totalAgentFee,
             'total_payment' => $totalPayment,
             'materai_transactions' => $materaiTransactions->count(),
             'materai_qty_sold' => $materaiQtySold,
@@ -88,6 +91,7 @@ class FinanceReportService
      *     transactions_count: int,
      *     total_amount: float,
      *     total_admin_fee: float,
+     *     total_agent_fee: float,
      *     total_payment: float,
      *     profit: float,
      *     share_pct: float
@@ -125,15 +129,16 @@ class FinanceReportService
                 $txCount = $items->count();
                 $amountSum = round((float) $items->sum('amount'), 2);
                 $adminFeeSum = round((float) $items->sum('admin_fee'), 2);
+                $agentFeeSum = round((float) $items->sum('agent_fee'), 2);
                 $paymentSum = round((float) $items->sum('total_payment'), 2);
 
                 if ($isMaterai) {
                     $qtySold = ($materaiGroupsCount === 1 && $stampSales->isNotEmpty())
                         ? (int) $stampSales->sum('quantity_sold')
                         : (int) round($amountSum / $stampSellingPrice);
-                    $profit = round($adminFeeSum + ($amountSum - ($qtySold * $stampCostPrice)), 2);
+                    $profit = round($agentFeeSum + ($amountSum - ($qtySold * $stampCostPrice)), 2);
                 } else {
-                    $profit = $adminFeeSum;
+                    $profit = $agentFeeSum;
                 }
 
                 return [
@@ -144,6 +149,7 @@ class FinanceReportService
                     'transactions_count' => $txCount,
                     'total_amount' => $amountSum,
                     'total_admin_fee' => $adminFeeSum,
+                    'total_agent_fee' => $agentFeeSum,
                     'total_payment' => $paymentSum,
                     'profit' => $profit,
                     'share_pct' => round(($txCount / $totalTransactions) * 100, 1),
@@ -170,6 +176,7 @@ class FinanceReportService
      *     transactions_count: int,
      *     total_amount: float,
      *     total_admin_fee: float,
+     *     total_agent_fee: float,
      *     total_payment: float,
      *     profit: float,
      *     share_pct: float
@@ -189,6 +196,7 @@ class FinanceReportService
      *     transactions_count: int,
      *     total_amount: float,
      *     admin_fee: float,
+     *     agent_fee: float,
      *     materai_profit: float,
      *     net_profit: float
      * }>
@@ -219,6 +227,7 @@ class FinanceReportService
             $dayStampSales = $stampSalesByDate->get($dateKey, collect());
 
             $adminFee = round((float) $dayTxs->sum('admin_fee'), 2);
+            $agentFee = round((float) $dayTxs->sum('agent_fee'), 2);
             if ($dayStampSales->isNotEmpty()) {
                 $qtySold = (int) $dayStampSales->sum('quantity_sold');
                 $materaiRevenue = (float) $dayStampSales->sum('amount');
@@ -237,8 +246,9 @@ class FinanceReportService
                 'transactions_count' => $dayTxs->count(),
                 'total_amount' => round((float) $dayTxs->sum('amount'), 2),
                 'admin_fee' => $adminFee,
+                'agent_fee' => $agentFee,
                 'materai_profit' => $materaiProfit,
-                'net_profit' => round($adminFee + $materaiProfit, 2),
+                'net_profit' => round($agentFee + $materaiProfit, 2),
             ];
         }
 

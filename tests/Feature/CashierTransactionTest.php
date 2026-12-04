@@ -169,8 +169,8 @@ class CashierTransactionTest extends TestCase
         $this->assertDatabaseHas('transactions', [
             'transaction_type_id' => $type->id,
             'amount' => 150000,
-            'admin_fee' => 2500,
-            'total_payment' => 152500,
+            'admin_fee' => 3000,
+            'total_payment' => 153000,
             'cashier_id' => $cashier->id,
             'notes' => 'Setor uang saku',
         ]);
@@ -207,7 +207,8 @@ class CashierTransactionTest extends TestCase
         $this->assertDatabaseHas('transactions', [
             'customer_id' => $existingCustomer->id,
             'amount' => 50000,
-            'total_payment' => 52000,
+            'admin_fee' => 3000,
+            'total_payment' => 53000,
         ]);
     }
 
@@ -586,7 +587,7 @@ class CashierTransactionTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Mengirim admin_fee berbeda atau dikosongkan tetap memakai default master (Rp 2.000)
+        // Mengirim admin_fee berbeda atau dikosongkan tetap memakai default master (Rp 3.000)
         $response = $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
             'transaction_type_id' => $topupType->id,
             'customer_identifier' => '081234567890',
@@ -597,8 +598,8 @@ class CashierTransactionTest extends TestCase
 
         $response->assertRedirect(route('kasir.dashboard'));
         $transaction = Transaction::latest('id')->first();
-        $this->assertEquals(2000, (float) $transaction->admin_fee);
-        $this->assertEquals(22000, (float) $transaction->total_payment);
+        $this->assertEquals(3000, (float) $transaction->admin_fee);
+        $this->assertEquals(23000, (float) $transaction->total_payment);
 
         // Layanan dengan tarif default 0 menghasilkan admin_fee = 0
         $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
@@ -840,6 +841,8 @@ class CashierTransactionTest extends TestCase
         $this->assertDatabaseHas('transaction_types', [
             'code' => 'bayar_spp',
             'name' => 'Bayar SPP',
+            'default_admin_fee' => 3000,
+            'default_agent_fee' => 1500,
             'is_active' => true,
         ]);
         $response->assertSee('Bayar SPP');
@@ -877,8 +880,8 @@ class CashierTransactionTest extends TestCase
         $this->assertDatabaseHas('transactions', [
             'transaction_type_id' => $sppType->id,
             'amount' => 250000,
-            'admin_fee' => 0,
-            'total_payment' => 250000,
+            'admin_fee' => 3000,
+            'total_payment' => 253000,
             'cashier_id' => $cashier->id,
             'notes' => 'SPP Bulan Oktober 2026',
         ]);

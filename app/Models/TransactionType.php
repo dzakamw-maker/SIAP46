@@ -9,29 +9,23 @@ class TransactionType extends Model
     protected $guarded = [];
 
     /**
-     * Tarif admin default bawaan berdasarkan kode layanan standar Agen46.
-     *
-     * @var array<string, int>
+     * Tarif admin default untuk layanan standar.
      */
-    public const DEFAULT_ADMIN_FEES = [
-        'setor_tunai_bni' => 2500,
-        'setor_tunai_antar_bank' => 6500,
-        'tarik_tunai' => 3000,
-        'topup_gopay' => 2000,
-        'topup_spay' => 2000,
-        'topup_dana' => 2000,
-        'pulsa_indosat' => 1500,
-        'pulsa_tsel' => 1500,
-        'pulsa_xl' => 1500,
-        'pulsa_3' => 1500,
-        'pln_prepaid' => 3000,
-        'pln' => 2500,
-        'bpjs' => 2500,
-        'telkom' => 2500,
-        'pdam' => 2500,
-        'tagihan_telepon' => 2500,
-        'bayar_spp' => 2500,
-        'materai' => 0,
+    public const DEFAULT_ADMIN_FEE = 3000;
+
+    /**
+     * Fee default untuk layanan standar.
+     */
+    public const DEFAULT_AGENT_FEE = 1500;
+
+    /**
+     * Pengecualian tarif default berdasarkan kode layanan.
+     *
+     * @var array<string, array{admin: int, agent: int}>
+     */
+    public const DEFAULT_FEE_OVERRIDES = [
+        'setor_tunai_antar_bank' => ['admin' => 9000, 'agent' => 4500],
+        'materai' => ['admin' => 0, 'agent' => 0],
     ];
 
     /**
@@ -41,13 +35,19 @@ class TransactionType extends Model
     {
         return [
             'default_admin_fee' => 'decimal:2',
+            'default_agent_fee' => 'decimal:2',
             'is_active' => 'boolean',
         ];
     }
 
-    public static function defaultFeeForCode(string $code): int
+    public static function defaultAdminFeeForCode(string $code): int
     {
-        return self::DEFAULT_ADMIN_FEES[strtolower($code)] ?? 0;
+        return self::DEFAULT_FEE_OVERRIDES[strtolower($code)]['admin'] ?? self::DEFAULT_ADMIN_FEE;
+    }
+
+    public static function defaultAgentFeeForCode(string $code): int
+    {
+        return self::DEFAULT_FEE_OVERRIDES[strtolower($code)]['agent'] ?? self::DEFAULT_AGENT_FEE;
     }
 
     public function isMaterai(): bool

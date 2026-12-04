@@ -62,7 +62,8 @@ class DatabaseSeeder extends Seeder
             return [
                 'code' => $code,
                 'name' => $t,
-                'default_admin_fee' => TransactionType::defaultFeeForCode($code),
+                'default_admin_fee' => TransactionType::defaultAdminFeeForCode($code),
+                'default_agent_fee' => TransactionType::defaultAgentFeeForCode($code),
                 'is_active' => true,
                 'created_at' => now(),
                 'updated_at' => now(),

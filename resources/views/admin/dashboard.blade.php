@@ -14,7 +14,7 @@
                     <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Pendapatan Bersih Hari Ini</p>
                     <h3 class="text-2xl font-bold text-emerald-600 dark:text-emerald-400">Rp {{ number_format($todayNetProfit ?? 0, 0, ',', '.') }}</h3>
                     <p class="text-xs text-gray-400 dark:text-zinc-500 mt-1">
-                        Fee Admin: Rp {{ number_format($todayAdminFee ?? 0, 0, ',', '.') }} • Materai: Rp {{ number_format($todayMateraiProfit ?? 0, 0, ',', '.') }}
+                        Fee Agen: Rp {{ number_format($todayAgentFee ?? 0, 0, ',', '.') }} • Materai: Rp {{ number_format($todayMateraiProfit ?? 0, 0, ',', '.') }}
                     </p>
                 </div>
                 <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-5 border border-gray-100 dark:border-zinc-800">

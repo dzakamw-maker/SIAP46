@@ -43,6 +43,7 @@ class AdminController extends Controller
         $todayTotalNominal = (float) Transaction::whereDate('transaction_date', $today)->sum('total_payment');
         $todaySummary = $financeReport->summarizePeriod($todayStr, $todayStr);
         $todayAdminFee = $todaySummary['total_admin_fee'];
+        $todayAgentFee = $todaySummary['total_agent_fee'];
         $todayMateraiProfit = $todaySummary['materai_profit'];
         $todayNetProfit = $todaySummary['net_profit'];
         $currentStampStock = (int) (StampDutyRecord::latest('id')->value('remaining_stock') ?? 0);
@@ -80,6 +81,7 @@ class AdminController extends Controller
             'todayTransactionsCount',
             'todayTotalNominal',
             'todayAdminFee',
+            'todayAgentFee',
             'todayMateraiProfit',
             'todayNetProfit',
             'currentStampStock',
@@ -1342,23 +1344,15 @@ class AdminController extends Controller
             ->get();
 
         $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
+        $defaultAdminFee = TransactionType::DEFAULT_ADMIN_FEE;
+        $defaultAgentFee = TransactionType::DEFAULT_AGENT_FEE;
 
-        return view('admin.services', compact('services', 'stampSellingPrice'));
+        return view('admin.services', compact('services', 'stampSellingPrice', 'defaultAdminFee', 'defaultAgentFee'));
     }
 
     public function storeService(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'default_admin_fee' => ['required', 'numeric', 'min:0'],
-            'description' => ['nullable', 'string', 'max:255'],
-            'is_active' => ['required', 'boolean'],
-        ], [
-            'name.required' => 'Nama layanan wajib diisi.',
-            'default_admin_fee.required' => 'Tarif biaya admin default wajib diisi.',
-            'default_admin_fee.numeric' => 'Tarif biaya admin harus berupa angka.',
-            'default_admin_fee.min' => 'Tarif biaya admin tidak boleh bernilai negatif.',
-        ]);
+        $validated = $this->validateServiceRequest($request);
 
         $baseCode = Str::slug($validated['name'], '_');
         if ($baseCode === '') {
@@ -1382,6 +1376,9 @@ class AdminController extends Controller
         $service->default_admin_fee = $service->isMaterai()
             ? 0
             : (float) $validated['default_admin_fee'];
+        $service->default_agent_fee = $service->isMaterai()
+            ? 0
+            : (float) $validated['default_agent_fee'];
         $service->save();
 
         return redirect()->route('admin.services')->with('success', 'Layanan '.$service->name.' berhasil ditambahkan!');
@@ -1389,30 +1386,49 @@ class AdminController extends Controller
 
     public function updateService(Request $request, TransactionType $transactionType): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'default_admin_fee' => ['required', 'numeric', 'min:0'],
-            'description' => ['nullable', 'string', 'max:255'],
-            'is_active' => ['required', 'boolean'],
-        ], [
-            'name.required' => 'Nama layanan wajib diisi.',
-            'default_admin_fee.required' => 'Tarif biaya admin default wajib diisi.',
-            'default_admin_fee.numeric' => 'Tarif biaya admin harus berupa angka.',
-            'default_admin_fee.min' => 'Tarif biaya admin tidak boleh bernilai negatif.',
-        ]);
+        $validated = $this->validateServiceRequest($request);
 
         $adminFee = $transactionType->isMaterai()
             ? 0
             : (float) $validated['default_admin_fee'];
+        $agentFee = $transactionType->isMaterai()
+            ? 0
+            : (float) $validated['default_agent_fee'];
 
         $transactionType->update([
             'name' => trim($validated['name']),
             'default_admin_fee' => $adminFee,
+            'default_agent_fee' => $agentFee,
             'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
             'is_active' => (bool) $validated['is_active'],
         ]);
 
         return redirect()->route('admin.services')->with('success', 'Layanan '.$transactionType->name.' berhasil diperbarui!');
+    }
+
+    /**
+     * Validasi input form tambah/edit layanan.
+     *
+     * @return array<string, mixed>
+     */
+    private function validateServiceRequest(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'default_admin_fee' => ['required', 'numeric', 'min:0'],
+            'default_agent_fee' => ['required', 'numeric', 'min:0', 'lte:default_admin_fee'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'is_active' => ['required', 'boolean'],
+        ], [
+            'name.required' => 'Nama layanan wajib diisi.',
+            'default_admin_fee.required' => 'Tarif admin wajib diisi.',
+            'default_admin_fee.numeric' => 'Tarif admin harus berupa angka.',
+            'default_admin_fee.min' => 'Tarif admin tidak boleh bernilai negatif.',
+            'default_agent_fee.required' => 'Fee agen wajib diisi.',
+            'default_agent_fee.numeric' => 'Fee agen harus berupa angka.',
+            'default_agent_fee.min' => 'Fee agen tidak boleh bernilai negatif.',
+            'default_agent_fee.lte' => 'Fee agen tidak boleh melebihi Tarif Admin.',
+        ]);
     }
 
     public function updateStampSettings(Request $request): RedirectResponse
@@ -1688,6 +1704,7 @@ class AdminController extends Controller
             'transactions_count' => (int) $breakdown->sum('transactions_count'),
             'total_amount' => round((float) $breakdown->sum('total_amount'), 2),
             'total_admin_fee' => round((float) $breakdown->sum('total_admin_fee'), 2),
+            'total_agent_fee' => round((float) $breakdown->sum('total_agent_fee'), 2),
             'total_payment' => round((float) $breakdown->sum('total_payment'), 2),
             'profit' => round((float) $breakdown->sum('profit'), 2),
         ];
@@ -1717,7 +1734,8 @@ class AdminController extends Controller
         $mutations = $this->buildMutationsQuery($dateRange)->get();
 
         $filterNotes = [
-            'Fee Jasa: Rp '.number_format($summary['total_admin_fee'], 0, ',', '.'),
+            'Tarif Admin: Rp '.number_format($summary['total_admin_fee'], 0, ',', '.'),
+            'Fee Agen: Rp '.number_format($summary['total_agent_fee'], 0, ',', '.'),
             'Margin Materai: Rp '.number_format($summary['materai_profit'], 0, ',', '.'),
             'Laba Bersih: Rp '.number_format($summary['net_profit'], 0, ',', '.'),
         ];
@@ -1739,7 +1757,8 @@ class AdminController extends Controller
                 'Jumlah Transaksi',
                 'Porsi (%)',
                 'Total Nominal (Rp)',
-                'Fee Admin (Rp)',
+                'Tarif Admin (Rp)',
+                'Fee Agen (Rp)',
                 'Total Pembayaran (Rp)',
                 'Estimasi Laba (Rp)',
             ];
@@ -1754,6 +1773,7 @@ class AdminController extends Controller
                     number_format($item['share_pct'], 1, '.', ''),
                     (float) $item['total_amount'],
                     (float) $item['total_admin_fee'],
+                    (float) $item['total_agent_fee'],
                     (float) $item['total_payment'],
                     (float) $item['profit'],
                 ];
@@ -1767,6 +1787,7 @@ class AdminController extends Controller
                 '100.0',
                 (float) $breakdown->sum('total_amount'),
                 (float) $breakdown->sum('total_admin_fee'),
+                (float) $breakdown->sum('total_agent_fee'),
                 (float) $breakdown->sum('total_payment'),
                 (float) $summary['net_profit'],
             ];

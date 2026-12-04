@@ -123,6 +123,7 @@ class AdminFinanceAndCustomersTest extends TestCase
             'customer_id' => $customer->id,
             'amount' => 100000,
             'admin_fee' => 2500,
+            'agent_fee' => 2500,
             'total_payment' => 102500,
             'cashier_id' => $cashier->id,
         ]);

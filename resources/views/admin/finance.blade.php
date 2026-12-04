@@ -71,16 +71,16 @@
         <h3 class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 font-mono">
             Rp {{ number_format($summary['net_profit'], 0, ',', '.') }}
         </h3>
-        <p class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1">Fee Admin Jasa + Margin Penjualan Materai</p>
+        <p class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1">Fee Agen + Margin Penjualan Materai</p>
     </div>
 
     <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-5 border border-gray-100 dark:border-zinc-800">
-        <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Pendapatan Biaya Admin</p>
+        <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Fee Agen (Pendapatan Jasa)</p>
         <h3 class="text-2xl font-bold text-teal-600 dark:text-teal-400 font-mono">
-            Rp {{ number_format($summary['total_admin_fee'], 0, ',', '.') }}
+            Rp {{ number_format($summary['total_agent_fee'], 0, ',', '.') }}
         </h3>
         <p class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1">
-            Dari {{ number_format($summary['total_transactions'], 0, ',', '.') }} transaksi (Nominal Rp {{ number_format($summary['total_amount'], 0, ',', '.') }})
+            Tarif Admin: Rp {{ number_format($summary['total_admin_fee'], 0, ',', '.') }} • {{ number_format($summary['total_transactions'], 0, ',', '.') }} trx
         </p>
     </div>
 
@@ -126,7 +126,8 @@
                     <th class="px-4 py-3 text-right">Jml Trx</th>
                     <th class="px-4 py-3 text-right">Porsi</th>
                     <th class="px-4 py-3 text-right">Total Nominal</th>
-                    <th class="px-4 py-3 text-right">Fee Admin</th>
+                    <th class="px-4 py-3 text-right">Tarif Admin</th>
+                    <th class="px-4 py-3 text-right">Fee Agen</th>
                     <th class="px-4 py-3 text-right">Total Pembayaran</th>
                     <th class="px-4 py-3 text-right rounded-r-lg">Estimasi Laba</th>
                 </tr>
@@ -140,12 +141,13 @@
                         <td class="px-4 py-3 text-right text-gray-500 dark:text-zinc-400">{{ number_format($item['share_pct'], 1) }}%</td>
                         <td class="px-4 py-3 text-right font-mono text-gray-800 dark:text-zinc-100">Rp {{ number_format($item['total_amount'], 0, ',', '.') }}</td>
                         <td class="px-4 py-3 text-right font-mono text-gray-700 dark:text-zinc-300">Rp {{ number_format($item['total_admin_fee'], 0, ',', '.') }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-teal-700 dark:text-teal-300">Rp {{ number_format($item['total_agent_fee'], 0, ',', '.') }}</td>
                         <td class="px-4 py-3 text-right font-mono text-gray-800 dark:text-zinc-100">Rp {{ number_format($item['total_payment'], 0, ',', '.') }}</td>
                         <td class="px-4 py-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">Rp {{ number_format($item['profit'], 0, ',', '.') }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" class="px-4 py-8 text-center text-sm text-gray-400 dark:text-zinc-500">
+                        <td colspan="9" class="px-4 py-8 text-center text-sm text-gray-400 dark:text-zinc-500">
                             Belum ada transaksi pada periode yang dipilih.
                         </td>
                     </tr>
@@ -159,6 +161,7 @@
                         <td class="px-4 py-3 text-right">100.0%</td>
                         <td class="px-4 py-3 text-right font-mono">Rp {{ number_format($breakdownTotals['total_amount'], 0, ',', '.') }}</td>
                         <td class="px-4 py-3 text-right font-mono">Rp {{ number_format($breakdownTotals['total_admin_fee'], 0, ',', '.') }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-teal-700 dark:text-teal-300">Rp {{ number_format($breakdownTotals['total_agent_fee'], 0, ',', '.') }}</td>
                         <td class="px-4 py-3 text-right font-mono">Rp {{ number_format($breakdownTotals['total_payment'], 0, ',', '.') }}</td>
                         <td class="px-4 py-3 text-right font-mono text-emerald-600 dark:text-emerald-400 rounded-r-lg">Rp {{ number_format($breakdownTotals['profit'], 0, ',', '.') }}</td>
                     </tr>
