@@ -188,7 +188,11 @@
             document.addEventListener('DOMContentLoaded', () => {
                 document.querySelectorAll('input[data-thousand-format]').forEach((input) => {
                     if (input.value) {
-                        input.value = formatThousand(input.value);
+                        const trimmed = input.value.trim();
+                        const normalized = /^\d+\.\d{1,2}$/.test(trimmed)
+                            ? String(Math.round(Number(trimmed)))
+                            : trimmed;
+                        input.value = formatThousand(normalized);
                     }
                 });
             });
