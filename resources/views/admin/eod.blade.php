@@ -204,16 +204,22 @@
                             @endif
                         </td>
                         <td class="px-4 py-3 text-center whitespace-nowrap">
-                            @if($recap->verified_by)
-                                <span class="text-xs text-gray-400 dark:text-zinc-500 italic">Sudah Disetujui</span>
-                            @elseif($recap->is_closed)
-                                <button type="button" onclick='openVerifyModal(@json($recap->id), @json($recap->recap_date?->format("d/m/Y") ?? "-"), @json($recap->recordedBy->full_name ?? "Kasir"), @json((float) ($recap->bni_balance_remaining ?? 0)), @json((float) ($audit["system_bni_balance"] ?? 0)), @json($diffBni ?? 0), @json((float) ($recap->cash_amount ?? 0)), @json((float) ($audit["system_cash_amount"] ?? 0)), @json($diffCash ?? 0), @json((int) ($recap->stamp_remaining_value ?? 0)), @json((int) ($audit["system_stamp_count"] ?? 0)), @json($diffStamp ?? 0))' class="inline-flex items-center px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium rounded-lg transition-colors shadow-sm cursor-pointer">
-                                    <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                    Verifikasi
+                            <div class="inline-flex items-center gap-1.5">
+                                <button type="button" onclick="openDetailModal({{ $recap->id }})" class="inline-flex items-center px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-gray-700 dark:text-zinc-200 text-xs font-medium rounded-lg transition-colors cursor-pointer">
+                                    <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                    Detail
                                 </button>
-                            @else
-                                <span class="text-xs text-gray-400 dark:text-zinc-500 italic">Belum Tutup Shift</span>
-                            @endif
+                                @if($recap->verified_by)
+                                    <span class="text-xs text-gray-400 dark:text-zinc-500 italic">Sudah Disetujui</span>
+                                @elseif($recap->is_closed)
+                                    <button type="button" onclick='openVerifyModal(@json($recap->id), @json($recap->recap_date?->format("d/m/Y") ?? "-"), @json($recap->recordedBy->full_name ?? "Kasir"), @json((float) ($recap->bni_balance_remaining ?? 0)), @json((float) ($audit["system_bni_balance"] ?? 0)), @json($diffBni ?? 0), @json((float) ($recap->cash_amount ?? 0)), @json((float) ($audit["system_cash_amount"] ?? 0)), @json($diffCash ?? 0), @json((int) ($recap->stamp_remaining_value ?? 0)), @json((int) ($audit["system_stamp_count"] ?? 0)), @json($diffStamp ?? 0))' class="inline-flex items-center px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium rounded-lg transition-colors shadow-sm cursor-pointer">
+                                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                        Verifikasi
+                                    </button>
+                                @else
+                                    <span class="text-xs text-gray-400 dark:text-zinc-500 italic">Belum Tutup Shift</span>
+                                @endif
+                            </div>
                         </td>
                     </tr>
                     @empty
@@ -227,6 +233,161 @@
 
         <div class="mt-4">
             {{ $recaps->links() }}
+        </div>
+    </div>
+</div>
+
+<!-- Modal Detail Rekap Harian -->
+<div id="detailModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/40 dark:bg-black/70 backdrop-blur-sm transition-opacity p-4">
+    <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col border border-transparent dark:border-zinc-800">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-zinc-800 shrink-0">
+            <div class="flex items-center gap-3">
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-zinc-100">Detail Rekap Harian — <span id="detailDate">-</span></h3>
+                <span id="detailStatusBadge" class="inline-flex items-center text-xs font-medium px-2.5 py-0.5 rounded-full"></span>
+            </div>
+            <button type="button" onclick="closeDetailModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 text-xl leading-none cursor-pointer">&times;</button>
+        </div>
+
+        <div class="p-6 overflow-y-auto space-y-6 flex-1">
+            <div id="detailLoading" class="py-12 text-center text-sm text-gray-500 dark:text-zinc-400">
+                Memuat detail rekap harian...
+            </div>
+
+            <div id="detailError" class="hidden p-4 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/25 text-xs text-red-700 dark:text-red-300">
+                Gagal memuat detail rekap harian. Silakan coba lagi.
+            </div>
+
+            <div id="detailContent" class="hidden space-y-6">
+                <!-- Info Petugas & Saldo Awal -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-gray-50 dark:bg-zinc-800/60 rounded-lg p-3.5 border border-gray-100 dark:border-zinc-800 text-xs space-y-1.5">
+                        <div class="font-semibold text-gray-700 dark:text-zinc-200 mb-2">Informasi Shift &amp; Petugas</div>
+                        <div class="flex justify-between"><span class="text-gray-400">Loket Dibuka Oleh:</span><span id="detailOpenedBy" class="font-medium text-gray-800 dark:text-zinc-100">-</span></div>
+                        <div class="flex justify-between"><span class="text-gray-400">EOD Dikirim Oleh:</span><span id="detailRecordedBy" class="font-medium text-gray-800 dark:text-zinc-100">-</span></div>
+                        <div class="flex justify-between"><span class="text-gray-400">Diverifikasi Oleh:</span><span id="detailVerifiedBy" class="font-medium text-gray-800 dark:text-zinc-100">-</span></div>
+                        <div class="flex justify-between items-start gap-3 pt-1">
+                            <span class="text-gray-400 shrink-0">Kasir Berjaga:</span>
+                            <div id="detailOnDutyCashiers" class="flex flex-wrap justify-end gap-1 text-right">-</div>
+                        </div>
+                    </div>
+                    <div class="bg-gray-50 dark:bg-zinc-800/60 rounded-lg p-3.5 border border-gray-100 dark:border-zinc-800 text-xs space-y-1.5">
+                        <div class="font-semibold text-gray-700 dark:text-zinc-200 mb-2">Saldo Awal &amp; Catatan</div>
+                        <div class="flex justify-between"><span class="text-gray-400">Saldo Awal BNI:</span><span id="detailOpeningBni" class="font-mono font-medium text-gray-800 dark:text-zinc-100">-</span></div>
+                        <div class="flex justify-between"><span class="text-gray-400">Saldo Awal Kas Laci:</span><span id="detailOpeningCash" class="font-mono font-medium text-gray-800 dark:text-zinc-100">-</span></div>
+                        <div class="flex justify-between gap-4"><span class="text-gray-400 shrink-0">Catatan:</span><span id="detailNotes" class="text-right text-gray-700 dark:text-zinc-300">-</span></div>
+                    </div>
+                </div>
+
+                <!-- Rekonsiliasi Sistem vs Aktual -->
+                <div>
+                    <h4 class="text-sm font-semibold text-gray-800 dark:text-zinc-100 mb-2">Rekonsiliasi Saldo &amp; Stok (Sistem vs Aktual)</h4>
+                    <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-zinc-800">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-gray-50 dark:bg-zinc-800/70 text-gray-500 dark:text-zinc-400 uppercase">
+                                <tr>
+                                    <th class="px-3.5 py-2.5">Komponen</th>
+                                    <th class="px-3.5 py-2.5 text-right">Hitungan Sistem</th>
+                                    <th class="px-3.5 py-2.5 text-right">Input Aktual Kasir</th>
+                                    <th class="px-3.5 py-2.5 text-right">Selisih</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 dark:divide-zinc-800 text-gray-700 dark:text-zinc-200">
+                                <tr>
+                                    <td class="px-3.5 py-2.5 font-medium">Saldo BNI</td>
+                                    <td class="px-3.5 py-2.5 text-right font-mono" id="detailSysBni">-</td>
+                                    <td class="px-3.5 py-2.5 text-right font-mono font-semibold" id="detailActBni">-</td>
+                                    <td class="px-3.5 py-2.5 text-right font-mono font-semibold" id="detailDiffBni">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3.5 py-2.5 font-medium">Uang Tunai (Kas Laci)</td>
+                                    <td class="px-3.5 py-2.5 text-right font-mono" id="detailSysCash">-</td>
+                                    <td class="px-3.5 py-2.5 text-right font-mono font-semibold" id="detailActCash">-</td>
+                                    <td class="px-3.5 py-2.5 text-right font-mono font-semibold" id="detailDiffCash">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3.5 py-2.5 font-medium">Stok Materai</td>
+                                    <td class="px-3.5 py-2.5 text-right font-mono" id="detailSysStamp">-</td>
+                                    <td class="px-3.5 py-2.5 text-right font-mono font-semibold" id="detailActStamp">-</td>
+                                    <td class="px-3.5 py-2.5 text-right font-mono font-semibold" id="detailDiffStamp">-</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Ringkasan & Daftar Transaksi -->
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <h4 class="text-sm font-semibold text-gray-800 dark:text-zinc-100">Transaksi Hari Ini (<span id="detailTxCount">0</span>)</h4>
+                        <div class="flex flex-wrap gap-3 text-xs">
+                            <span class="text-gray-500 dark:text-zinc-400">Total Nominal: <strong id="detailTxAmount" class="font-mono text-gray-800 dark:text-zinc-100">Rp 0</strong></span>
+                            <span class="text-gray-500 dark:text-zinc-400">Total Biaya Admin: <strong id="detailTxAdmin" class="font-mono text-teal-600 dark:text-teal-400">Rp 0</strong></span>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-zinc-800 max-h-56">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-gray-50 dark:bg-zinc-800/70 text-gray-500 dark:text-zinc-400 uppercase sticky top-0">
+                                <tr>
+                                    <th class="px-3 py-2">Jam</th>
+                                    <th class="px-3 py-2">Layanan</th>
+                                    <th class="px-3 py-2">Customer</th>
+                                    <th class="px-3 py-2">Kasir</th>
+                                    <th class="px-3 py-2 text-right">Nominal</th>
+                                    <th class="px-3 py-2 text-right">Admin</th>
+                                    <th class="px-3 py-2 text-right">Total Bayar</th>
+                                </tr>
+                            </thead>
+                            <tbody id="detailTxBody" class="divide-y divide-gray-100 dark:divide-zinc-800 text-gray-700 dark:text-zinc-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Mutasi Saldo & Pergerakan Materai -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <h4 class="text-sm font-semibold text-gray-800 dark:text-zinc-100 mb-2">Mutasi Saldo / Modal (<span id="detailMutCount">0</span>)</h4>
+                        <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-zinc-800 max-h-48">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-gray-50 dark:bg-zinc-800/70 text-gray-500 dark:text-zinc-400 uppercase sticky top-0">
+                                    <tr>
+                                        <th class="px-3 py-2">Jam</th>
+                                        <th class="px-3 py-2">Tipe</th>
+                                        <th class="px-3 py-2 text-right">BNI</th>
+                                        <th class="px-3 py-2 text-right">Kas</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="detailMutBody" class="divide-y divide-gray-100 dark:divide-zinc-800 text-gray-700 dark:text-zinc-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-semibold text-gray-800 dark:text-zinc-100 mb-2">Pergerakan Materai (<span id="detailStampCount">0</span>)</h4>
+                        <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-zinc-800 max-h-48">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-gray-50 dark:bg-zinc-800/70 text-gray-500 dark:text-zinc-400 uppercase sticky top-0">
+                                    <tr>
+                                        <th class="px-3 py-2">Jam</th>
+                                        <th class="px-3 py-2 text-right">Masuk</th>
+                                        <th class="px-3 py-2 text-right">Keluar</th>
+                                        <th class="px-3 py-2 text-right">Sisa</th>
+                                        <th class="px-3 py-2">Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="detailStampBody" class="divide-y divide-gray-100 dark:divide-zinc-800 text-gray-700 dark:text-zinc-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-6 py-3.5 border-t border-gray-100 dark:border-zinc-800 flex justify-end gap-2 shrink-0">
+            <button type="button" id="detailVerifyBtn" class="hidden px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-medium shadow-sm transition-colors cursor-pointer">
+                Lanjut Verifikasi
+            </button>
+            <button type="button" onclick="closeDetailModal()" class="px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-lg text-xs font-medium text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700 cursor-pointer">
+                Tutup
+            </button>
         </div>
     </div>
 </div>
@@ -359,6 +520,170 @@
 
     function closeVerifyModal() {
         document.getElementById('verifyModal').classList.add('hidden');
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatSignedRp(val) {
+        const num = Number(val) || 0;
+        if (Math.abs(num) < 0.01) return 'Rp 0';
+        const sign = num > 0 ? '+' : '-';
+        return `${sign}Rp ${Math.round(Math.abs(num)).toLocaleString('id-ID')}`;
+    }
+
+    async function openDetailModal(recapId) {
+        const modal = document.getElementById('detailModal');
+        const loading = document.getElementById('detailLoading');
+        const errorBox = document.getElementById('detailError');
+        const content = document.getElementById('detailContent');
+        const verifyBtn = document.getElementById('detailVerifyBtn');
+
+        modal.classList.remove('hidden');
+        loading.classList.remove('hidden');
+        errorBox.classList.add('hidden');
+        content.classList.add('hidden');
+        verifyBtn.classList.add('hidden');
+
+        try {
+            const response = await fetch(`/admin/eod/${recapId}/detail`, {
+                headers: { 'Accept': 'application/json' },
+            });
+            if (!response.ok) throw new Error('Request failed');
+            const data = await response.json();
+
+            const { recap, audit, summary, transactions, mutations, stamps, on_duty_cashiers: onDutyCashiers = [] } = data;
+            document.getElementById('detailDate').textContent = recap.recap_date;
+
+            const badge = document.getElementById('detailStatusBadge');
+            badge.className = 'inline-flex items-center text-xs font-medium px-2.5 py-0.5 rounded-full';
+            if (recap.is_verified) {
+                badge.textContent = 'Terverifikasi';
+                badge.classList.add('bg-green-100', 'dark:bg-emerald-500/15', 'text-green-800', 'dark:text-emerald-300');
+            } else if (recap.is_closed) {
+                badge.textContent = 'Menunggu Verifikasi';
+                badge.classList.add('bg-amber-100', 'dark:bg-amber-500/15', 'text-amber-800', 'dark:text-amber-300');
+            } else {
+                badge.textContent = 'Loket Aktif (Belum EOD)';
+                badge.classList.add('bg-gray-100', 'dark:bg-zinc-800', 'text-gray-600', 'dark:text-zinc-300');
+            }
+
+            document.getElementById('detailOpenedBy').textContent = recap.opened_by || '-';
+            document.getElementById('detailRecordedBy').textContent = recap.recorded_by
+                ? `${recap.recorded_by}${recap.recorded_class ? ' (' + recap.recorded_class + ')' : ''}`
+                : '-';
+            document.getElementById('detailVerifiedBy').textContent = recap.verified_by || '-';
+            const onDutyContainer = document.getElementById('detailOnDutyCashiers');
+            onDutyContainer.innerHTML = onDutyCashiers.length
+                ? onDutyCashiers.map((c) => `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-[11px] font-medium text-gray-700 dark:text-zinc-200">${escapeHtml(c.full_name)}${c.class_group ? ` (${escapeHtml(c.class_group)})` : ''}</span>`).join('')
+                : '<span class="text-gray-500 dark:text-zinc-400">-</span>';
+
+            document.getElementById('detailOpeningBni').textContent = recap.opening_bni_balance !== null ? formatRpValue(recap.opening_bni_balance) : '-';
+            document.getElementById('detailOpeningCash').textContent = recap.opening_cash_balance !== null ? formatRpValue(recap.opening_cash_balance) : '-';
+            document.getElementById('detailNotes').textContent = recap.notes || '-';
+
+            document.getElementById('detailSysBni').textContent = formatRpValue(audit.system_bni_balance);
+            document.getElementById('detailSysCash').textContent = formatRpValue(audit.system_cash_amount);
+            document.getElementById('detailSysStamp').textContent = `${audit.system_stamp_count} pcs`;
+
+            if (recap.is_closed) {
+                document.getElementById('detailActBni').textContent = formatRpValue(recap.actual_bni_balance ?? 0);
+                document.getElementById('detailActCash').textContent = formatRpValue(recap.actual_cash_amount ?? 0);
+                document.getElementById('detailActStamp').textContent = `${recap.actual_stamp_count ?? 0} pcs`;
+                applyDiffCell(document.getElementById('detailDiffBni'), audit.diff_bni ?? 0);
+                applyDiffCell(document.getElementById('detailDiffCash'), audit.diff_cash ?? 0);
+                applyDiffCell(document.getElementById('detailDiffStamp'), audit.diff_stamp ?? 0, true);
+            } else {
+                document.getElementById('detailActBni').textContent = 'Belum EOD';
+                document.getElementById('detailActCash').textContent = 'Belum EOD';
+                document.getElementById('detailActStamp').textContent = 'Belum EOD';
+                ['detailDiffBni', 'detailDiffCash', 'detailDiffStamp'].forEach((id) => {
+                    const el = document.getElementById(id);
+                    el.textContent = '-';
+                    el.className = 'px-3.5 py-2.5 text-right font-mono text-gray-400';
+                });
+            }
+
+            document.getElementById('detailTxCount').textContent = summary.transaction_count;
+            document.getElementById('detailTxAmount').textContent = formatRpValue(summary.total_amount);
+            document.getElementById('detailTxAdmin').textContent = formatRpValue(summary.total_admin_fee);
+
+            const txBody = document.getElementById('detailTxBody');
+            txBody.innerHTML = transactions.length
+                ? transactions.map((tx) => `
+                    <tr>
+                        <td class="px-3 py-2 font-mono text-gray-500 dark:text-zinc-400 whitespace-nowrap">${escapeHtml(tx.time)}</td>
+                        <td class="px-3 py-2 font-medium whitespace-nowrap">${escapeHtml(tx.service_name)}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(tx.customer_name)}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(tx.cashier_name)}</td>
+                        <td class="px-3 py-2 text-right font-mono whitespace-nowrap">${formatRpValue(tx.amount)}</td>
+                        <td class="px-3 py-2 text-right font-mono whitespace-nowrap">${formatRpValue(tx.admin_fee)}</td>
+                        <td class="px-3 py-2 text-right font-mono font-semibold whitespace-nowrap">${formatRpValue(tx.total_payment)}</td>
+                    </tr>`).join('')
+                : '<tr><td colspan="7" class="px-3 py-4 text-center text-gray-400">Tidak ada transaksi pada tanggal ini.</td></tr>';
+
+            document.getElementById('detailMutCount').textContent = summary.mutation_count;
+            const mutBody = document.getElementById('detailMutBody');
+            mutBody.innerHTML = mutations.length
+                ? mutations.map((m) => `
+                    <tr>
+                        <td class="px-3 py-2 font-mono text-gray-500 dark:text-zinc-400 whitespace-nowrap">${escapeHtml(m.time)}</td>
+                        <td class="px-3 py-2">${escapeHtml(m.type_label)}${m.notes ? `<div class="text-[11px] text-gray-400">${escapeHtml(m.notes)}</div>` : ''}</td>
+                        <td class="px-3 py-2 text-right font-mono whitespace-nowrap">${formatSignedRp(m.bni_delta)}</td>
+                        <td class="px-3 py-2 text-right font-mono whitespace-nowrap">${formatSignedRp(m.cash_delta)}</td>
+                    </tr>`).join('')
+                : '<tr><td colspan="4" class="px-3 py-4 text-center text-gray-400">Tidak ada mutasi saldo.</td></tr>';
+
+            document.getElementById('detailStampCount').textContent = summary.stamp_record_count;
+            const stampBody = document.getElementById('detailStampBody');
+            stampBody.innerHTML = stamps.length
+                ? stamps.map((s) => `
+                    <tr>
+                        <td class="px-3 py-2 font-mono text-gray-500 dark:text-zinc-400 whitespace-nowrap">${escapeHtml(s.time)}</td>
+                        <td class="px-3 py-2 text-right font-mono text-emerald-600 dark:text-emerald-400">+${s.quantity_purchased}</td>
+                        <td class="px-3 py-2 text-right font-mono text-red-600 dark:text-red-400">-${s.quantity_sold}</td>
+                        <td class="px-3 py-2 text-right font-mono font-semibold">${s.remaining_stock}</td>
+                        <td class="px-3 py-2 text-gray-500 dark:text-zinc-400">${escapeHtml(s.notes || '-')}</td>
+                    </tr>`).join('')
+                : '<tr><td colspan="5" class="px-3 py-4 text-center text-gray-400">Tidak ada pergerakan materai.</td></tr>';
+
+            if (recap.is_closed && !recap.is_verified) {
+                verifyBtn.classList.remove('hidden');
+                verifyBtn.onclick = () => {
+                    closeDetailModal();
+                    openVerifyModal(
+                        recap.id,
+                        recap.recap_date,
+                        recap.recorded_by || 'Kasir',
+                        recap.actual_bni_balance ?? 0,
+                        audit.system_bni_balance ?? 0,
+                        audit.diff_bni ?? 0,
+                        recap.actual_cash_amount ?? 0,
+                        audit.system_cash_amount ?? 0,
+                        audit.diff_cash ?? 0,
+                        recap.actual_stamp_count ?? 0,
+                        audit.system_stamp_count ?? 0,
+                        audit.diff_stamp ?? 0,
+                    );
+                };
+            }
+
+            loading.classList.add('hidden');
+            content.classList.remove('hidden');
+        } catch (err) {
+            loading.classList.add('hidden');
+            errorBox.classList.remove('hidden');
+        }
+    }
+
+    function closeDetailModal() {
+        document.getElementById('detailModal').classList.add('hidden');
     }
 </script>
 @endsection

@@ -39,6 +39,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/attendance/{attendance}', [AdminController::class, 'updateAttendance'])->name('admin.attendance.update');
         Route::post('/settings/max-cashiers', [AdminController::class, 'updateCashierQuota'])->name('admin.settings.max-cashiers');
         Route::get('/eod', [AdminController::class, 'eod'])->name('admin.eod');
+        Route::get('/eod/{dailyRecap}/detail', [AdminController::class, 'eodDetail'])->name('admin.eod.detail');
         Route::get('/eod/export/{format}', [AdminController::class, 'exportEod'])
             ->whereIn('format', ['excel', 'pdf'])
             ->name('admin.eod.export');

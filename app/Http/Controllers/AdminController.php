@@ -1216,6 +1216,99 @@ class AdminController extends Controller
         ]);
     }
 
+    public function eodDetail(DailyRecap $dailyRecap): JsonResponse
+    {
+        $dailyRecap->loadMissing(['openedBy', 'recordedBy', 'verifiedBy']);
+        $audit = $dailyRecap->resolveExpectedAndDiscrepancy();
+        $date = $dailyRecap->recap_date ?? today();
+
+        $transactions = Transaction::with(['transactionType', 'cashier', 'customer'])
+            ->whereDate('transaction_date', $date)
+            ->orderBy('id')
+            ->get();
+
+        $mutations = BalanceMutation::with('user')
+            ->whereDate('mutation_date', $date)
+            ->orderBy('id')
+            ->get();
+
+        $stamps = StampDutyRecord::with('cashier')
+            ->whereDate('record_date', $date)
+            ->orderBy('id')
+            ->get();
+
+        $onDutyCashiers = StaffAttendance::with('user')
+            ->whereDate('attendance_date', $date)
+            ->orderBy('id')
+            ->get()
+            ->unique('user_id')
+            ->map(static fn (StaffAttendance $attendance): array => [
+                'full_name' => $attendance->user?->full_name ?? 'Kasir',
+                'class_group' => $attendance->user?->class_group,
+            ])
+            ->values();
+
+        return response()->json([
+            'recap' => [
+                'id' => $dailyRecap->id,
+                'recap_date' => $dailyRecap->recap_date?->format('d/m/Y') ?? '-',
+                'is_closed' => (bool) $dailyRecap->is_closed,
+                'is_verified' => $dailyRecap->verified_by !== null,
+                'opening_bni_balance' => $dailyRecap->opening_bni_balance !== null ? (float) $dailyRecap->opening_bni_balance : null,
+                'opening_cash_balance' => $dailyRecap->opening_cash_balance !== null ? (float) $dailyRecap->opening_cash_balance : null,
+                'actual_bni_balance' => $dailyRecap->bni_balance_remaining !== null ? (float) $dailyRecap->bni_balance_remaining : null,
+                'actual_cash_amount' => $dailyRecap->cash_amount !== null ? (float) $dailyRecap->cash_amount : null,
+                'actual_stamp_count' => $dailyRecap->stamp_remaining_value !== null ? (int) $dailyRecap->stamp_remaining_value : null,
+                'opened_by' => $dailyRecap->openedBy?->full_name,
+                'recorded_by' => $dailyRecap->recordedBy?->full_name,
+                'recorded_class' => $dailyRecap->recordedBy?->class_group,
+                'verified_by' => $dailyRecap->verifiedBy?->full_name,
+                'notes' => $dailyRecap->notes,
+            ],
+            'audit' => $audit,
+            'summary' => [
+                'transaction_count' => $transactions->count(),
+                'total_amount' => (float) $transactions->sum('amount'),
+                'total_admin_fee' => (float) $transactions->sum('admin_fee'),
+                'total_payment' => (float) $transactions->sum('total_payment'),
+                'mutation_count' => $mutations->count(),
+                'stamp_record_count' => $stamps->count(),
+            ],
+            'transactions' => $transactions->map(static fn (Transaction $tx): array => [
+                'id' => $tx->id,
+                'time' => $tx->created_at?->format('H:i') ?? '-',
+                'service_name' => $tx->transactionType?->name ?? 'Layanan',
+                'customer_name' => $tx->customer_name ?? $tx->customer?->name ?? 'Umum',
+                'cashier_name' => $tx->cashier?->full_name ?? '-',
+                'amount' => (float) $tx->amount,
+                'admin_fee' => (float) $tx->admin_fee,
+                'total_payment' => (float) $tx->total_payment,
+                'notes' => $tx->notes,
+            ])->values(),
+            'mutations' => $mutations->map(static fn (BalanceMutation $mutation): array => [
+                'id' => $mutation->id,
+                'time' => $mutation->created_at?->format('H:i') ?? '-',
+                'type_label' => BalanceMutation::TYPES[$mutation->type]['label'] ?? $mutation->type,
+                'amount' => (float) $mutation->amount,
+                'bni_delta' => (float) $mutation->bni_delta,
+                'cash_delta' => (float) $mutation->cash_delta,
+                'user_name' => $mutation->user?->full_name ?? '-',
+                'notes' => $mutation->notes,
+            ])->values(),
+            'stamps' => $stamps->map(static fn (StampDutyRecord $stamp): array => [
+                'id' => $stamp->id,
+                'time' => $stamp->created_at?->format('H:i') ?? '-',
+                'quantity_purchased' => (int) $stamp->quantity_purchased,
+                'quantity_sold' => (int) $stamp->quantity_sold,
+                'remaining_stock' => (int) $stamp->remaining_stock,
+                'amount' => (float) $stamp->amount,
+                'cashier_name' => $stamp->cashier?->full_name ?? '-',
+                'notes' => $stamp->notes,
+            ])->values(),
+            'on_duty_cashiers' => $onDutyCashiers,
+        ]);
+    }
+
     public function exportEod(Request $request, string $format, ReportExportService $exporter): StreamedResponse|Response
     {
         $dateRange = $this->extractDateRange($request);
@@ -1824,7 +1917,7 @@ class AdminController extends Controller
                 $metadata,
                 $headers,
                 $rows,
-                [5, 6, 7, 8],
+                [5, 6, 7, 8, 9],
                 [0, 3],
                 $totalRow
             );

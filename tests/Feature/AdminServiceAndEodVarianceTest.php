@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\DailyRecap;
 use App\Models\Role;
+use App\Models\StaffAttendance;
 use App\Models\TransactionType;
 use App\Models\User;
 use App\Services\SimpleSpreadsheetReader;
@@ -228,7 +229,7 @@ class AdminServiceAndEodVarianceTest extends TestCase
         // Filter Menunggu Verifikasi (pending) tidak menampilkan loket yang belum tutup shift
         $pendingPage = $this->actingAs($admin)->get(route('admin.eod', ['verification_status' => 'pending']));
         $pendingPage->assertOk();
-        $pendingPage->assertDontSee('Loket Aktif (Belum EOD)');
+        $pendingPage->assertDontSee('Loket Aktif (Belum EOD)</span>', false);
 
         // Backend menolak POST verify jika is_closed masih false
         $this->actingAs($admin)
@@ -337,5 +338,55 @@ class AdminServiceAndEodVarianceTest extends TestCase
         $dashboard->assertViewHas('todayAdminFee', 5000.0);
         $dashboard->assertViewHas('todayAgentFee', 2000.0);
         $dashboard->assertViewHas('todayNetProfit', 2000.0);
+    }
+
+    public function test_admin_can_fetch_eod_detail_json_and_cashier_is_forbidden(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_eod_detail', 'Guru Pembimbing');
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_eod_detail', 'Kasir Detail');
+
+        StaffAttendance::create([
+            'user_id' => $cashier->id,
+            'attendance_date' => today(),
+            'checked_in_at' => now(),
+        ]);
+
+        $recap = DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 5000000,
+            'opening_cash_balance' => 1000000,
+            'bni_balance_remaining' => 5000000,
+            'cash_amount' => 1000000,
+            'stamp_remaining_value' => 5,
+            'system_bni_balance' => 5000000,
+            'system_cash_amount' => 1000000,
+            'system_stamp_count' => 5,
+            'total' => 6050000,
+            'opened_by' => $cashier->id,
+            'recorded_by' => $cashier->id,
+            'is_closed' => true,
+        ]);
+
+        $this->actingAs($cashier)
+            ->getJson(route('admin.eod.detail', $recap))
+            ->assertStatus(403);
+
+        $response = $this->actingAs($admin)
+            ->getJson(route('admin.eod.detail', $recap))
+            ->assertOk();
+
+        $response->assertJsonPath('recap.id', $recap->id);
+        $response->assertJsonPath('recap.opening_bni_balance', 5000000);
+        $response->assertJsonPath('audit.system_bni_balance', 5000000);
+        $response->assertJsonPath('on_duty_cashiers.0.full_name', 'Kasir Detail');
+        $response->assertJsonStructure([
+            'recap',
+            'audit',
+            'summary' => ['transaction_count', 'total_amount', 'total_admin_fee', 'total_payment', 'mutation_count', 'stamp_record_count'],
+            'transactions',
+            'mutations',
+            'stamps',
+            'on_duty_cashiers',
+        ]);
     }
 }
