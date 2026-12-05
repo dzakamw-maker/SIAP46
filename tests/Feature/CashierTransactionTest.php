@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Models\DailyRecap;
 use App\Models\Role;
 use App\Models\Setting;
+use App\Models\StaffAttendance;
 use App\Models\StampDutyRecord;
 use App\Models\Transaction;
 use App\Models\TransactionType;
@@ -1239,8 +1241,8 @@ class CashierTransactionTest extends TestCase
         ])->assertRedirect(route('kasir.dashboard'));
 
         $tx = Transaction::latest('id')->first();
-        $this->assertNull($tx->cash_received);
-        $this->assertNull($tx->change_amount);
+        $this->assertEquals((float) $tx->total_payment, (float) $tx->cash_received);
+        $this->assertEquals(0.0, (float) $tx->change_amount);
 
         $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
             'transaction_type_id' => $type->id,
@@ -1249,5 +1251,56 @@ class CashierTransactionTest extends TestCase
             'amount' => 100000,
             'cash_received' => 50000,
         ])->assertSessionHasErrors('cash_received');
+    }
+
+    public function test_dashboard_renders_submit_transaction_button_disabled_initially(): void
+    {
+        $cashier = $this->createCashierUser();
+        TransactionType::firstOrCreate(
+            ['code' => 'setor_tunai_bni'],
+            ['name' => 'Setor Tunai BNI', 'default_admin_fee' => 3000, 'is_active' => true]
+        );
+
+        StaffAttendance::create([
+            'attendance_date' => today(),
+            'user_id' => $cashier->id,
+            'checked_in_at' => now(),
+        ]);
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 1000000,
+            'opening_cash_balance' => 500000,
+            'bni_balance_remaining' => 1000000,
+            'cash_amount' => 500000,
+            'opened_by' => $cashier->id,
+        ]);
+
+        $response = $this->actingAs($cashier)->get(route('kasir.dashboard'));
+
+        $response->assertOk();
+        $response->assertSee('id="submitTransactionBtn" disabled', false);
+        $response->assertSee('id="transactionValidationHint"', false);
+        $response->assertSee('getTransactionValidationError');
+        $response->assertSee('updateSubmitButtonState');
+    }
+
+    public function test_non_materai_transaction_rejects_zero_amount(): void
+    {
+        $cashier = $this->createCashierUser();
+        $type = TransactionType::firstOrCreate(
+            ['code' => 'setor_tunai_bni'],
+            ['name' => 'Setor Tunai BNI', 'default_admin_fee' => 3000, 'is_active' => true]
+        );
+
+        $response = $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '0123456789',
+            'customer_name' => 'Nasabah Nominal Nol',
+            'amount' => 0,
+        ]);
+
+        $response->assertSessionHasErrors('amount');
+        $this->assertEquals(0, Transaction::count());
     }
 }

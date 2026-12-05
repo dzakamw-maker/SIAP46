@@ -269,9 +269,9 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                         <!-- Jenis Transaksi -->
-                        <div id="transactionTypeWrapper" class="transition-all {{ $initialIsMaterai ? 'md:col-span-2' : '' }}">
-                            <label for="transaction_type_id" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Jenis Transaksi</label>
-                            <select name="transaction_type_id" id="transaction_type_id" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 @error('transaction_type_id') border-red-500 @enderror" required>
+                        <div id="transactionTypeWrapper" class="relative transition-all {{ $initialIsMaterai ? 'md:col-span-2' : '' }}">
+                            <label for="transaction_type_search" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Jenis Transaksi</label>
+                            <select name="transaction_type_id" id="transaction_type_id" class="hidden" required>
                                 @foreach($types as $type)
                                     <option
                                         value="{{ $type->id }}"
@@ -284,6 +284,36 @@
                                     </option>
                                 @endforeach
                             </select>
+
+                            <div class="relative">
+                                <input
+                                    type="text"
+                                    id="transaction_type_search"
+                                    value="{{ $selectedTypeModel?->name ?? '' }}"
+                                    autocomplete="off"
+                                    role="combobox"
+                                    aria-expanded="false"
+                                    aria-controls="transaction_type_dropdown"
+                                    aria-autocomplete="list"
+                                    placeholder="Pilih atau ketik jenis transaksi..."
+                                    class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 pr-9 @error('transaction_type_id') border-red-500 @enderror"
+                                    required
+                                >
+                                <button
+                                    type="button"
+                                    id="transaction_type_toggle"
+                                    tabindex="-1"
+                                    aria-label="Buka daftar jenis transaksi"
+                                    class="absolute inset-y-0 right-0 flex items-center px-2.5 text-gray-500 dark:text-zinc-400 hover:text-gray-700 dark:hover:text-zinc-200 cursor-pointer"
+                                >
+                                    <svg class="w-4 h-4 transition-transform duration-150" id="transaction_type_chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
+                            </div>
+
+                            <div id="transaction_type_dropdown" role="listbox" class="absolute left-0 right-0 z-30 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg mt-1 hidden max-h-60 overflow-y-auto divide-y divide-gray-100 dark:divide-zinc-800"></div>
+
                             @error('transaction_type_id')
                                 <p class="text-red-500 dark:text-red-400 text-xs mt-1">{{ $message }}</p>
                             @enderror
@@ -311,7 +341,7 @@
                                 <input type="text" name="customer_identifier" id="customer_identifier" value="{{ $displayIdent }}" autocomplete="off" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 transition-all {{ $initialIsSpp ? 'rounded-r-lg font-mono' : 'rounded-lg' }} @error('customer_identifier') border-red-500 @enderror" placeholder="{{ $initialIsSpp ? 'Ketik NIS siswa (contoh: 12511177)...' : 'Ketik nomor / cari identitas...' }}" {{ $initialIsMaterai ? '' : 'required' }}>
                             </div>
 
-                            <div id="identifierSuggestions" class="absolute left-0 right-0 z-30 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg mt-1 hidden max-h-48 overflow-y-auto divide-y divide-gray-100 dark:divide-zinc-800"></div>
+                            <div id="identifierSuggestions" role="listbox" class="absolute left-0 right-0 z-30 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg mt-1 hidden max-h-48 overflow-y-auto divide-y divide-gray-100 dark:divide-zinc-800"></div>
                             @error('customer_identifier')
                                 <p class="text-red-500 dark:text-red-400 text-xs mt-1">{{ $message }}</p>
                             @enderror
@@ -322,7 +352,7 @@
                     <div class="relative mb-4">
                         <label for="customer_name" id="nameLabel" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">{{ $initialIsSpp ? 'Nama Siswa' : 'Nama Customer' }}</label>
                         <input type="text" name="customer_name" id="customer_name" value="{{ old('customer_name') }}" autocomplete="off" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 @error('customer_name') border-red-500 @enderror" placeholder="{{ $initialIsSpp ? 'Nama siswa otomatis terisi atau ketik manual...' : 'Nama otomatis terisi atau ketik manual...' }}" required>
-                        <div id="nameSuggestions" class="absolute left-0 right-0 z-30 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg mt-1 hidden max-h-48 overflow-y-auto divide-y divide-gray-100 dark:divide-zinc-800"></div>
+                        <div id="nameSuggestions" role="listbox" class="absolute left-0 right-0 z-30 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg mt-1 hidden max-h-48 overflow-y-auto divide-y divide-gray-100 dark:divide-zinc-800"></div>
                         @error('customer_name')
                             <p class="text-red-500 dark:text-red-400 text-xs mt-1">{{ $message }}</p>
                         @enderror
@@ -408,41 +438,44 @@
                         </div>
                     </div>
 
-                    <div class="flex justify-end space-x-3">
-                        <button type="reset" onclick="setTimeout(() => { const cr = document.getElementById('cash_received'); if (cr) cr.value = ''; syncTransactionType(); }, 50)" class="text-gray-600 dark:text-zinc-200 bg-white dark:bg-zinc-800 hover:bg-gray-100 dark:hover:bg-zinc-700 focus:ring-4 focus:outline-none focus:ring-gray-200 dark:focus:ring-zinc-700 rounded-lg border border-gray-200 dark:border-zinc-700 text-sm font-medium px-5 py-2.5 transition-colors cursor-pointer">
-                            Batal
-                        </button>
-                        @if($isTodayEodVerified ?? false)
-                        <button type="button" disabled class="text-slate-400 dark:text-zinc-500 bg-slate-200 dark:bg-zinc-800 font-medium rounded-lg text-sm px-6 py-2.5 cursor-not-allowed">
-                            Loket Terkunci (EOD Terverifikasi)
-                        </button>
-                        @elseif(! $hasAttendance && ($isCashierQuotaFull ?? false))
-                        <button type="button" disabled class="text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-500/20 font-medium rounded-lg text-sm px-6 py-2.5 cursor-not-allowed">
-                            Kuota Kasir Penuh ({{ $activeCashiersCount }}/{{ $maxDailyCashiers }})
-                        </button>
-                        @elseif(! $hasAttendance)
-                        <button type="button" onclick="openAttendanceModal()" class="text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-6 py-2.5 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                            </svg>
-                            Isi Presensi Dahulu
-                        </button>
-                        @elseif($hasCheckedOut ?? false)
-                        <button type="button" disabled class="text-slate-400 dark:text-zinc-500 bg-slate-200 dark:bg-zinc-800 font-medium rounded-lg text-sm px-6 py-2.5 cursor-not-allowed">
-                            Shift Selesai (Sudah Presensi Pulang)
-                        </button>
-                        @elseif(! $hasOpeningBalance)
-                        <button type="button" onclick="openOpeningBalanceModal()" class="text-white bg-amber-600 hover:bg-amber-700 focus:ring-4 focus:outline-none focus:ring-amber-300 font-medium rounded-lg text-sm px-6 py-2.5 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
-                            </svg>
-                            Buka Loket Dahulu
-                        </button>
-                        @else
-                        <button type="submit" class="text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:outline-none focus:ring-orange-300 font-medium rounded-lg text-sm px-6 py-2.5 shadow-sm transition-all hover:scale-[1.01] cursor-pointer">
-                            Proses Transaksi
-                        </button>
-                        @endif
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <p id="transactionValidationHint" class="text-xs font-medium text-amber-700 dark:text-amber-300"></p>
+                        <div class="flex justify-end space-x-3 shrink-0">
+                            <button type="reset" onclick="setTimeout(() => { const cr = document.getElementById('cash_received'); if (cr) cr.value = ''; syncTransactionType(); }, 50)" class="text-gray-600 dark:text-zinc-200 bg-white dark:bg-zinc-800 hover:bg-gray-100 dark:hover:bg-zinc-700 focus:ring-4 focus:outline-none focus:ring-gray-200 dark:focus:ring-zinc-700 rounded-lg border border-gray-200 dark:border-zinc-700 text-sm font-medium px-5 py-2.5 transition-colors cursor-pointer">
+                                Batal
+                            </button>
+                            @if($isTodayEodVerified ?? false)
+                            <button type="button" disabled class="text-slate-400 dark:text-zinc-500 bg-slate-200 dark:bg-zinc-800 font-medium rounded-lg text-sm px-6 py-2.5 cursor-not-allowed">
+                                Loket Terkunci (EOD Terverifikasi)
+                            </button>
+                            @elseif(! $hasAttendance && ($isCashierQuotaFull ?? false))
+                            <button type="button" disabled class="text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-500/20 font-medium rounded-lg text-sm px-6 py-2.5 cursor-not-allowed">
+                                Kuota Kasir Penuh ({{ $activeCashiersCount }}/{{ $maxDailyCashiers }})
+                            </button>
+                            @elseif(! $hasAttendance)
+                            <button type="button" onclick="openAttendanceModal()" class="text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-6 py-2.5 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                                </svg>
+                                Isi Presensi Dahulu
+                            </button>
+                            @elseif($hasCheckedOut ?? false)
+                            <button type="button" disabled class="text-slate-400 dark:text-zinc-500 bg-slate-200 dark:bg-zinc-800 font-medium rounded-lg text-sm px-6 py-2.5 cursor-not-allowed">
+                                Shift Selesai (Sudah Presensi Pulang)
+                            </button>
+                            @elseif(! $hasOpeningBalance)
+                            <button type="button" onclick="openOpeningBalanceModal()" class="text-white bg-amber-600 hover:bg-amber-700 focus:ring-4 focus:outline-none focus:ring-amber-300 font-medium rounded-lg text-sm px-6 py-2.5 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                                </svg>
+                                Buka Loket Dahulu
+                            </button>
+                            @else
+                            <button type="submit" id="submitTransactionBtn" disabled class="text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:outline-none focus:ring-orange-300 font-medium rounded-lg text-sm px-6 py-2.5 shadow-sm transition-all hover:scale-[1.01] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:bg-orange-600">
+                                Proses Transaksi
+                            </button>
+                            @endif
+                        </div>
                     </div>
                 </form>
             </div>
@@ -960,6 +993,82 @@
     const changeLabel = document.getElementById('changeLabel');
     const changeDisplay = document.getElementById('changeDisplay');
     const changeHelperNote = document.getElementById('changeHelperNote');
+    const submitTransactionBtn = document.getElementById('submitTransactionBtn');
+    const transactionValidationHint = document.getElementById('transactionValidationHint');
+    const stampsStock = {{ (int) $stampsStock }};
+    const liveBniBalance = @json($liveBniBalance);
+
+    function formatRupiah(value) {
+        return 'Rp ' + Math.round(Number(value || 0)).toLocaleString('id-ID');
+    }
+
+    function getTransactionValidationError() {
+        const selectedOption = typeSelect && typeSelect.selectedIndex >= 0
+            ? typeSelect.options[typeSelect.selectedIndex]
+            : null;
+
+        if (!typeSelect || !typeSelect.value || !selectedOption) {
+            return 'Pilih jenis transaksi terlebih dahulu.';
+        }
+
+        const isMaterai = checkIsMaterai(selectedOption);
+        const isTarik = checkIsTarik(selectedOption);
+        const customerName = nameInput ? nameInput.value.trim() : '';
+
+        if (isMaterai) {
+            if (stampsStock <= 0) {
+                return 'Stok materai habis. Silakan lakukan restock terlebih dahulu.';
+            }
+
+            const qty = window.parseThousand(stampQtyInput ? stampQtyInput.value : 0);
+            if (qty < 1) {
+                return 'Masukkan jumlah pembelian materai minimal 1 pcs.';
+            }
+
+            if (qty > stampsStock) {
+                return `Stok materai tidak mencukupi (sisa ${stampsStock} pcs).`;
+            }
+
+            if (!customerName) {
+                return 'Lengkapi nama customer terlebih dahulu.';
+            }
+        } else {
+            const ident = identInput ? identInput.value.trim() : '';
+            if (!ident || !customerName) {
+                return 'Lengkapi identitas dan nama customer/siswa.';
+            }
+
+            const amount = window.parseThousand(amountInput ? amountInput.value : 0);
+            if (amount <= 0) {
+                return 'Masukkan nominal transaksi lebih dari Rp 0.';
+            }
+
+            if (!isTarik && liveBniBalance !== null && amount > liveBniBalance) {
+                return `Saldo BNI tidak mencukupi (sisa ${formatRupiah(liveBniBalance)}).`;
+            }
+        }
+
+        if (cashReceivedInput && cashReceivedInput.value.trim() !== '') {
+            const due = getDueFromCustomer();
+            const received = window.parseThousand(cashReceivedInput.value);
+            if (received < due) {
+                return `Uang diterima kurang dari tagihan (${formatRupiah(due)}).`;
+            }
+        }
+
+        return null;
+    }
+
+    function updateSubmitButtonState() {
+        if (!submitTransactionBtn) return;
+
+        const errorMessage = getTransactionValidationError();
+        submitTransactionBtn.disabled = Boolean(errorMessage);
+
+        if (transactionValidationHint) {
+            transactionValidationHint.textContent = errorMessage ?? '';
+        }
+    }
 
     function checkIsMaterai(option) {
         if (!option) return false;
@@ -1012,6 +1121,7 @@
             if (changeLabel) changeLabel.textContent = 'Kembalian:';
             changeDisplay.textContent = 'Rp 0';
             changeDisplay.classList.add('text-gray-500', 'dark:text-zinc-400');
+            updateSubmitButtonState();
             return;
         }
 
@@ -1025,6 +1135,8 @@
             changeDisplay.textContent = 'Rp ' + Math.round(Math.abs(diff)).toLocaleString('id-ID');
             changeDisplay.classList.add('text-red-600', 'dark:text-red-400');
         }
+
+        updateSubmitButtonState();
     }
 
     window.fillExactCash = function() {
@@ -1080,7 +1192,62 @@
 
     // 3. Autocomplete Suggestion Identitas & Nama Customer
     const searchUrl = "{{ route('kasir.customers.search') }}";
+    const suggestionActiveIndex = new WeakMap();
     let searchTimer = null;
+
+    function closeSuggestionBox(container) {
+        if (!container) return;
+        container.classList.add('hidden');
+        suggestionActiveIndex.set(container, -1);
+    }
+
+    function setSuggestionActiveIndex(container, nextIndex) {
+        const items = container.querySelectorAll('[data-suggestion-item]');
+        if (items.length === 0) {
+            suggestionActiveIndex.set(container, -1);
+            return;
+        }
+        suggestionActiveIndex.set(container, nextIndex);
+        items.forEach((el, idx) => {
+            const isActive = idx === nextIndex;
+            el.classList.toggle('bg-orange-50', isActive);
+            el.classList.toggle('dark:bg-orange-500/15', isActive);
+            el.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            if (isActive) {
+                el.scrollIntoView({ block: 'nearest' });
+            }
+        });
+    }
+
+    function bindSuggestionKeyboard(inputEl, containerEl) {
+        if (!inputEl || !containerEl) return;
+        inputEl.addEventListener('keydown', (e) => {
+            if (containerEl.classList.contains('hidden')) return;
+            const items = containerEl.querySelectorAll('[data-suggestion-item]');
+            if (items.length === 0) return;
+
+            const currentIndex = suggestionActiveIndex.get(containerEl) ?? -1;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setSuggestionActiveIndex(containerEl, (currentIndex + 1) % items.length);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                const nextIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1;
+                setSuggestionActiveIndex(containerEl, nextIndex);
+            } else if (e.key === 'Enter') {
+                if (currentIndex >= 0 && items[currentIndex]) {
+                    e.preventDefault();
+                    items[currentIndex].click();
+                }
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closeSuggestionBox(containerEl);
+            } else if (e.key === 'Tab') {
+                closeSuggestionBox(containerEl);
+            }
+        });
+    }
 
     function fetchSuggestions(query, targetInput) {
         clearTimeout(searchTimer);
@@ -1092,7 +1259,7 @@
         const trimmed = (query || '').trim();
         if (!typeId || trimmed.length === 0) {
             container.innerHTML = '';
-            container.classList.add('hidden');
+            closeSuggestionBox(container);
             return;
         }
 
@@ -1102,13 +1269,16 @@
                 .then(data => {
                     if (!data || data.length === 0) {
                         container.innerHTML = '';
-                        container.classList.add('hidden');
+                        closeSuggestionBox(container);
                         return;
                     }
 
                     container.innerHTML = '';
                     data.forEach(item => {
                         const div = document.createElement('div');
+                        div.setAttribute('role', 'option');
+                        div.setAttribute('data-suggestion-item', '1');
+                        div.setAttribute('aria-selected', 'false');
                         div.className = 'p-2.5 hover:bg-orange-50 dark:hover:bg-orange-500/15 cursor-pointer text-xs flex justify-between items-center transition-colors';
                         
                         const selectedOption = typeSelect ? typeSelect.options[typeSelect.selectedIndex] : null;
@@ -1134,19 +1304,24 @@
                             document.getElementById('customer_name').value = item.customer_name;
                             document.getElementById('is_default').value = '1';
                             document.getElementById('defaultBadge').classList.remove('hidden');
-                            identifierContainer.classList.add('hidden');
-                            nameContainer.classList.add('hidden');
+                            closeSuggestionBox(identifierContainer);
+                            closeSuggestionBox(nameContainer);
+                            updateSubmitButtonState();
                         });
                         container.appendChild(div);
                     });
+                    suggestionActiveIndex.set(container, -1);
                     container.classList.remove('hidden');
                 })
                 .catch(() => {
                     container.innerHTML = '';
-                    container.classList.add('hidden');
+                    closeSuggestionBox(container);
                 });
         }, 200);
     }
+
+    bindSuggestionKeyboard(identInput, document.getElementById('identifierSuggestions'));
+    bindSuggestionKeyboard(nameInput, document.getElementById('nameSuggestions'));
 
     identInput.addEventListener('input', (e) => {
         const selectedOption = typeSelect ? typeSelect.options[typeSelect.selectedIndex] : null;
@@ -1158,22 +1333,24 @@
 
         document.getElementById('is_default').value = '';
         document.getElementById('defaultBadge').classList.add('hidden');
+        updateSubmitButtonState();
         fetchSuggestions(e.target.value, 'identifier');
     });
 
     nameInput.addEventListener('input', (e) => {
         document.getElementById('is_default').value = '';
         document.getElementById('defaultBadge').classList.add('hidden');
+        updateSubmitButtonState();
         fetchSuggestions(e.target.value, 'name');
     });
 
     // Tutup dropdown jika klik di luar
     document.addEventListener('click', (e) => {
         if (!e.target.closest('#customer_identifier') && !e.target.closest('#identifierSuggestions')) {
-            document.getElementById('identifierSuggestions').classList.add('hidden');
+            closeSuggestionBox(document.getElementById('identifierSuggestions'));
         }
         if (!e.target.closest('#customer_name') && !e.target.closest('#nameSuggestions')) {
-            document.getElementById('nameSuggestions').classList.add('hidden');
+            closeSuggestionBox(document.getElementById('nameSuggestions'));
         }
     });
 
@@ -1265,14 +1442,213 @@
 
         document.getElementById('is_default').value = '';
         document.getElementById('defaultBadge').classList.add('hidden');
-        document.getElementById('identifierSuggestions').classList.add('hidden');
-        document.getElementById('nameSuggestions').classList.add('hidden');
+        closeSuggestionBox(document.getElementById('identifierSuggestions'));
+        closeSuggestionBox(document.getElementById('nameSuggestions'));
 
         updateTotal();
     }
 
     typeSelect.addEventListener('change', syncTransactionType);
     syncTransactionType();
+
+    // 4b. Combobox Jenis Transaksi (Dropdown + Ketik Manual)
+    (function initTransactionTypeCombobox() {
+        const searchInput = document.getElementById('transaction_type_search');
+        const toggleBtn = document.getElementById('transaction_type_toggle');
+        const chevronIcon = document.getElementById('transaction_type_chevron');
+        const dropdown = document.getElementById('transaction_type_dropdown');
+        if (!typeSelect || !searchInput || !dropdown) return;
+
+        const allOptions = Array.from(typeSelect.options).map((opt) => ({
+            value: opt.value,
+            name: opt.textContent.trim(),
+        }));
+
+        let isOpen = false;
+        let activeIndex = -1;
+        let visibleOptions = [];
+        let justFocused = false;
+
+        function getSelectedOptionData() {
+            const opt = typeSelect.options[typeSelect.selectedIndex];
+            return opt ? { value: opt.value, name: opt.textContent.trim() } : null;
+        }
+
+        function syncInputToSelected() {
+            const selected = getSelectedOptionData();
+            searchInput.value = selected ? selected.name : '';
+        }
+
+        function setActiveIndex(nextIndex) {
+            activeIndex = nextIndex;
+            const items = dropdown.querySelectorAll('[data-combobox-item]');
+            items.forEach((el, idx) => {
+                const isActive = idx === activeIndex;
+                el.classList.toggle('bg-orange-50', isActive);
+                el.classList.toggle('dark:bg-orange-500/15', isActive);
+                el.classList.toggle('text-orange-700', isActive);
+                el.classList.toggle('dark:text-orange-300', isActive);
+                el.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                if (isActive) {
+                    el.scrollIntoView({ block: 'nearest' });
+                }
+            });
+        }
+
+        function renderDropdown(filterText) {
+            const query = (filterText || '').trim().toLowerCase();
+            visibleOptions = query
+                ? allOptions.filter((item) => item.name.toLowerCase().includes(query))
+                : allOptions.slice();
+
+            dropdown.innerHTML = '';
+
+            if (visibleOptions.length === 0) {
+                activeIndex = -1;
+                const empty = document.createElement('div');
+                empty.className = 'px-3 py-2.5 text-sm text-gray-400 dark:text-zinc-500 italic';
+                empty.textContent = 'Layanan tidak ditemukan';
+                dropdown.appendChild(empty);
+                return;
+            }
+
+            const currentVal = typeSelect.value;
+            let initialActive = query ? 0 : visibleOptions.findIndex((item) => item.value === currentVal);
+            if (initialActive < 0) initialActive = 0;
+
+            visibleOptions.forEach((item, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.setAttribute('role', 'option');
+                btn.setAttribute('data-combobox-item', item.value);
+                const isSelected = item.value === currentVal;
+                btn.className = 'w-full text-left px-3 py-2 text-sm text-gray-800 dark:text-zinc-100 hover:bg-orange-50 dark:hover:bg-orange-500/15 flex items-center justify-between transition-colors cursor-pointer';
+                btn.textContent = item.name;
+
+                if (isSelected) {
+                    const check = document.createElement('span');
+                    check.className = 'text-xs font-semibold text-orange-600 dark:text-orange-400 ml-2';
+                    check.textContent = '✓';
+                    btn.appendChild(check);
+                }
+
+                btn.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    selectOption(item.value);
+                });
+
+                dropdown.appendChild(btn);
+            });
+
+            setActiveIndex(initialActive);
+        }
+
+        function openDropdown(shouldFilter) {
+            isOpen = true;
+            dropdown.classList.remove('hidden');
+            searchInput.setAttribute('aria-expanded', 'true');
+            if (chevronIcon) chevronIcon.classList.add('rotate-180');
+            renderDropdown(shouldFilter ? searchInput.value : '');
+        }
+
+        function closeDropdown(revertIfInvalid) {
+            isOpen = false;
+            dropdown.classList.add('hidden');
+            searchInput.setAttribute('aria-expanded', 'false');
+            if (chevronIcon) chevronIcon.classList.remove('rotate-180');
+            activeIndex = -1;
+            if (revertIfInvalid) {
+                syncInputToSelected();
+            }
+        }
+
+        function selectOption(value) {
+            const changed = typeSelect.value !== value;
+            typeSelect.value = value;
+            syncInputToSelected();
+            closeDropdown(false);
+            if (changed) {
+                typeSelect.dispatchEvent(new Event('change'));
+            }
+        }
+
+        searchInput.addEventListener('focus', () => {
+            justFocused = true;
+            searchInput.select();
+            openDropdown(false);
+        });
+
+        searchInput.addEventListener('mouseup', (e) => {
+            if (justFocused) {
+                e.preventDefault();
+                justFocused = false;
+            }
+        });
+
+        searchInput.addEventListener('click', () => {
+            if (!isOpen) {
+                openDropdown(false);
+            }
+        });
+
+        searchInput.addEventListener('input', () => {
+            justFocused = false;
+            const hasQuery = searchInput.value.trim().length > 0;
+            openDropdown(hasQuery);
+        });
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!isOpen) {
+                    openDropdown(false);
+                } else if (visibleOptions.length > 0) {
+                    setActiveIndex((activeIndex + 1) % visibleOptions.length);
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!isOpen) {
+                    openDropdown(false);
+                } else if (visibleOptions.length > 0) {
+                    setActiveIndex((activeIndex - 1 + visibleOptions.length) % visibleOptions.length);
+                }
+            } else if (e.key === 'Enter') {
+                if (isOpen) {
+                    e.preventDefault();
+                    if (activeIndex >= 0 && visibleOptions[activeIndex]) {
+                        selectOption(visibleOptions[activeIndex].value);
+                    }
+                }
+            } else if (e.key === 'Escape') {
+                if (isOpen) {
+                    e.preventDefault();
+                    closeDropdown(true);
+                }
+            } else if (e.key === 'Tab') {
+                closeDropdown(true);
+            }
+        });
+
+        searchInput.addEventListener('blur', () => {
+            closeDropdown(true);
+        });
+
+        if (toggleBtn) {
+            toggleBtn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+            });
+            toggleBtn.addEventListener('click', () => {
+                if (isOpen) {
+                    closeDropdown(true);
+                } else {
+                    searchInput.focus();
+                }
+            });
+        }
+
+        typeSelect.addEventListener('change', syncInputToSelected);
+        syncInputToSelected();
+    })();
 
     // 5. Validasi Form & Verifikasi Identitas Default
     const checkDefaultUrl = "{{ route('kasir.customers.check-default') }}";
@@ -1324,30 +1700,15 @@
         const selectedOption = typeSelect.options[typeSelect.selectedIndex];
         const isMaterai = checkIsMaterai(selectedOption);
         const isSpp = checkIsSpp(selectedOption);
-        const stampsStock = {{ $stampsStock }};
+        const validationError = getTransactionValidationError();
+
+        if (validationError) {
+            alert(validationError);
+            event.preventDefault();
+            return false;
+        }
 
         if (isMaterai) {
-            const qty = window.parseThousand(stampQtyInput ? stampQtyInput.value : 0);
-            if (qty <= 0) {
-                alert('Silakan masukkan jumlah pembelian materai (minimal 1 pcs).');
-                if (stampQtyInput) stampQtyInput.focus();
-                event.preventDefault();
-                return false;
-            }
-
-            if (stampsStock <= 0) {
-                alert('Transaksi tidak dapat diproses: Stok materai habis! Silakan lakukan restock terlebih dahulu.');
-                event.preventDefault();
-                return false;
-            }
-
-            if (qty > stampsStock) {
-                alert(`Transaksi tidak dapat diproses: Stok materai tidak mencukupi! Sisa stok saat ini: ${stampsStock} pcs, jumlah diminta: ${qty} pcs.`);
-                if (stampQtyInput) stampQtyInput.focus();
-                event.preventDefault();
-                return false;
-            }
-
             updateTotal();
             isSubmitting = true;
             return true;
