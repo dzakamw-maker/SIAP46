@@ -12,6 +12,7 @@ use App\Models\Transaction;
 use App\Models\TransactionType;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,6 +53,7 @@ class CashierController extends Controller
         $liveBalances = DailyRecap::calculateSystemBalancesForDate(today(), $openingBalance);
         $liveBniBalance = $hasOpeningBalance ? $liveBalances['system_bni_balance'] : null;
         $liveCashBalance = $hasOpeningBalance ? $liveBalances['system_cash_amount'] : null;
+        $pendingEodSummary = $openingBalance?->getPendingEodSummary($liveBalances);
         $todayMutations = BalanceMutation::with('user')
             ->whereDate('mutation_date', today())
             ->latest('id')
@@ -80,7 +82,9 @@ class CashierController extends Controller
             'todayMutations',
             'mutationTypes',
             'maxDailyCashiers',
-            'activeCashiersCount'
+            'activeCashiersCount',
+            'pendingEodSummary',
+            'checkoutBlockedByEodReason'
         ));
     }
 
@@ -555,6 +559,13 @@ class CashierController extends Controller
                 ]);
         }
 
+        DailyRecap::markNeedsEodUpdateForDate(today(), [
+            'action' => 'transaction_created',
+            'title' => 'Transaksi Baru #'.$txNumber,
+            'detail' => $type->name.' • Rp '.number_format((float) ($createdTransaction?->amount ?? $amount), 0, ',', '.').' ('.$createdCustomer->customer_name.')',
+            'actor' => auth()->user()?->full_name ?? auth()->user()?->username ?? 'Kasir',
+        ]);
+
         return redirect()->route('kasir.dashboard')
             ->with('success', 'Transaksi #'.$txNumber.' ('.$type->name.') atas nama '.$createdCustomer->customer_name.' berhasil diproses!')
             ->with('receipt_transaction_id', $createdTransaction?->id);
@@ -657,6 +668,13 @@ class CashierController extends Controller
             'notes' => $validated['notes'] ?? 'Restock Materai',
         ]);
 
+        DailyRecap::markNeedsEodUpdateForDate(Carbon::parse($validated['record_date']), [
+            'action' => 'stamp_restocked',
+            'title' => 'Restock Materai +'.$quantityPurchased.' pcs',
+            'detail' => 'Total beli Rp '.number_format($amount, 0, ',', '.'),
+            'actor' => auth()->user()?->full_name ?? auth()->user()?->username ?? 'Kasir',
+        ]);
+
         return redirect()->route('kasir.stamps')->with('success', 'Restock '.$quantityPurchased.' pcs materai berhasil disimpan. Stok saat ini: '.$newStock.' pcs.');
     }
 
@@ -671,6 +689,7 @@ class CashierController extends Controller
         $stampsStock = $systemBalances['system_stamp_count'];
         $stampCostPrice = Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
         $hasActiveShift = $this->hasActiveShiftToday();
+        $pendingEodSummary = $recap?->getPendingEodSummary($systemBalances);
 
         return view('cashier.eod', compact(
             'recap',
@@ -679,7 +698,8 @@ class CashierController extends Controller
             'cashInSystem',
             'stampsStock',
             'stampCostPrice',
-            'hasActiveShift'
+            'hasActiveShift',
+            'pendingEodSummary'
         ));
     }
 
@@ -692,6 +712,13 @@ class CashierController extends Controller
         if (DailyRecap::isLockedForDate(today())) {
             return back()->withErrors([
                 'actual_bni_balance' => 'Laporan EOD hari ini sudah diverifikasi oleh Guru dan terkunci permanen.',
+            ]);
+        }
+
+        $existingRecap = DailyRecap::whereDate('recap_date', today())->first();
+        if ($existingRecap && $existingRecap->is_closed && ! $existingRecap->needs_eod_update && ! $request->boolean('is_revision')) {
+            return back()->withErrors([
+                'actual_bni_balance' => 'Laporan EOD hari ini sudah dikirim dan belum ada transaksi/perubahan baru. Klik tombol "Revisi Data" jika ingin memperbaiki angka fisik.',
             ]);
         }
 
@@ -731,6 +758,8 @@ class CashierController extends Controller
                 'notes' => $validated['notes'] ?? null,
                 'recorded_by' => auth()->id(),
                 'is_closed' => true,
+                'needs_eod_update' => false,
+                'pending_eod_changes' => null,
             ]
         );
 
@@ -831,6 +860,13 @@ class CashierController extends Controller
         });
 
         $label = BalanceMutation::TYPES[$validated['type']]['label'];
+
+        DailyRecap::markNeedsEodUpdateForDate(today(), [
+            'action' => 'mutation_created',
+            'title' => 'Mutasi: '.$label,
+            'detail' => 'Rp '.number_format($amount, 0, ',', '.').(! empty($validated['notes']) ? ' • '.$validated['notes'] : ''),
+            'actor' => auth()->user()?->full_name ?? auth()->user()?->username ?? 'Kasir',
+        ]);
 
         return redirect()->route('kasir.dashboard')
             ->with('success', $label.' sebesar Rp '.number_format($amount, 0, ',', '.').' berhasil dicatat.');

@@ -291,4 +291,30 @@ class CashierBalanceAndMutationTest extends TestCase
         $this->assertEquals(1200000.0, (float) $tx2->bni_balance_after);
         $this->assertEquals(1200000.0, (float) $recap->bni_balance_remaining);
     }
+
+    public function test_cashier_mutation_after_eod_submission_marks_needs_eod_update(): void
+    {
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_eod_mut');
+
+        $recap = DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 500000,
+            'opening_cash_balance' => 100000,
+            'bni_balance_remaining' => 500000,
+            'is_closed' => true,
+            'needs_eod_update' => false,
+            'opened_by' => $cashier->id,
+        ]);
+
+        $resp = $this->actingAs($cashier)->post(route('kasir.mutations.store'), [
+            'type' => BalanceMutation::TYPE_TOPUP_BNI,
+            'amount' => 100000,
+            'notes' => 'Top-up setelah kirim EOD',
+        ]);
+        $resp->assertRedirect(route('kasir.dashboard'));
+
+        $recap->refresh();
+        $this->assertTrue($recap->needs_eod_update);
+    }
+
 }

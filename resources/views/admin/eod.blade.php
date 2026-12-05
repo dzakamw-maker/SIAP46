@@ -192,6 +192,12 @@
                                     Terverifikasi
                                 </span>
                                 <div class="text-xs text-gray-400 dark:text-zinc-500 mt-0.5">oleh {{ $recap->verifiedBy->full_name ?? 'Guru' }}</div>
+                            @elseif($recap->is_closed && $recap->needs_eod_update)
+                                <span class="inline-flex items-center gap-1.5 text-xs font-medium bg-orange-100 dark:bg-orange-500/15 text-orange-800 dark:text-orange-300 px-2.5 py-1 rounded-full">
+                                    <svg class="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.4 12.82A1 1 0 003.75 18h16.5a1 1 0 00.86-1.32l-7.4-12.82a1 1 0 00-1.72 0z"/></svg>
+                                    Perlu Update EOD
+                                    <x-eod-update-info :summary="$pendingEodSummaries[$recap->id] ?? null" align="right" />
+                                </span>
                             @elseif($recap->is_closed)
                                 <span class="inline-flex items-center text-xs font-medium bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 px-2.5 py-1 rounded-full">
                                     <svg class="w-3.5 h-3.5 mr-1 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -211,6 +217,8 @@
                                 </button>
                                 @if($recap->verified_by)
                                     <span class="text-xs text-gray-400 dark:text-zinc-500 italic">Sudah Disetujui</span>
+                                @elseif($recap->is_closed && $recap->needs_eod_update)
+                                    <span class="text-xs text-orange-600 dark:text-orange-400 font-medium italic">Menunggu Update Kasir</span>
                                 @elseif($recap->is_closed)
                                     <button type="button" onclick='openVerifyModal(@json($recap->id), @json($recap->recap_date?->format("d/m/Y") ?? "-"), @json($recap->recordedBy->full_name ?? "Kasir"), @json((float) ($recap->bni_balance_remaining ?? 0)), @json((float) ($audit["system_bni_balance"] ?? 0)), @json($diffBni ?? 0), @json((float) ($recap->cash_amount ?? 0)), @json((float) ($audit["system_cash_amount"] ?? 0)), @json($diffCash ?? 0), @json((int) ($recap->stamp_remaining_value ?? 0)), @json((int) ($audit["system_stamp_count"] ?? 0)), @json($diffStamp ?? 0))' class="inline-flex items-center px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium rounded-lg transition-colors shadow-sm cursor-pointer">
                                         <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
@@ -258,6 +266,16 @@
             </div>
 
             <div id="detailContent" class="hidden space-y-6">
+                <!-- Perubahan Belum Ter-update EOD -->
+                <div id="detailPendingEodBox" class="hidden p-4 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-xs space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-semibold text-amber-900 dark:text-amber-300">Perubahan Belum Ter-update EOD</span>
+                        <span id="detailPendingEodCount" class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-medium"></span>
+                    </div>
+                    <div id="detailPendingEodDeltas" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+                    <ul id="detailPendingEodChanges" class="space-y-1.5 max-h-36 overflow-y-auto"></ul>
+                </div>
+
                 <!-- Info Petugas & Saldo Awal -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="bg-gray-50 dark:bg-zinc-800/60 rounded-lg p-3.5 border border-gray-100 dark:border-zinc-800 text-xs space-y-1.5">
@@ -558,7 +576,7 @@
             if (!response.ok) throw new Error('Request failed');
             const data = await response.json();
 
-            const { recap, audit, summary, transactions, mutations, stamps, on_duty_cashiers: onDutyCashiers = [] } = data;
+            const { recap, audit, summary, transactions, mutations, stamps, on_duty_cashiers: onDutyCashiers = [], pending_eod_summary: pendingEodSummary = null } = data;
             document.getElementById('detailDate').textContent = recap.recap_date;
 
             const badge = document.getElementById('detailStatusBadge');
@@ -566,12 +584,61 @@
             if (recap.is_verified) {
                 badge.textContent = 'Terverifikasi';
                 badge.classList.add('bg-green-100', 'dark:bg-emerald-500/15', 'text-green-800', 'dark:text-emerald-300');
+            } else if (recap.is_closed && recap.needs_eod_update) {
+                badge.textContent = 'Perlu Update EOD';
+                badge.classList.add('bg-orange-100', 'dark:bg-orange-500/15', 'text-orange-800', 'dark:text-orange-300');
             } else if (recap.is_closed) {
                 badge.textContent = 'Menunggu Verifikasi';
                 badge.classList.add('bg-amber-100', 'dark:bg-amber-500/15', 'text-amber-800', 'dark:text-amber-300');
             } else {
                 badge.textContent = 'Loket Aktif (Belum EOD)';
                 badge.classList.add('bg-gray-100', 'dark:bg-zinc-800', 'text-gray-600', 'dark:text-zinc-300');
+            }
+
+            const pendingBox = document.getElementById('detailPendingEodBox');
+            if (recap.needs_eod_update && pendingEodSummary) {
+                const changes = pendingEodSummary.changes || [];
+                const deltas = pendingEodSummary.deltas || {};
+                document.getElementById('detailPendingEodCount').textContent = changes.length ? `${changes.length} aktivitas` : 'Perlu cek ulang';
+
+                const deltaKeys = [
+                    { key: 'bni', isStamp: false },
+                    { key: 'cash', isStamp: false },
+                    { key: 'stamp', isStamp: true },
+                ];
+                document.getElementById('detailPendingEodDeltas').innerHTML = deltaKeys.map(({ key, isStamp }) => {
+                    const item = deltas[key];
+                    if (!item) return '';
+                    const delta = Number(item.delta || 0);
+                    const hasChange = isStamp ? delta !== 0 : Math.abs(delta) >= 0.01;
+                    const deltaText = isStamp
+                        ? (delta === 0 ? '0 pcs' : `${delta > 0 ? '+' : '-'}${Math.abs(delta)} pcs`)
+                        : formatSignedRp(delta);
+                    const cls = hasChange
+                        ? (delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')
+                        : 'text-gray-400 dark:text-zinc-500';
+                    return `<div class="rounded-lg bg-white/80 dark:bg-zinc-900/70 border border-amber-100 dark:border-amber-500/20 px-2.5 py-1.5 flex items-center justify-between gap-2">
+                        <span class="text-gray-600 dark:text-zinc-300">${escapeHtml(item.label)}</span>
+                        <span class="font-mono font-semibold ${cls}">${escapeHtml(deltaText)}</span>
+                    </div>`;
+                }).join('');
+
+                document.getElementById('detailPendingEodChanges').innerHTML = changes.length
+                    ? changes.map((c) => `<li class="rounded-lg bg-white/80 dark:bg-zinc-900/70 border border-amber-100 dark:border-amber-500/20 px-2.5 py-1.5 flex items-start justify-between gap-2">
+                        <div>
+                            <div class="font-semibold text-gray-800 dark:text-zinc-100">${escapeHtml(c.title || 'Perubahan Data')}</div>
+                            ${c.detail ? `<div class="text-[11px] text-gray-600 dark:text-zinc-300">${escapeHtml(c.detail)}</div>` : ''}
+                        </div>
+                        <div class="text-right shrink-0 text-[11px] text-gray-400 dark:text-zinc-500 font-mono">
+                            ${c.time ? escapeHtml(c.time) : ''}
+                            ${c.actor ? `<div>${escapeHtml(c.actor)}</div>` : ''}
+                        </div>
+                    </li>`).join('')
+                    : '<li class="text-[11px] text-amber-800 dark:text-amber-300 italic">Terdapat perubahan data setelah EOD terakhir dikirim.</li>';
+
+                pendingBox.classList.remove('hidden');
+            } else {
+                pendingBox.classList.add('hidden');
             }
 
             document.getElementById('detailOpenedBy').textContent = recap.opened_by || '-';
@@ -653,7 +720,7 @@
                     </tr>`).join('')
                 : '<tr><td colspan="5" class="px-3 py-4 text-center text-gray-400">Tidak ada pergerakan materai.</td></tr>';
 
-            if (recap.is_closed && !recap.is_verified) {
+            if (recap.is_closed && !recap.is_verified && !recap.needs_eod_update) {
                 verifyBtn.classList.remove('hidden');
                 verifyBtn.onclick = () => {
                     closeDetailModal();

@@ -43,6 +43,21 @@
             </span>
         </div>
     </div>
+    @elseif($recap && $recap->is_closed && $recap->needs_eod_update)
+    <div class="mb-6 p-4 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-amber-900 dark:text-amber-200 text-sm flex items-start gap-3 shadow-sm">
+        <svg class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <div>
+            <div class="flex items-center gap-2">
+                <span class="font-semibold block">Ada Transaksi / Perubahan Baru Setelah EOD Terakhir</span>
+                <x-eod-update-info :summary="$pendingEodSummary ?? null" align="left" />
+            </div>
+            <span class="text-xs text-amber-700 dark:text-amber-300">
+                Laporan EOD sebelumnya sudah dikirim oleh {{ $recap->recordedBy?->full_name ?? 'Kasir' }}, namun terdapat transaksi atau perubahan saldo baru hari ini. Silakan periksa kembali fisik uang/saldo dan klik <strong>Perbarui Laporan EOD</strong>.
+            </span>
+        </div>
+    </div>
     @elseif($recap && $recap->is_closed)
     <div class="mb-6 p-4 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/25 text-blue-800 dark:text-blue-200 text-sm flex items-start gap-3 shadow-sm">
         <svg class="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -53,7 +68,7 @@
             <span class="text-xs text-blue-600 dark:text-blue-300">
                 Dikirim oleh {{ $recap->recordedBy?->full_name ?? 'Kasir' }} • Status: 
                 <strong>Menunggu Verifikasi Guru</strong>.
-                Anda masih dapat memperbarui data jika terdapat revisi perhitungan fisik sebelum diverifikasi Guru.
+                Tombol kirim dinonaktifkan untuk semua kasir dan akan aktif kembali otomatis jika ada transaksi baru, atau gunakan tombol <strong>Revisi Data</strong> untuk koreksi salah ketik.
             </span>
         </div>
     </div>
@@ -62,7 +77,10 @@
     @php
         $isEodLocked = $recap && $recap->verified_by !== null;
         $isReadOnlyShift = ! ($hasActiveShift ?? false);
-        $isFormDisabled = $isEodLocked || $isReadOnlyShift;
+        $needsUpdate = ! $isEodLocked && ! $isReadOnlyShift && $recap && $recap->is_closed && $recap->needs_eod_update;
+        $isWaitingNoChanges = ! $isEodLocked && ! $isReadOnlyShift && $recap && $recap->is_closed && ! $recap->needs_eod_update;
+        $isFormDisabled = $isEodLocked || $isReadOnlyShift || $isWaitingNoChanges;
+        $useSavedActualValues = $recap && $recap->is_closed && ! $recap->needs_eod_update;
     @endphp
 
     @if(! $isEodLocked && $isReadOnlyShift)
@@ -92,6 +110,7 @@
         <div class="p-6">
             <form action="{{ route('kasir.eod.store') }}" method="POST">
                 @csrf
+                <input type="hidden" name="is_revision" id="eod_is_revision" value="0">
                 <div class="mb-4">
                     <label class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Tanggal Rekap</label>
                     <input type="date" value="{{ date('Y-m-d') }}" readonly class="bg-gray-100 dark:bg-zinc-800/70 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-300 text-sm rounded-lg block w-full p-2.5 cursor-not-allowed">
@@ -105,7 +124,7 @@
                     </div>
                     <div>
                         <label for="actual_bni_balance" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Sisa Saldo BNI Aktual (Sesuai mutasi rekening) <span class="text-red-500">*</span></label>
-                        <input type="text" inputmode="numeric" data-thousand-format name="actual_bni_balance" id="actual_bni_balance" required {{ $isFormDisabled ? 'disabled' : '' }} value="{{ old('actual_bni_balance', (int) round((float) ($recap?->is_closed ? ($recap->bni_balance_remaining ?? $bniBalanceSystem) : $bniBalanceSystem))) }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium disabled:opacity-60 disabled:cursor-not-allowed" placeholder="Masukkan saldo akhir di m-banking">
+                        <input type="text" inputmode="numeric" data-thousand-format name="actual_bni_balance" id="actual_bni_balance" required {{ $isFormDisabled ? 'disabled' : '' }} value="{{ old('actual_bni_balance', (int) round((float) ($useSavedActualValues ? ($recap->bni_balance_remaining ?? $bniBalanceSystem) : $bniBalanceSystem))) }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium disabled:opacity-60 disabled:cursor-not-allowed" placeholder="Masukkan saldo akhir di m-banking">
                     </div>
                 </div>
 
@@ -117,7 +136,7 @@
                     </div>
                     <div>
                         <label for="actual_cash_amount" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Total Uang Tunai Fisik (Rp) <span class="text-red-500">*</span></label>
-                        <input type="text" inputmode="numeric" data-thousand-format name="actual_cash_amount" id="actual_cash_amount" required {{ $isFormDisabled ? 'disabled' : '' }} value="{{ old('actual_cash_amount', (int) round((float) ($recap?->is_closed ? ($recap->cash_amount ?? $cashInSystem) : $cashInSystem))) }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium disabled:opacity-60 disabled:cursor-not-allowed" placeholder="Hitung total uang fisik di laci">
+                        <input type="text" inputmode="numeric" data-thousand-format name="actual_cash_amount" id="actual_cash_amount" required {{ $isFormDisabled ? 'disabled' : '' }} value="{{ old('actual_cash_amount', (int) round((float) ($useSavedActualValues ? ($recap->cash_amount ?? $cashInSystem) : $cashInSystem))) }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium disabled:opacity-60 disabled:cursor-not-allowed" placeholder="Hitung total uang fisik di laci">
                     </div>
                 </div>
 
@@ -129,7 +148,7 @@
                     </div>
                     <div>
                         <label for="actual_stamp_count" class="block mb-2 text-sm font-medium text-gray-700 dark:text-zinc-300">Sisa Materai Fisik (pcs) <span class="text-red-500">*</span></label>
-                        <input type="text" inputmode="numeric" data-thousand-format name="actual_stamp_count" id="actual_stamp_count" required {{ $isFormDisabled ? 'disabled' : '' }} value="{{ old('actual_stamp_count', (int) round((float) ($recap?->is_closed ? ($recap->stamp_remaining_value ?? $stampsStock) : $stampsStock))) }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium disabled:opacity-60 disabled:cursor-not-allowed" placeholder="Hitung jumlah lembar materai">
+                        <input type="text" inputmode="numeric" data-thousand-format name="actual_stamp_count" id="actual_stamp_count" required {{ $isFormDisabled ? 'disabled' : '' }} value="{{ old('actual_stamp_count', (int) round((float) ($useSavedActualValues ? ($recap->stamp_remaining_value ?? $stampsStock) : $stampsStock))) }}" class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium disabled:opacity-60 disabled:cursor-not-allowed" placeholder="Hitung jumlah lembar materai">
                     </div>
                 </div>
 
@@ -157,9 +176,16 @@
                         <button type="button" disabled class="text-slate-400 dark:text-zinc-500 bg-slate-200 dark:bg-zinc-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center cursor-not-allowed">
                             Mode Read-Only
                         </button>
+                    @elseif($isWaitingNoChanges)
+                        <button type="button" id="eodRevisionBtn" onclick="enableEodRevision()" class="text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 border border-amber-300 dark:border-amber-500/30 font-medium rounded-lg text-sm px-4 py-2.5 text-center transition-colors cursor-pointer">
+                            Revisi Data
+                        </button>
+                        <button type="submit" id="eodSubmitBtn" disabled class="text-slate-400 dark:text-zinc-500 bg-slate-200 dark:bg-zinc-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center cursor-not-allowed">
+                            Laporan EOD Sudah Terkirim
+                        </button>
                     @else
                         <button type="submit" class="text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:outline-none focus:ring-orange-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center shadow-sm cursor-pointer">
-                            {{ $recap && $recap->is_closed ? 'Perbarui Laporan EOD' : 'Kirim Laporan EOD' }}
+                            {{ $needsUpdate ? 'Perbarui Laporan EOD' : 'Kirim Laporan EOD' }}
                         </button>
                     @endif
                 </div>
@@ -167,4 +193,37 @@
         </div>
     </div>
 </div>
+
+@if($isWaitingNoChanges)
+<script>
+    function enableEodRevision() {
+        const fieldIds = ['actual_bni_balance', 'actual_cash_amount', 'actual_stamp_count', 'notes'];
+        fieldIds.forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.disabled = false;
+            }
+        });
+
+        const revInput = document.getElementById('eod_is_revision');
+        if (revInput) {
+            revInput.value = '1';
+        }
+
+        const revBtn = document.getElementById('eodRevisionBtn');
+        if (revBtn) {
+            revBtn.classList.add('hidden');
+        }
+
+        const submitBtn = document.getElementById('eodSubmitBtn');
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.className = 'text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:outline-none focus:ring-orange-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center shadow-sm cursor-pointer';
+            submitBtn.textContent = 'Simpan Revisi EOD';
+        }
+
+        document.getElementById('actual_bni_balance')?.focus();
+    }
+</script>
+@endif
 @endsection

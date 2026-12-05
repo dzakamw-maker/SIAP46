@@ -27,6 +27,8 @@ class DailyRecap extends Model
             'system_stamp_count' => 'integer',
             'total' => 'decimal:2',
             'is_closed' => 'boolean',
+            'needs_eod_update' => 'boolean',
+            'pending_eod_changes' => 'array',
         ];
     }
 
@@ -65,6 +67,90 @@ class DailyRecap extends Model
         return static::whereDate('recap_date', $targetDate)
             ->whereNotNull('verified_by')
             ->exists();
+    }
+
+    /**
+     * Menandai laporan EOD yang sudah dikirim (belum diverifikasi) agar diperbarui ulang
+     * karena ada perubahan transaksi, restock materai, atau mutasi saldo,
+     * serta mencatat rincian perubahannya.
+     *
+     * @param  array{action?: string, title?: string, detail?: string, actor?: string, time?: string}|null  $change
+     */
+    public static function markNeedsEodUpdateForDate(Carbon $date, ?array $change = null): void
+    {
+        $recap = static::whereDate('recap_date', $date)
+            ->where('is_closed', true)
+            ->whereNull('verified_by')
+            ->first();
+
+        if (! $recap) {
+            return;
+        }
+
+        $recap->needs_eod_update = true;
+
+        if ($change !== null) {
+            $changes = $recap->pending_eod_changes ?? [];
+            $changes[] = array_merge(['time' => now()->format('H:i')], $change);
+            $recap->pending_eod_changes = $changes;
+        }
+
+        $recap->save();
+    }
+
+    /**
+     * Mengembalikan ringkasan perubahan yang belum ter-update pada laporan EOD.
+     *
+     * @param  array{system_bni_balance: float, system_cash_amount: float, system_stamp_count: int}|null  $liveBalances
+     * @return array{
+     *     changes: array<int, array<string, mixed>>,
+     *     deltas: array{
+     *         bni: array{label: string, previous: float, current: float, delta: float},
+     *         cash: array{label: string, previous: float, current: float, delta: float},
+     *         stamp: array{label: string, previous: int, current: int, delta: int}
+     *     }
+     * }|null
+     */
+    public function getPendingEodSummary(?array $liveBalances = null): ?array
+    {
+        if (! $this->is_closed || ! $this->needs_eod_update || $this->verified_by !== null) {
+            return null;
+        }
+
+        $targetDate = $this->recap_date ? Carbon::parse($this->recap_date) : today();
+        $live = $liveBalances ?? static::calculateSystemBalancesForDate($targetDate, $this);
+
+        $prevBni = round((float) ($this->system_bni_balance ?? $live['system_bni_balance']), 2);
+        $prevCash = round((float) ($this->system_cash_amount ?? $live['system_cash_amount']), 2);
+        $prevStamp = (int) ($this->system_stamp_count ?? $live['system_stamp_count']);
+
+        $currBni = round((float) $live['system_bni_balance'], 2);
+        $currCash = round((float) $live['system_cash_amount'], 2);
+        $currStamp = (int) $live['system_stamp_count'];
+
+        return [
+            'changes' => array_values($this->pending_eod_changes ?? []),
+            'deltas' => [
+                'bni' => [
+                    'label' => 'Saldo BNI Sistem',
+                    'previous' => $prevBni,
+                    'current' => $currBni,
+                    'delta' => round($currBni - $prevBni, 2),
+                ],
+                'cash' => [
+                    'label' => 'Kas Tunai Sistem',
+                    'previous' => $prevCash,
+                    'current' => $currCash,
+                    'delta' => round($currCash - $prevCash, 2),
+                ],
+                'stamp' => [
+                    'label' => 'Stok Materai Sistem',
+                    'previous' => $prevStamp,
+                    'current' => $currStamp,
+                    'delta' => $currStamp - $prevStamp,
+                ],
+            ],
+        ];
     }
 
     /**

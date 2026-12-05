@@ -286,6 +286,7 @@ class CashierOpeningBalanceAndEodTest extends TestCase
             'actual_cash_amount' => 1503000,
             'actual_stamp_count' => 0,
             'notes' => 'Revisi uang laci ditemukan, klop',
+            'is_revision' => '1',
         ])->assertRedirect(route('kasir.eod'));
 
         $recap->refresh();
@@ -343,6 +344,91 @@ class CashierOpeningBalanceAndEodTest extends TestCase
         $this->assertSame('2026-12-01 07:45:00', $attendance->checked_in_at?->format('Y-m-d H:i:s'));
         $this->assertSame('2026-12-01 15:30:00', $attendance->checked_out_at?->format('Y-m-d H:i:s'));
         $this->assertSame('7j 45m', $attendance->formattedShiftDuration());
+    public function test_eod_locks_after_submit_reopens_on_new_transaction_and_blocks_guru_verify_until_updated(): void
+    {
+        $cashierA = $this->createCashierUser('kasir_a', 'Kasir A');
+        $cashierB = $this->createCashierUser('kasir_b', 'Kasir B');
+        $adminRole = Role::firstOrCreate(['name' => 'Admin']);
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Guru Pembimbing',
+            'username' => 'guru_eod',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $type = TransactionType::create([
+            'code' => 'TARIK_TUNAI',
+            'name' => 'Tarik Tunai',
+            'default_admin_fee' => 5000,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($cashierA)->post(route('kasir.opening-balance.store'), [
+            'opening_bni_balance' => 3000000,
+            'opening_cash_balance' => 500000,
+        ]);
+
+        // 1. Kasir A kirim EOD awal
+        $this->actingAs($cashierA)->post(route('kasir.eod.store'), [
+            'actual_bni_balance' => 3000000,
+            'actual_cash_amount' => 500000,
+            'actual_stamp_count' => 0,
+        ])->assertRedirect(route('kasir.eod'));
+
+        // 2. Tanpa transaksi baru & tanpa is_revision, Kasir B tidak bisa kirim ulang
+        $this->actingAs($cashierB)->post(route('kasir.eod.store'), [
+            'actual_bni_balance' => 3000000,
+            'actual_cash_amount' => 500000,
+            'actual_stamp_count' => 0,
+        ])->assertSessionHasErrors('actual_bni_balance');
+
+        // 3. Koreksi salah ketik lewat is_revision=1 tetap diizinkan
+        $this->actingAs($cashierA)->post(route('kasir.eod.store'), [
+            'actual_bni_balance' => 3000000,
+            'actual_cash_amount' => 495000,
+            'actual_stamp_count' => 0,
+            'is_revision' => '1',
+        ])->assertRedirect(route('kasir.eod'));
+
+        // 4. Kasir B menginput transaksi baru -> needs_eod_update menjadi true
+        $this->actingAs($cashierB)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '0123456789',
+            'customer_name' => 'Siswa Baru',
+            'amount' => 100000,
+            'admin_fee' => 5000,
+        ])->assertRedirect(route('kasir.dashboard'));
+
+        $recap = DailyRecap::whereDate('recap_date', today())->firstOrFail();
+        $this->assertTrue($recap->needs_eod_update);
+
+        // Halaman EOD otomatis mengisi kolom kanan mengikuti saldo sistem terbaru dan tetap bisa diedit
+        $this->actingAs($cashierB)->post(route('kasir.attendance.store'), [
+            'student_note' => 'Shift Kasir B',
+        ]);
+        $eodPage = $this->actingAs($cashierB)->get(route('kasir.eod'));
+        $eodPage->assertOk();
+        $eodPage->assertSee('value="3100000"', false);
+        $eodPage->assertSee('value="405000"', false);
+
+        // 5. Guru tidak bisa memverifikasi selama EOD belum diperbarui
+        $this->actingAs($admin)->post(route('admin.eod.verify', $recap))
+            ->assertSessionHasErrors('eod');
+
+        // 6. Kasir B memperbarui laporan EOD -> needs_eod_update kembali false
+        $this->actingAs($cashierB)->post(route('kasir.eod.store'), [
+            'actual_bni_balance' => 3100000,
+            'actual_cash_amount' => 405000,
+            'actual_stamp_count' => 0,
+        ])->assertRedirect(route('kasir.eod'));
+
+        $this->assertFalse($recap->fresh()->needs_eod_update);
+
+        // 7. Guru sekarang bisa memverifikasi EOD
+        $this->actingAs($admin)->post(route('admin.eod.verify', $recap))
+            ->assertSessionHasNoErrors();
+        $this->assertSame($admin->id, $recap->fresh()->verified_by);
     }
 
     public function test_cashier_cannot_reopen_loket_once_opening_balance_is_recorded_for_today(): void
@@ -366,5 +452,102 @@ class CashierOpeningBalanceAndEodTest extends TestCase
         $recap->refresh();
         $this->assertEquals(4000000.0, (float) $recap->opening_bni_balance);
         $this->assertEquals(3500000.0, (float) $recap->bni_balance_remaining);
+    }
+
+    public function test_pending_eod_changes_detail_is_recorded_rendered_and_cleared_on_update(): void
+    {
+        $cashier = $this->createCashierUser('kasir_detail_eod', 'Kasir Detail EOD');
+        $adminRole = Role::firstOrCreate(['name' => 'Admin']);
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'username' => 'admin_detail_eod',
+            'full_name' => 'Guru Detail EOD',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $type = TransactionType::create([
+            'code' => 'TARIK_TUNAI',
+            'name' => 'Tarik Tunai',
+            'default_admin_fee' => 5000,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($cashier)->post(route('kasir.opening-balance.store'), [
+            'opening_bni_balance' => 3000000,
+            'opening_cash_balance' => 500000,
+        ]);
+        $this->actingAs($cashier)->post(route('kasir.attendance.store'), [
+            'student_note' => 'Shift Detail',
+        ]);
+
+        $this->actingAs($cashier)->post(route('kasir.eod.store'), [
+            'actual_bni_balance' => 3000000,
+            'actual_cash_amount' => 500000,
+            'actual_stamp_count' => 0,
+        ])->assertRedirect(route('kasir.eod'));
+
+        // 1. Transaksi baru setelah EOD
+        $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
+            'transaction_type_id' => $type->id,
+            'customer_identifier' => '08123456789',
+            'customer_name' => 'Siswa Detail',
+            'amount' => 100000,
+            'admin_fee' => 5000,
+        ])->assertRedirect(route('kasir.dashboard'));
+
+        $tx = Transaction::latest('id')->firstOrFail();
+
+        // 2. Restock materai setelah EOD
+        $this->actingAs($cashier)->post(route('kasir.stamps.store'), [
+            'record_date' => today()->toDateString(),
+            'quantity_purchased' => 5,
+            'amount' => 50000,
+        ])->assertRedirect(route('kasir.stamps'));
+
+        // 3. Admin menghapus transaksi yang baru dibuat
+        $this->actingAs($admin)->delete(route('admin.transactions.destroy', $tx))
+            ->assertRedirect(route('admin.transactions'));
+
+        $recap = DailyRecap::whereDate('recap_date', today())->firstOrFail();
+        $this->assertTrue($recap->needs_eod_update);
+        $this->assertCount(3, $recap->pending_eod_changes ?? []);
+
+        $summary = $recap->getPendingEodSummary();
+        $this->assertNotNull($summary);
+        $this->assertEquals(0.0, $summary['deltas']['bni']['delta']);
+        $this->assertEquals(0.0, $summary['deltas']['cash']['delta']);
+        $this->assertSame(5, $summary['deltas']['stamp']['delta']);
+
+        // Pastikan rincian perubahan tampil pada Dashboard Kasir, EOD Kasir, EOD Admin, dan Detail JSON
+        $dashboard = $this->actingAs($cashier)->get(route('kasir.dashboard'));
+        $dashboard->assertOk();
+        $dashboard->assertSee('Restock Materai +5 pcs');
+        $dashboard->assertSee('Hapus Transaksi #'.$tx->transaction_number);
+
+        $cashierEod = $this->actingAs($cashier)->get(route('kasir.eod'));
+        $cashierEod->assertOk();
+        $cashierEod->assertSee('Restock Materai +5 pcs');
+
+        $adminEod = $this->actingAs($admin)->get(route('admin.eod'));
+        $adminEod->assertOk();
+        $adminEod->assertSee('Restock Materai +5 pcs');
+
+        $detailJson = $this->actingAs($admin)->getJson(route('admin.eod.detail', $recap));
+        $detailJson->assertOk()
+            ->assertJsonPath('recap.needs_eod_update', true)
+            ->assertJsonPath('pending_eod_summary.deltas.stamp.delta', 5)
+            ->assertJsonCount(3, 'pending_eod_summary.changes');
+
+        // Saat EOD diperbarui, log perubahan tertunda dibersihkan
+        $this->actingAs($cashier)->post(route('kasir.eod.store'), [
+            'actual_bni_balance' => 3000000,
+            'actual_cash_amount' => 500000,
+            'actual_stamp_count' => 5,
+        ])->assertRedirect(route('kasir.eod'));
+
+        $recap->refresh();
+        $this->assertFalse($recap->needs_eod_update);
+        $this->assertNull($recap->pending_eod_changes);
     }
 }

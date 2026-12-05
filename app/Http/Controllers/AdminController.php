@@ -255,6 +255,8 @@ class AdminController extends Controller
         }
 
         $trxNumber = $transaction->transaction_number;
+        $txTypeName = $transaction->transactionType?->name ?? 'Transaksi';
+        $txAmount = (float) $transaction->amount;
 
         DB::transaction(function () use ($transaction, $txDate): void {
             $recap = DailyRecap::whereDate('recap_date', $txDate)->first();
@@ -332,6 +334,13 @@ class AdminController extends Controller
                 $this->recalculateDailyBniTrail(Carbon::parse($txDate), $startingBalance);
             }
         });
+
+        DailyRecap::markNeedsEodUpdateForDate($txDate, [
+            'action' => 'transaction_deleted',
+            'title' => 'Hapus Transaksi #'.$trxNumber,
+            'detail' => $txTypeName.' • Rp '.number_format($txAmount, 0, ',', '.'),
+            'actor' => auth()->user()?->full_name ?? auth()->user()?->username ?? 'Admin',
+        ]);
 
         return redirect()->route('admin.transactions')
             ->with('success', "Transaksi #{$trxNumber} berhasil dihapus.");
@@ -1198,8 +1207,10 @@ class AdminController extends Controller
             ->withQueryString();
 
         $eodAudits = [];
+        $pendingEodSummaries = [];
         foreach ($recaps as $recap) {
             $eodAudits[$recap->id] = $recap->resolveExpectedAndDiscrepancy();
+            $pendingEodSummaries[$recap->id] = $recap->getPendingEodSummary();
         }
 
         $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
@@ -1208,6 +1219,7 @@ class AdminController extends Controller
         return view('admin.eod', [
             'recaps' => $recaps,
             'eodAudits' => $eodAudits,
+            'pendingEodSummaries' => $pendingEodSummaries,
             'stampSellingPrice' => $stampSellingPrice,
             'stampCostPrice' => $stampCostPrice,
             'startDate' => $dateRange['start_date'],
@@ -1253,6 +1265,7 @@ class AdminController extends Controller
                 'id' => $dailyRecap->id,
                 'recap_date' => $dailyRecap->recap_date?->format('d/m/Y') ?? '-',
                 'is_closed' => (bool) $dailyRecap->is_closed,
+                'needs_eod_update' => (bool) $dailyRecap->needs_eod_update,
                 'is_verified' => $dailyRecap->verified_by !== null,
                 'opening_bni_balance' => $dailyRecap->opening_bni_balance !== null ? (float) $dailyRecap->opening_bni_balance : null,
                 'opening_cash_balance' => $dailyRecap->opening_cash_balance !== null ? (float) $dailyRecap->opening_cash_balance : null,
@@ -1266,6 +1279,7 @@ class AdminController extends Controller
                 'notes' => $dailyRecap->notes,
             ],
             'audit' => $audit,
+            'pending_eod_summary' => $dailyRecap->getPendingEodSummary(),
             'summary' => [
                 'transaction_count' => $transactions->count(),
                 'total_amount' => (float) $transactions->sum('amount'),
@@ -1383,7 +1397,9 @@ class AdminController extends Controller
                     $recap->total !== null ? (float) $recap->total : null,
                     $recap->verified_by
                         ? 'Terverifikasi'
-                        : ($recap->is_closed ? 'Menunggu Verifikasi' : 'Loket Aktif (Belum EOD)'),
+                        : ($recap->is_closed
+                            ? ($recap->needs_eod_update ? 'Perlu Update EOD' : 'Menunggu Verifikasi')
+                            : 'Loket Aktif (Belum EOD)'),
                     $recap->verifiedBy?->full_name ?? '-',
                     $recap->notes ?? '-',
                 ];
@@ -1581,6 +1597,12 @@ class AdminController extends Controller
         if ($dailyRecap->verified_by !== null) {
             return back()->withErrors([
                 'eod' => 'Laporan EOD tanggal '.$dailyRecap->recap_date->format('d/m/Y').' sudah diverifikasi sebelumnya.',
+            ]);
+        }
+
+        if ($dailyRecap->needs_eod_update) {
+            return back()->withErrors([
+                'eod' => 'Laporan EOD tanggal '.$dailyRecap->recap_date->format('d/m/Y').' perlu diperbarui oleh kasir terlebih dahulu karena ada transaksi atau perubahan data setelah EOD terakhir dikirim.',
             ]);
         }
 
@@ -1982,6 +2004,13 @@ class AdminController extends Controller
 
         $label = BalanceMutation::TYPES[$validated['type']]['label'];
 
+        DailyRecap::markNeedsEodUpdateForDate($mutationDate, [
+            'action' => 'mutation_created',
+            'title' => 'Mutasi: '.$label,
+            'detail' => 'Rp '.number_format($amount, 0, ',', '.').(! empty($validated['notes']) ? ' • '.$validated['notes'] : ''),
+            'actor' => auth()->user()?->full_name ?? auth()->user()?->username ?? 'Admin',
+        ]);
+
         return redirect()->route('admin.finance')
             ->with('success', $label.' sebesar Rp '.number_format($amount, 0, ',', '.').' berhasil dicatat.');
     }
@@ -1999,6 +2028,9 @@ class AdminController extends Controller
             );
         }
 
+        $mutationTypeLabel = BalanceMutation::TYPES[$balanceMutation->type]['label'] ?? $balanceMutation->type;
+        $mutationAmount = (float) $balanceMutation->amount;
+
         DB::transaction(function () use ($balanceMutation, $mutationDate): void {
             $bniDelta = (float) $balanceMutation->bni_delta;
             $balanceMutation->delete();
@@ -2007,6 +2039,13 @@ class AdminController extends Controller
                 $this->recalculateDailyBniTrail($mutationDate);
             }
         });
+
+        DailyRecap::markNeedsEodUpdateForDate($mutationDate, [
+            'action' => 'mutation_deleted',
+            'title' => 'Hapus Mutasi: '.$mutationTypeLabel,
+            'detail' => 'Rp '.number_format($mutationAmount, 0, ',', '.'),
+            'actor' => auth()->user()?->full_name ?? auth()->user()?->username ?? 'Admin',
+        ]);
 
         return redirect()->route('admin.finance')
             ->with('success', 'Catatan mutasi modal berhasil dihapus dan saldo harian telah direkalkulasi.');

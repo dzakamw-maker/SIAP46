@@ -52,17 +52,27 @@
 </div>
 @endif
 
+@if(! ($isTodayEodVerified ?? false))
 @if($hasOpeningBalance)
-<!-- Banner Loket Aktif -->
-<div class="mb-4 p-4 rounded-xl bg-gradient-to-r from-emerald-500/10 to-teal-500/10 dark:from-emerald-500/10 dark:to-teal-500/10 border border-emerald-200 dark:border-emerald-500/25 text-emerald-900 dark:text-emerald-200 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+@php
+    $isLoketClosed = $openingBalance->is_closed ?? false;
+@endphp
+<!-- Banner Status Loket -->
+<div class="mb-4 p-4 rounded-xl {{ $isLoketClosed ? 'bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200' : 'bg-gradient-to-r from-emerald-500/10 to-teal-500/10 dark:from-emerald-500/10 dark:to-teal-500/10 border border-emerald-200 dark:border-emerald-500/25 text-emerald-900 dark:text-emerald-200' }} text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
     <div class="flex items-center gap-3">
-        <span class="relative flex h-3 w-3">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
-        </span>
+        @if($isLoketClosed)
+            <span class="inline-flex rounded-full h-3 w-3 bg-slate-400 dark:bg-zinc-500 shrink-0"></span>
+        @else
+            <span class="relative flex h-3 w-3 shrink-0">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+            </span>
+        @endif
         <div>
-            <span class="font-bold text-emerald-800 dark:text-emerald-300">Loket Hari Ini Aktif</span>
-            <span class="text-xs text-emerald-700 dark:text-emerald-300/90 ml-1">
+            <span class="font-bold {{ $isLoketClosed ? 'text-slate-800 dark:text-zinc-100' : 'text-emerald-800 dark:text-emerald-300' }}">
+                {{ $isLoketClosed ? 'Loket Hari Ini Ditutup' : 'Loket Hari Ini Aktif' }}
+            </span>
+            <span class="text-xs {{ $isLoketClosed ? 'text-slate-600 dark:text-zinc-400' : 'text-emerald-700 dark:text-emerald-300/90' }} ml-1">
                 • Dibuka oleh: <strong class="font-semibold">{{ $openingBalance->openedBy?->full_name ?? $openingBalance->openedBy?->username ?? 'Kasir' }}</strong>
                 • Saldo Awal BNI: <strong class="font-semibold">Rp {{ number_format($openingBalance->opening_bni_balance, 0, ',', '.') }}</strong>
                 @if($openingBalance->opening_cash_balance > 0)
@@ -72,7 +82,13 @@
         </div>
     </div>
     <div class="flex items-center gap-2 text-xs">
-        <a href="{{ route('kasir.eod') }}" class="font-semibold text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 dark:hover:text-emerald-200 hover:underline">
+        @if($openingBalance->is_closed && $openingBalance->needs_eod_update)
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
+                Perlu Update EOD
+                <x-eod-update-info :summary="$pendingEodSummary ?? null" align="right" />
+            </span>
+        @endif
+        <a href="{{ route('kasir.eod') }}" class="font-semibold {{ $isLoketClosed ? 'text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100' : 'text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 dark:hover:text-emerald-200' }} hover:underline">
             Rekap EOD &rarr;
         </a>
     </div>
@@ -104,6 +120,7 @@
         </span>
     @endif
 </div>
+@endif
 @endif
 
 @if($hasAttendance && ($hasCheckedOut ?? false))
