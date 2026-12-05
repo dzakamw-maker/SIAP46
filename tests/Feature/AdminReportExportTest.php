@@ -13,6 +13,7 @@ use App\Services\SimpleSpreadsheetReader;
 use Carbon\Carbon;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\View;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -409,5 +410,58 @@ class AdminReportExportTest extends TestCase
 
         $this->assertSame('Asia/Jakarta', config('app.timezone'));
         $this->assertStringContainsString('29/11/2026 20:56 WIB', $joined);
+    }
+
+    public function test_admin_pdf_export_uses_custom_approver_name_and_falls_back_when_blank(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_approver', 'Guru Pembimbing');
+
+        $pageResponse = $this->actingAs($admin)->get(route('admin.transactions'));
+        $pageResponse->assertOk();
+        $pageResponse->assertSee('data-pdf-export', false);
+        $pageResponse->assertSee('id="pdf-approver-modal"', false);
+
+        $capturedApprovers = [];
+        View::composer('admin.exports.eod-pdf', function ($view) use (&$capturedApprovers): void {
+            $capturedApprovers[] = $view->getData()['approverName'] ?? null;
+        });
+
+        $customResponse = $this->actingAs($admin)->get(route('admin.eod.export', [
+            'format' => 'pdf',
+            'approver_name' => '  Drs. Hendra Wijaya  ',
+        ]));
+
+        $customResponse->assertOk();
+        $this->assertStringStartsWith('%PDF-', $customResponse->getContent());
+
+        $blankResponse = $this->actingAs($admin)->get(route('admin.eod.export', [
+            'format' => 'pdf',
+            'approver_name' => '   ',
+        ]));
+
+        $blankResponse->assertOk();
+        $this->assertStringStartsWith('%PDF-', $blankResponse->getContent());
+
+        $this->assertSame([
+            'Drs. Hendra Wijaya',
+            'Guru Pembimbing / Administrator',
+        ], $capturedApprovers);
+
+        $renderedCustom = view('admin.exports.layout', [
+            'reportTitle' => 'Test Laporan',
+            'metadata' => ['Tanggal' => '05/12/2026'],
+            'approverName' => 'Drs. Hendra Wijaya',
+        ])->render();
+
+        $this->assertStringContainsString('Drs. Hendra Wijaya', $renderedCustom);
+        $this->assertStringNotContainsString('Guru Pembimbing / Administrator', $renderedCustom);
+
+        $renderedDefault = view('admin.exports.layout', [
+            'reportTitle' => 'Test Laporan',
+            'metadata' => ['Tanggal' => '05/12/2026'],
+            'approverName' => '',
+        ])->render();
+
+        $this->assertStringContainsString('Guru Pembimbing / Administrator', $renderedDefault);
     }
 }

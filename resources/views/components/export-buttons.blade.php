@@ -14,6 +14,7 @@
 
     <a
         href="{{ $pdfUrl }}"
+        data-pdf-export
         @if($formId) data-export-form="{{ $formId }}" @endif
         class="inline-flex items-center px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-sm font-medium shadow-sm whitespace-nowrap transition-colors"
     >
@@ -25,24 +26,177 @@
 </div>
 
 @once
+<div
+    id="pdf-approver-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pdf-approver-modal-title"
+>
+    <div class="w-full max-w-md rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 shadow-2xl overflow-hidden">
+        <form id="pdf-approver-form" class="p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 id="pdf-approver-modal-title" class="text-base font-semibold text-gray-900 dark:text-zinc-100">
+                        Cetak Laporan PDF
+                    </h3>
+                    <p class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
+                        Masukkan nama penanda tangan pada bagian <strong>Mengetahui / Memverifikasi</strong>.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    data-pdf-modal-close
+                    class="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 rounded-lg p-1 transition-colors"
+                    aria-label="Tutup"
+                >
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div>
+                <label for="pdf-approver-name-input" class="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1.5">
+                    Nama Yang Mengetahui
+                </label>
+                <input
+                    id="pdf-approver-name-input"
+                    type="text"
+                    maxlength="100"
+                    placeholder="Guru Pembimbing / Administrator"
+                    class="w-full rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-gray-900 dark:text-zinc-100 placeholder-gray-400 dark:placeholder-zinc-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 focus:outline-none"
+                />
+                <p class="mt-1.5 text-xs text-gray-500 dark:text-zinc-400">
+                    Opsional. Jika dikosongkan, akan menggunakan <em>Guru Pembimbing / Administrator</em>.
+                </p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button
+                    type="button"
+                    data-pdf-modal-close
+                    class="px-3.5 py-2 rounded-lg border border-gray-300 dark:border-zinc-700 text-sm font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors"
+                >
+                    Batal
+                </button>
+                <button
+                    type="submit"
+                    class="inline-flex items-center px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium shadow-sm transition-colors"
+                >
+                    Download PDF
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
-    document.addEventListener('click', function (event) {
-        const link = event.target.closest('a[data-export-form]');
-        if (!link) {
-            return;
-        }
-        const form = document.getElementById(link.getAttribute('data-export-form'));
-        if (!form) {
-            return;
-        }
-        const url = new URL(link.href, window.location.origin);
-        url.search = '';
-        for (const [key, value] of new FormData(form).entries()) {
-            if (typeof value === 'string' && value.trim() !== '') {
-                url.searchParams.set(key, value.trim());
+    (function () {
+        const STORAGE_KEY = 'siap46_pdf_approver_name';
+        const modal = document.getElementById('pdf-approver-modal');
+        const form = document.getElementById('pdf-approver-form');
+        const input = document.getElementById('pdf-approver-name-input');
+        let pendingPdfUrl = null;
+
+        function buildExportUrl(link) {
+            const url = new URL(link.href, window.location.origin);
+            const formId = link.getAttribute('data-export-form');
+            if (!formId) {
+                return url;
             }
+            const filterForm = document.getElementById(formId);
+            if (!filterForm) {
+                return url;
+            }
+            url.search = '';
+            for (const [key, value] of new FormData(filterForm).entries()) {
+                if (typeof value === 'string' && value.trim() !== '') {
+                    url.searchParams.set(key, value.trim());
+                }
+            }
+            return url;
         }
-        link.href = url.toString();
-    });
+
+        function closeModal() {
+            if (!modal) {
+                return;
+            }
+            modal.classList.add('hidden');
+            pendingPdfUrl = null;
+        }
+
+        function openModal(targetUrl) {
+            if (!modal || !input) {
+                window.location.href = targetUrl.toString();
+                return;
+            }
+            pendingPdfUrl = targetUrl;
+            try {
+                input.value = localStorage.getItem(STORAGE_KEY) || '';
+            } catch (_) {
+                input.value = '';
+            }
+            modal.classList.remove('hidden');
+            input.focus();
+            input.select();
+        }
+
+        document.addEventListener('click', function (event) {
+            const pdfLink = event.target.closest('a[data-pdf-export]');
+            if (pdfLink) {
+                event.preventDefault();
+                openModal(buildExportUrl(pdfLink));
+                return;
+            }
+
+            const exportLink = event.target.closest('a[data-export-form]');
+            if (exportLink) {
+                exportLink.href = buildExportUrl(exportLink).toString();
+                return;
+            }
+
+            if (event.target.closest('[data-pdf-modal-close]') || event.target === modal) {
+                closeModal();
+            }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+                closeModal();
+            }
+        });
+
+        if (form) {
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                if (!pendingPdfUrl) {
+                    closeModal();
+                    return;
+                }
+
+                const name = input ? input.value.trim() : '';
+                try {
+                    if (name !== '') {
+                        localStorage.setItem(STORAGE_KEY, name);
+                    } else {
+                        localStorage.removeItem(STORAGE_KEY);
+                    }
+                } catch (_) {
+                    // Ignore storage errors in restricted browsing modes.
+                }
+
+                const finalUrl = new URL(pendingPdfUrl.toString());
+                if (name !== '') {
+                    finalUrl.searchParams.set('approver_name', name);
+                } else {
+                    finalUrl.searchParams.delete('approver_name');
+                }
+
+                closeModal();
+                window.location.href = finalUrl.toString();
+            });
+        }
+    })();
 </script>
 @endonce

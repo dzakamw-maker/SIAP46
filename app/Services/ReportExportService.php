@@ -212,6 +212,12 @@ class ReportExportService
         array $data,
         string $orientation = 'landscape',
     ): Response {
+        if (! array_key_exists('approverName', $data)) {
+            $rawApprover = request()->query('approver_name');
+            $approverName = is_string($rawApprover) ? mb_substr(trim($rawApprover), 0, 100) : '';
+            $data['approverName'] = $approverName !== '' ? $approverName : 'Guru Pembimbing / Administrator';
+        }
+
         return Pdf::loadView($view, $data)
             ->setPaper('a4', $orientation)
             ->download($filename);

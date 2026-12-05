@@ -232,7 +232,7 @@
             <td class="signature-cell">
                 <div>Mengetahui / Memverifikasi,</div>
                 <div class="signature-space"></div>
-                <div class="signature-line">Guru Pembimbing / Administrator</div>
+                <div class="signature-line">{{ filled($approverName ?? null) ? $approverName : 'Guru Pembimbing / Administrator' }}</div>
                 <div class="muted">Agen BNI 46 Sekolah</div>
             </td>
         </tr>
