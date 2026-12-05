@@ -63,6 +63,9 @@ class CashierController extends Controller
         $activeCashiersCount = StaffAttendance::whereDate('attendance_date', today())
             ->whereNull('checked_out_at')
             ->count();
+        $checkoutBlockedByEodReason = $hasActiveShift
+            ? $this->resolveCheckoutEodBlockReason($openingBalance, $activeCashiersCount)
+            : null;
 
         return view('cashier.dashboard', compact(
             'types',
@@ -226,6 +229,12 @@ class CashierController extends Controller
         $note = $rawNote !== '' ? $rawNote : null;
         $isFirstCheckIn = $existing === null;
 
+        if ($isFirstCheckIn && DailyRecap::isLockedForDate(today())) {
+            return back()->withErrors([
+                'student_note' => 'Presensi masuk ditutup karena laporan EOD hari ini sudah diverifikasi oleh Guru dan loket telah terkunci.',
+            ]);
+        }
+
         $quotaError = null;
         $attendance = DB::transaction(function () use ($existing, $isFirstCheckIn, $note, &$quotaError): ?StaffAttendance {
             if ($isFirstCheckIn) {
@@ -275,9 +284,49 @@ class CashierController extends Controller
             'student_note.max' => 'Catatan kehadiran maksimal 255 karakter.',
         ]);
 
-        $attendance = StaffAttendance::whereDate('attendance_date', today())
-            ->where('user_id', auth()->id())
-            ->first();
+        $attendance = null;
+        $alreadyCheckedOut = false;
+        $blockedReason = null;
+
+        DB::transaction(function () use ($request, $validated, &$attendance, &$alreadyCheckedOut, &$blockedReason) {
+            $activeAttendances = StaffAttendance::whereDate('attendance_date', today())
+                ->whereNull('checked_out_at')
+                ->lockForUpdate()
+                ->get();
+
+            $attendance = $activeAttendances->firstWhere('user_id', auth()->id())
+                ?? StaffAttendance::whereDate('attendance_date', today())
+                    ->where('user_id', auth()->id())
+                    ->first();
+
+            if (! $attendance) {
+                return;
+            }
+
+            if ($attendance->hasCheckedOut()) {
+                $alreadyCheckedOut = true;
+
+                return;
+            }
+
+            $recap = DailyRecap::whereDate('recap_date', today())->first();
+            $blockedReason = $this->resolveCheckoutEodBlockReason($recap, $activeAttendances->count());
+
+            if ($blockedReason !== null) {
+                return;
+            }
+
+            $updates = [
+                'checked_out_at' => now(),
+            ];
+
+            if ($request->exists('student_note')) {
+                $rawNote = trim((string) ($validated['student_note'] ?? ''));
+                $updates['student_note'] = $rawNote !== '' ? $rawNote : null;
+            }
+
+            $attendance->update($updates);
+        });
 
         if (! $attendance) {
             return back()->withErrors([
@@ -285,21 +334,16 @@ class CashierController extends Controller
             ]);
         }
 
-        if ($attendance->hasCheckedOut()) {
+        if ($alreadyCheckedOut) {
             return redirect()->route('kasir.dashboard')
                 ->with('success', 'Presensi pulang hari ini sudah tercatat pada pukul '.$attendance->formattedCheckOutTime().'.');
         }
 
-        $updates = [
-            'checked_out_at' => now(),
-        ];
-
-        if ($request->exists('student_note')) {
-            $rawNote = trim((string) ($validated['student_note'] ?? ''));
-            $updates['student_note'] = $rawNote !== '' ? $rawNote : null;
+        if ($blockedReason !== null) {
+            return back()->withErrors([
+                'student_note' => $blockedReason,
+            ]);
         }
-
-        $attendance->update($updates);
 
         return redirect()->route('kasir.dashboard')->with(
             'success',
@@ -763,16 +807,6 @@ class CashierController extends Controller
             ]
         );
 
-        $todayAttendance = StaffAttendance::whereDate('attendance_date', today())
-            ->where('user_id', auth()->id())
-            ->first();
-
-        if ($todayAttendance && ! $todayAttendance->hasCheckedOut()) {
-            $todayAttendance->update([
-                'checked_out_at' => now(),
-            ]);
-        }
-
         return redirect()->route('kasir.eod')->with('success', 'Laporan Rekap Harian (EOD) berhasil dikirim dan tersimpan! Menunggu verifikasi dari Guru Pembimbing.');
     }
 
@@ -946,6 +980,23 @@ class CashierController extends Controller
         $attendance = $this->todayUserAttendance();
 
         return $attendance !== null && ! $attendance->hasCheckedOut();
+    }
+
+    private function resolveCheckoutEodBlockReason(?DailyRecap $recap, int $activeCashiersCount): ?string
+    {
+        if (! $recap || $recap->opening_bni_balance === null || $activeCashiersCount > 1) {
+            return null;
+        }
+
+        if (! $recap->is_closed) {
+            return 'Anda adalah kasir aktif terakhir hari ini. Kirim laporan EOD terlebih dahulu sebelum melakukan presensi pulang.';
+        }
+
+        if ($recap->needs_eod_update) {
+            return 'Anda adalah kasir aktif terakhir hari ini dan laporan EOD berstatus Perlu Update EOD. Perbarui laporan EOD terlebih dahulu sebelum melakukan presensi pulang.';
+        }
+
+        return null;
     }
 
     private function guardActiveShift(string $errorKey = 'attendance'): ?RedirectResponse

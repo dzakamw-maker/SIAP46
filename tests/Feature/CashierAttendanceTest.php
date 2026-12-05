@@ -114,6 +114,8 @@ class CashierAttendanceTest extends TestCase
             'bni_balance_remaining' => 5000000,
             'cash_amount' => 500000,
             'opened_by' => $cashier->id,
+            'is_closed' => true,
+            'needs_eod_update' => false,
         ]);
 
         $this->actingAs($cashier)->post(route('kasir.attendance.store'), [
@@ -173,6 +175,8 @@ class CashierAttendanceTest extends TestCase
             'bni_balance_remaining' => 5000000,
             'cash_amount' => 500000,
             'opened_by' => $cashier->id,
+            'is_closed' => true,
+            'needs_eod_update' => false,
         ]);
 
         $blocked = $this->actingAs($cashier)->post(route('kasir.transactions.store'), [
@@ -308,5 +312,227 @@ class CashierAttendanceTest extends TestCase
         $this->assertDatabaseCount('daily_recaps', 0);
         $this->assertDatabaseCount('stamp_duty_records', 0);
         $this->assertDatabaseCount('balance_mutations', 0);
+    }
+
+    public function test_new_cashier_cannot_check_in_after_eod_verified_but_active_cashier_can_check_out(): void
+    {
+        $this->travelTo('2026-12-05 12:30:00');
+
+        $guruRole = Role::firstOrCreate(['name' => 'Guru']);
+        $guru = User::create([
+            'role_id' => $guruRole->id,
+            'full_name' => 'Guru Pembimbing',
+            'username' => 'guru_eod_lock',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $cashier1 = $this->createCashierUser('kasir_eod_1');
+        $cashier2 = $this->createCashierUser('kasir_eod_2');
+
+        // Kasir 1 sudah presensi masuk sebelum EOD diverifikasi
+        $this->actingAs($cashier1)
+            ->post(route('kasir.attendance.store'), ['student_note' => 'Shift pagi'])
+            ->assertRedirect(route('kasir.dashboard'));
+
+        // EOD hari ini sudah ditutup dan diverifikasi oleh Guru
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 5000000,
+            'bni_balance_remaining' => 5000000,
+            'cash_amount' => 1000000,
+            'stamp_remaining_value' => 0,
+            'system_bni_balance' => 5000000,
+            'system_cash_amount' => 1000000,
+            'system_stamp_count' => 0,
+            'total' => 6000000,
+            'recorded_by' => $cashier1->id,
+            'verified_by' => $guru->id,
+            'is_closed' => true,
+            'needs_eod_update' => false,
+        ]);
+
+        // Kasir 2 (belum presensi) melihat banner terkunci tanpa tombol Catat Presensi Sekarang dan modal tetap hidden
+        $this->actingAs($cashier2)
+            ->get(route('kasir.dashboard'))
+            ->assertOk()
+            ->assertSee('Presensi Masuk Ditutup (EOD Terverifikasi)')
+            ->assertSee('id="attendanceModal" class="fixed inset-0 z-50 flex items-center justify-center hidden', false)
+            ->assertDontSee('Catat Presensi Sekarang');
+
+        // Kasir 2 ditolak jika mencoba POST presensi masuk
+        $this->actingAs($cashier2)
+            ->post(route('kasir.attendance.store'), ['student_note' => 'Telat masuk'])
+            ->assertSessionHasErrors(['student_note']);
+
+        $this->assertDatabaseMissing('staff_attendances', [
+            'user_id' => $cashier2->id,
+        ]);
+
+        // Kasir 1 yang sudah presensi masuk tetap bisa presensi pulang secara manual
+        $this->actingAs($cashier1)
+            ->post(route('kasir.attendance.checkout'))
+            ->assertRedirect(route('kasir.dashboard'));
+
+        $this->assertNotNull(
+            StaffAttendance::where('user_id', $cashier1->id)->first()?->checked_out_at
+        );
+    }
+
+    public function test_last_active_cashier_cannot_checkout_when_eod_not_submitted_or_needs_update(): void
+    {
+        $this->travelTo('2026-12-01 08:00:00');
+        $cashier = $this->createCashierUser('kasir_eod_guard');
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 5000000,
+            'opening_cash_balance' => 500000,
+            'bni_balance_remaining' => 5000000,
+            'cash_amount' => 500000,
+            'opened_by' => $cashier->id,
+            'is_closed' => false,
+        ]);
+
+        $this->actingAs($cashier)
+            ->post(route('kasir.attendance.store'), ['student_note' => 'Shift sendiri'])
+            ->assertRedirect(route('kasir.dashboard'));
+
+        // 1. EOD belum dikirim -> tombol disabled dan POST checkout ditolak
+        $this->actingAs($cashier)
+            ->get(route('kasir.dashboard'))
+            ->assertOk()
+            ->assertSee('Kirim laporan EOD terlebih dahulu sebelum melakukan presensi pulang.')
+            ->assertDontSee('onclick="openCheckoutModal()"', false);
+
+        $this->actingAs($cashier)
+            ->post(route('kasir.attendance.checkout'))
+            ->assertSessionHasErrors(['student_note']);
+
+        $this->assertNull(
+            StaffAttendance::where('user_id', $cashier->id)->first()?->checked_out_at
+        );
+
+        // 2. Kirim EOD -> needs_eod_update = false, lalu tandai needs_eod_update = true
+        $this->actingAs($cashier)
+            ->post(route('kasir.eod.store'), [
+                'actual_bni_balance' => 5000000,
+                'actual_cash_amount' => 500000,
+                'actual_stamp_count' => 0,
+            ])
+            ->assertRedirect(route('kasir.eod'));
+
+        DailyRecap::markNeedsEodUpdateForDate(today(), [
+            'action' => 'transaksi_baru',
+            'title' => 'Transaksi baru',
+        ]);
+
+        $this->actingAs($cashier)
+            ->get(route('kasir.dashboard'))
+            ->assertOk()
+            ->assertSee('Perlu Update EOD')
+            ->assertDontSee('onclick="openCheckoutModal()"', false);
+
+        $this->actingAs($cashier)
+            ->post(route('kasir.attendance.checkout'))
+            ->assertSessionHasErrors(['student_note']);
+
+        $this->assertNull(
+            StaffAttendance::where('user_id', $cashier->id)->first()?->checked_out_at
+        );
+
+        // 3. Perbarui EOD -> needs_eod_update kembali false, kasir boleh presensi pulang
+        $this->actingAs($cashier)
+            ->post(route('kasir.eod.store'), [
+                'actual_bni_balance' => 5000000,
+                'actual_cash_amount' => 500000,
+                'actual_stamp_count' => 0,
+            ])
+            ->assertRedirect(route('kasir.eod'));
+
+        $this->actingAs($cashier)
+            ->get(route('kasir.dashboard'))
+            ->assertOk()
+            ->assertSee('onclick="openCheckoutModal()"', false);
+
+        $this->actingAs($cashier)
+            ->post(route('kasir.attendance.checkout'))
+            ->assertRedirect(route('kasir.dashboard'));
+
+        $this->assertNotNull(
+            StaffAttendance::where('user_id', $cashier->id)->first()?->checked_out_at
+        );
+    }
+
+    public function test_multiple_active_cashiers_allow_first_cashier_to_checkout_before_eod(): void
+    {
+        $this->travelTo('2026-12-01 08:00:00');
+        $cashierA = $this->createCashierUser('kasir_a');
+        $cashierB = $this->createCashierUser('kasir_b');
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 5000000,
+            'opening_cash_balance' => 500000,
+            'bni_balance_remaining' => 5000000,
+            'cash_amount' => 500000,
+            'opened_by' => $cashierA->id,
+            'is_closed' => false,
+        ]);
+
+        $this->actingAs($cashierA)->post(route('kasir.attendance.store'))->assertRedirect(route('kasir.dashboard'));
+        $this->actingAs($cashierB)->post(route('kasir.attendance.store'))->assertRedirect(route('kasir.dashboard'));
+
+        // Kasir A boleh pulang lebih dulu walau EOD belum dikirim
+        $this->actingAs($cashierA)
+            ->post(route('kasir.attendance.checkout'))
+            ->assertRedirect(route('kasir.dashboard'));
+
+        $this->assertNotNull(
+            StaffAttendance::where('user_id', $cashierA->id)->first()?->checked_out_at
+        );
+
+        // Sekarang Kasir B menjadi kasir aktif terakhir -> diblokir sampai EOD dikirim
+        $this->actingAs($cashierB)
+            ->post(route('kasir.attendance.checkout'))
+            ->assertSessionHasErrors(['student_note']);
+
+        $this->assertNull(
+            StaffAttendance::where('user_id', $cashierB->id)->first()?->checked_out_at
+        );
+
+        $this->actingAs($cashierB)
+            ->post(route('kasir.eod.store'), [
+                'actual_bni_balance' => 5000000,
+                'actual_cash_amount' => 500000,
+                'actual_stamp_count' => 0,
+            ])
+            ->assertRedirect(route('kasir.eod'));
+
+        $this->actingAs($cashierB)
+            ->post(route('kasir.attendance.checkout'))
+            ->assertRedirect(route('kasir.dashboard'));
+
+        $this->assertNotNull(
+            StaffAttendance::where('user_id', $cashierB->id)->first()?->checked_out_at
+        );
+    }
+
+    public function test_last_cashier_can_checkout_when_opening_balance_not_opened_today(): void
+    {
+        $this->travelTo('2026-12-01 08:00:00');
+        $cashier = $this->createCashierUser('kasir_no_open');
+
+        $this->actingAs($cashier)
+            ->post(route('kasir.attendance.store'))
+            ->assertRedirect(route('kasir.dashboard'));
+
+        $this->actingAs($cashier)
+            ->post(route('kasir.attendance.checkout'))
+            ->assertRedirect(route('kasir.dashboard'));
+
+        $this->assertNotNull(
+            StaffAttendance::where('user_id', $cashier->id)->first()?->checked_out_at
+        );
     }
 }

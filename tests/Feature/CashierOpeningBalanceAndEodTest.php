@@ -319,10 +319,10 @@ class CashierOpeningBalanceAndEodTest extends TestCase
         $this->assertEquals(1503000, (float) $recap->fresh()->cash_amount);
     }
 
-    public function test_submitting_eod_automatically_records_checkout_time_for_checked_in_cashier(): void
+    public function test_submitting_eod_keeps_cashier_shift_active_without_auto_checkout(): void
     {
         $this->travelTo('2026-12-01 07:45:00');
-        $cashier = $this->createCashierUser('kasir_eod_out', 'Kasir EOD Pulang');
+        $cashier = $this->createCashierUser('kasir_eod_out', 'Kasir EOD Aktif');
 
         $this->actingAs($cashier)->post(route('kasir.opening-balance.store'), [
             'opening_bni_balance' => 3000000,
@@ -342,8 +342,13 @@ class CashierOpeningBalanceAndEodTest extends TestCase
 
         $attendance = StaffAttendance::where('user_id', $cashier->id)->firstOrFail();
         $this->assertSame('2026-12-01 07:45:00', $attendance->checked_in_at?->format('Y-m-d H:i:s'));
-        $this->assertSame('2026-12-01 15:30:00', $attendance->checked_out_at?->format('Y-m-d H:i:s'));
-        $this->assertSame('7j 45m', $attendance->formattedShiftDuration());
+        $this->assertNull($attendance->checked_out_at);
+
+        $recap = DailyRecap::whereDate('recap_date', today())->firstOrFail();
+        $this->assertTrue($recap->is_closed);
+        $this->assertFalse($recap->needs_eod_update);
+    }
+
     public function test_eod_locks_after_submit_reopens_on_new_transaction_and_blocks_guru_verify_until_updated(): void
     {
         $cashierA = $this->createCashierUser('kasir_a', 'Kasir A');

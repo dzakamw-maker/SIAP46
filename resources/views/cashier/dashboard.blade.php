@@ -164,19 +164,52 @@
                     • Catatan Shift: <strong>{{ $todayAttendance->student_note }}</strong>
                 @endif
             </p>
+            @if(! empty($checkoutBlockedByEodReason))
+                <p class="text-[11px] text-amber-700 dark:text-amber-300 mt-1 font-medium">
+                    {{ $checkoutBlockedByEodReason }}
+                    <a href="{{ route('kasir.eod') }}" class="underline font-semibold hover:text-amber-800 dark:hover:text-amber-200">Buka Rekap EOD &rarr;</a>
+                </p>
+            @endif
         </div>
     </div>
     <div class="flex items-center gap-2 shrink-0">
         <button type="button" onclick="openAttendanceModal()" class="inline-flex items-center justify-center px-3.5 py-1.5 bg-white dark:bg-zinc-800 hover:bg-teal-100 dark:hover:bg-zinc-700 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30 text-xs font-semibold rounded-lg shadow-2xs transition-colors whitespace-nowrap cursor-pointer">
             Ubah Catatan
         </button>
-        <button type="button" onclick="openCheckoutModal()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors whitespace-nowrap cursor-pointer">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            Presensi Pulang
-        </button>
+        @if(! empty($checkoutBlockedByEodReason))
+            <button type="button" disabled title="{{ $checkoutBlockedByEodReason }}" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 bg-amber-600/40 dark:bg-amber-500/25 text-white/80 dark:text-amber-200/60 text-xs font-semibold rounded-lg whitespace-nowrap cursor-not-allowed">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+                Presensi Pulang
+            </button>
+        @else
+            <button type="button" onclick="openCheckoutModal()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors whitespace-nowrap cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+                Presensi Pulang
+            </button>
+        @endif
     </div>
+</div>
+@elseif($isTodayEodVerified ?? false)
+<!-- Banner Presensi Ditutup karena EOD Terverifikasi -->
+<div class="mb-6 p-4 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+    <div class="flex items-start gap-3">
+        <svg class="w-5 h-5 text-slate-500 dark:text-zinc-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <div>
+            <span class="font-bold text-slate-900 dark:text-zinc-100">Presensi Masuk Ditutup (EOD Terverifikasi)</span>
+            <p class="text-xs text-slate-600 dark:text-zinc-300 mt-0.5">
+                Laporan EOD hari ini telah diverifikasi oleh Guru Pembimbing sehingga loket terkunci dan presensi masuk baru tidak lagi dibuka.
+            </p>
+        </div>
+    </div>
+    <span class="inline-flex items-center justify-center px-4 py-2 bg-slate-200 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 text-xs font-semibold rounded-lg whitespace-nowrap cursor-not-allowed">
+        Loket Terkunci
+    </span>
 </div>
 @else
 @php
@@ -679,7 +712,7 @@
 </div>
 
 <!-- Modal Presensi Shift Kasir -->
-<div id="attendanceModal" class="fixed inset-0 z-50 flex items-center justify-center {{ ($hasOpeningBalance && ! $hasAttendance && ! ($isCashierQuotaFull ?? false)) ? '' : 'hidden' }} bg-black/50 dark:bg-black/75 backdrop-blur-xs transition-opacity p-4">
+<div id="attendanceModal" class="fixed inset-0 z-50 flex items-center justify-center {{ ($hasOpeningBalance && ! $hasAttendance && ! ($isCashierQuotaFull ?? false) && ! ($isTodayEodVerified ?? false)) ? '' : 'hidden' }} bg-black/50 dark:bg-black/75 backdrop-blur-xs transition-opacity p-4">
     <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100 dark:border-zinc-800">
         <div class="px-6 py-5 bg-gradient-to-r from-blue-600 to-teal-600 text-white flex items-center justify-between">
             <div class="flex items-center gap-3">
@@ -1241,9 +1274,12 @@
         }
 
         const hasAttendance = {{ $hasAttendance ? 'true' : 'false' }};
+        const isTodayEodVerified = {{ ($isTodayEodVerified ?? false) ? 'true' : 'false' }};
         const isCashierQuotaFull = {{ ($isCashierQuotaFull ?? false) ? 'true' : 'false' }};
         if (!hasAttendance) {
-            if (isCashierQuotaFull) {
+            if (isTodayEodVerified) {
+                alert('Loket kasir sudah terkunci karena laporan EOD hari ini telah diverifikasi.');
+            } else if (isCashierQuotaFull) {
                 alert('Kuota kasir yang sedang bertugas saat ini sudah penuh. Tunggu kasir lain presensi pulang.');
             } else {
                 alert('Anda belum mengisi presensi shift hari ini! Silakan catat presensi terlebih dahulu.');
@@ -1357,7 +1393,7 @@
     document.addEventListener('DOMContentLoaded', function() {
         openOpeningBalanceModal();
     });
-    @elseif(! $hasAttendance && ! ($isCashierQuotaFull ?? false))
+    @elseif(! $hasAttendance && ! ($isCashierQuotaFull ?? false) && ! ($isTodayEodVerified ?? false))
     document.addEventListener('DOMContentLoaded', function() {
         openAttendanceModal();
     });
