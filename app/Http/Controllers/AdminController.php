@@ -1569,12 +1569,13 @@ class AdminController extends Controller
     public function updateStampSettings(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'stamp_selling_price' => ['required', 'numeric', 'min:0'],
+            'stamp_selling_price' => ['required', 'numeric', 'min:0', 'gte:stamp_cost_price'],
             'stamp_cost_price' => ['required', 'numeric', 'min:0'],
         ], [
             'stamp_selling_price.required' => 'Harga jual materai wajib diisi.',
             'stamp_selling_price.numeric' => 'Harga jual materai harus berupa angka.',
             'stamp_selling_price.min' => 'Harga jual materai tidak boleh negatif.',
+            'stamp_selling_price.gte' => 'Harga jual materai tidak boleh lebih kecil dari harga beli (modal).',
             'stamp_cost_price.required' => 'Harga beli (modal) materai wajib diisi.',
             'stamp_cost_price.numeric' => 'Harga beli (modal) materai harus berupa angka.',
             'stamp_cost_price.min' => 'Harga beli (modal) materai tidak boleh negatif.',

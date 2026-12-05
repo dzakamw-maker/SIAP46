@@ -171,4 +171,42 @@ class AdminAttendanceTest extends TestCase
             ->assertStatus(200)
             ->assertSee('12.000');
     }
+
+    public function test_admin_cannot_set_stamp_selling_price_lower_than_cost_price(): void
+    {
+        $admin = $this->createAdminUser();
+
+        Setting::setValue(Setting::STAMP_SELLING_PRICE, 11000);
+        Setting::setValue(Setting::STAMP_COST_PRICE, 10000);
+
+        $response = $this->actingAs($admin)->from(route('admin.stamps'))
+            ->post(route('admin.settings.stamp-prices'), [
+                'stamp_selling_price' => 9000,
+                'stamp_cost_price' => 10000,
+            ]);
+
+        $response->assertRedirect(route('admin.stamps'));
+        $response->assertSessionHasErrors('stamp_selling_price');
+
+        $this->assertEquals(11000, Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000));
+        $this->assertEquals(10000, Setting::getInt(Setting::STAMP_COST_PRICE, 10000));
+    }
+
+    public function test_admin_can_set_stamp_selling_price_equal_to_cost_price(): void
+    {
+        $admin = $this->createAdminUser();
+
+        $response = $this->actingAs($admin)->from(route('admin.stamps'))
+            ->post(route('admin.settings.stamp-prices'), [
+                'stamp_selling_price' => 10000,
+                'stamp_cost_price' => 10000,
+            ]);
+
+        $response->assertRedirect(route('admin.stamps'));
+        $response->assertSessionHasNoErrors();
+        $response->assertSessionHas('success');
+
+        $this->assertEquals(10000, Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000));
+        $this->assertEquals(10000, Setting::getInt(Setting::STAMP_COST_PRICE, 10000));
+    }
 }

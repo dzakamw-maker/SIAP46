@@ -123,11 +123,17 @@
             @csrf
             <div>
                 <label for="stamp_selling_price" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Harga Jual Materai (Rp / pcs)</label>
-                <input type="text" inputmode="numeric" data-thousand-format name="stamp_selling_price" id="stamp_selling_price" required value="{{ old('stamp_selling_price', $stampSellingPrice) }}" class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 border font-mono">
+                <input type="text" inputmode="numeric" data-thousand-format name="stamp_selling_price" id="stamp_selling_price" required value="{{ old('stamp_selling_price', $stampSellingPrice) }}" class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 border font-mono @error('stamp_selling_price') border-red-500 dark:border-red-500 @enderror">
+                @error('stamp_selling_price')
+                    <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                @enderror
             </div>
             <div>
                 <label for="stamp_cost_price" class="block text-xs font-medium text-gray-700 dark:text-zinc-300 mb-1">Harga Beli / Modal (Rp / pcs)</label>
-                <input type="text" inputmode="numeric" data-thousand-format name="stamp_cost_price" id="stamp_cost_price" required value="{{ old('stamp_cost_price', $stampCostPrice) }}" class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 border font-mono">
+                <input type="text" inputmode="numeric" data-thousand-format name="stamp_cost_price" id="stamp_cost_price" required value="{{ old('stamp_cost_price', $stampCostPrice) }}" class="w-full text-sm rounded-lg bg-white dark:bg-zinc-950/60 border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm focus:border-teal-500 focus:ring-teal-500 p-2.5 border font-mono @error('stamp_cost_price') border-red-500 dark:border-red-500 @enderror">
+                @error('stamp_cost_price')
+                    <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                @enderror
             </div>
             <div>
                 <button type="submit" class="w-full sm:w-auto px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium shadow-sm transition-colors cursor-pointer">
