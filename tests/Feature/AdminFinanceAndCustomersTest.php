@@ -164,19 +164,19 @@ class AdminFinanceAndCustomersTest extends TestCase
         $page->assertSee('Rp 2.500');
         $page->assertSee('Rp 2.000');
 
-        // Catat mutasi oleh admin
+        // Catat mutasi oleh admin (kas tunai dari transaksi hari ini = Rp 124.500)
         $mutResp = $this->actingAs($admin)->post(route('admin.mutations.store'), [
             'mutation_date' => today()->toDateString(),
             'type' => BalanceMutation::TYPE_DEPOSIT_CASH_TO_BNI,
-            'amount' => 300000,
+            'amount' => 100000,
             'notes' => 'Setoran kas loket',
         ]);
         $mutResp->assertRedirect(route('admin.finance'));
 
         $mutation = BalanceMutation::first();
         $this->assertNotNull($mutation);
-        $this->assertEquals(300000.0, (float) $mutation->bni_delta);
-        $this->assertEquals(-300000.0, (float) $mutation->cash_delta);
+        $this->assertEquals(100000.0, (float) $mutation->bni_delta);
+        $this->assertEquals(-100000.0, (float) $mutation->cash_delta);
 
         // Export Excel & PDF
         $excelResp = $this->actingAs($admin)->get(route('admin.finance.export', 'excel'));
@@ -332,5 +332,117 @@ class AdminFinanceAndCustomersTest extends TestCase
         $resp->assertRedirect(route('admin.password'));
         $admin->refresh();
         $this->assertTrue(Hash::check('newpass123', $admin->password));
+    }
+
+    public function test_admin_withdraw_bni_to_cash_validates_remaining_bni_balance(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_withdraw_bni');
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 300000,
+            'opening_cash_balance' => 50000,
+            'bni_balance_remaining' => 300000,
+            'opened_by' => $admin->id,
+        ]);
+
+        $blocked = $this->actingAs($admin)->post(route('admin.mutations.store'), [
+            'mutation_date' => today()->toDateString(),
+            'type' => BalanceMutation::TYPE_WITHDRAW_BNI_TO_CASH,
+            'amount' => 400000,
+            'notes' => 'Melebihi saldo BNI',
+        ]);
+        $blocked->assertSessionHasErrors('amount');
+        $this->assertDatabaseCount('balance_mutations', 0);
+
+        $allowed = $this->actingAs($admin)->post(route('admin.mutations.store'), [
+            'mutation_date' => today()->toDateString(),
+            'type' => BalanceMutation::TYPE_WITHDRAW_BNI_TO_CASH,
+            'amount' => 150000,
+            'notes' => 'Tarik ke laci',
+        ]);
+        $allowed->assertRedirect(route('admin.finance'));
+
+        $this->assertDatabaseHas('balance_mutations', [
+            'type' => BalanceMutation::TYPE_WITHDRAW_BNI_TO_CASH,
+            'amount' => 150000,
+            'bni_delta' => -150000,
+            'cash_delta' => 150000,
+        ]);
+
+        $balances = DailyRecap::calculateSystemBalancesForDate(today());
+        $this->assertEquals(150000.0, $balances['system_bni_balance']);
+        $this->assertEquals(200000.0, $balances['system_cash_amount']);
+    }
+
+    public function test_admin_mutation_requires_notes_for_single_sided_types(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_notes_rule');
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 500000,
+            'opening_cash_balance' => 500000,
+            'bni_balance_remaining' => 500000,
+            'opened_by' => $admin->id,
+        ]);
+
+        $blocked = $this->actingAs($admin)->post(route('admin.mutations.store'), [
+            'mutation_date' => today()->toDateString(),
+            'type' => BalanceMutation::TYPE_TOPUP_BNI,
+            'amount' => 100000,
+            'notes' => '',
+        ]);
+        $blocked->assertSessionHasErrors('notes');
+
+        $allowed = $this->actingAs($admin)->post(route('admin.mutations.store'), [
+            'mutation_date' => today()->toDateString(),
+            'type' => BalanceMutation::TYPE_TOPUP_BNI,
+            'amount' => 100000,
+            'notes' => 'Top-up dari bendahara',
+        ]);
+        $allowed->assertRedirect(route('admin.finance'));
+        $this->assertDatabaseCount('balance_mutations', 1);
+    }
+
+    public function test_admin_finance_paginates_mutations_at_five_per_page(): void
+    {
+        $admin = $this->createUserWithRole('Admin', 'admin_mutations_pagination');
+        $today = today()->toDateString();
+
+        for ($i = 1; $i <= 7; $i++) {
+            BalanceMutation::create([
+                'mutation_date' => $today,
+                'type' => BalanceMutation::TYPE_TOPUP_BNI,
+                'amount' => 10000 * $i,
+                'bni_delta' => 10000 * $i,
+                'cash_delta' => 0,
+                'notes' => "Mutasi {$i}",
+                'user_id' => $admin->id,
+            ]);
+        }
+
+        $pageOne = $this->actingAs($admin)->get(route('admin.finance', [
+            'start_date' => $today,
+            'end_date' => $today,
+        ]));
+
+        $pageOne->assertStatus(200)
+            ->assertViewHas('mutations', fn ($mutations) => $mutations->count() === 5
+                && $mutations->total() === 7
+                && $mutations->lastPage() === 2)
+            ->assertSee('Riwayat Mutasi Modal (7 Catatan)')
+            ->assertSee('mutations_page=2', false);
+
+        $pageTwo = $this->actingAs($admin)->get(route('admin.finance', [
+            'start_date' => $today,
+            'end_date' => $today,
+            'mutations_page' => 2,
+        ]));
+
+        $pageTwo->assertStatus(200)
+            ->assertViewHas('mutations', fn ($mutations) => $mutations->count() === 2
+                && $mutations->currentPage() === 2)
+            ->assertSee('Riwayat Mutasi Modal (7 Catatan)');
     }
 }

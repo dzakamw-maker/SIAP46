@@ -178,7 +178,7 @@
         <h3 class="font-semibold text-gray-800 dark:text-zinc-100 mb-1">Catat Mutasi Modal</h3>
         <p class="text-xs text-gray-500 dark:text-zinc-400 mb-4">Catat top-up rekening BNI atau perpindahan kas laci oleh Admin.</p>
 
-        <form method="POST" action="{{ route('admin.mutations.store') }}" class="space-y-4">
+        <form id="adminMutationForm" method="POST" action="{{ route('admin.mutations.store') }}" class="space-y-4">
             @csrf
             <div>
                 <label for="mutation_date" class="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">Tanggal Mutasi</label>
@@ -187,11 +187,15 @@
             </div>
 
             <div>
-                <label for="admin_mutation_type" class="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">Jenis Mutasi</label>
+                <div class="flex items-center gap-1.5 mb-1">
+                    <label for="admin_mutation_type" class="block text-xs font-semibold text-gray-700 dark:text-zinc-300">Jenis Mutasi</label>
+                    <x-mutation-type-info :types="$mutationTypes" select-id="admin_mutation_type" accent="teal" />
+                    <div id="adminMutationImpactBadges" class="ml-auto flex items-center gap-1"></div>
+                </div>
                 <select id="admin_mutation_type" name="type" required
                     class="w-full py-2 px-3 text-sm bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500">
                     @foreach($mutationTypes as $key => $meta)
-                        <option value="{{ $key }}" {{ old('type') === $key ? 'selected' : '' }}>{{ $meta['label'] }}</option>
+                        <option value="{{ $key }}" data-bni-sign="{{ $meta['bni_sign'] }}" data-cash-sign="{{ $meta['cash_sign'] }}" data-requires-notes="{{ \App\Models\BalanceMutation::requiresNotes($key) ? '1' : '0' }}" {{ old('type') === $key ? 'selected' : '' }}>{{ $meta['label'] }} ({{ \App\Models\BalanceMutation::impactTag($key) }})</option>
                     @endforeach
                 </select>
             </div>
@@ -203,16 +207,41 @@
             </div>
 
             <div>
-                <label for="admin_mutation_notes" class="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">Catatan (Opsional)</label>
+                <label for="admin_mutation_notes" class="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+                    Catatan <span id="adminMutationNotesBadge" class="text-xs font-normal text-gray-500 dark:text-zinc-400">(Opsional)</span>
+                </label>
                 <input type="text" id="admin_mutation_notes" name="notes" maxlength="255" value="{{ old('notes') }}" placeholder="Misal: Setoran kas siang ke Agen BNI"
                     class="w-full py-2 px-3 text-sm bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500">
             </div>
 
-            <button type="submit" class="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors cursor-pointer">
+            <p id="adminMutationHint" class="text-xs font-medium text-amber-600 dark:text-amber-400 min-h-4"></p>
+
+            <button type="submit" id="submitAdminMutationBtn" disabled class="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-teal-600">
                 Simpan Mutasi Modal
             </button>
         </form>
     </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof window.initMutationFormGuard === 'function') {
+                window.initMutationFormGuard({
+                    formId: 'adminMutationForm',
+                    dateInputId: 'mutation_date',
+                    todayDate: @json($todayDate),
+                    typeSelectId: 'admin_mutation_type',
+                    amountInputId: 'admin_mutation_amount',
+                    notesInputId: 'admin_mutation_notes',
+                    notesBadgeId: 'adminMutationNotesBadge',
+                    submitBtnId: 'submitAdminMutationBtn',
+                    hintId: 'adminMutationHint',
+                    impactBadgesId: 'adminMutationImpactBadges',
+                    liveBniBalance: @json($todayBniBalance),
+                    liveCashBalance: @json($todayCashBalance),
+                });
+            }
+        });
+    </script>
 
     <!-- Tabel Riwayat Mutasi Modal -->
     <div class="lg:col-span-2 bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">

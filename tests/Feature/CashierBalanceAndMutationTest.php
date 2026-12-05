@@ -292,6 +292,81 @@ class CashierBalanceAndMutationTest extends TestCase
         $this->assertEquals(1200000.0, (float) $recap->bni_balance_remaining);
     }
 
+    public function test_withdraw_bni_to_cash_updates_balances_and_blocks_excess_withdrawal(): void
+    {
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_withdraw_bni');
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 500000,
+            'opening_cash_balance' => 100000,
+            'bni_balance_remaining' => 500000,
+            'opened_by' => $cashier->id,
+        ]);
+
+        // Diblokir jika nominal melebihi sisa saldo BNI saat ini (500.000)
+        $blocked = $this->actingAs($cashier)->post(route('kasir.mutations.store'), [
+            'type' => BalanceMutation::TYPE_WITHDRAW_BNI_TO_CASH,
+            'amount' => 600000,
+            'notes' => 'Tarik berlebih',
+        ]);
+        $blocked->assertSessionHasErrors('amount');
+        $this->assertDatabaseCount('balance_mutations', 0);
+
+        // Berhasil jika nominal <= sisa saldo BNI
+        $allowed = $this->actingAs($cashier)->post(route('kasir.mutations.store'), [
+            'type' => BalanceMutation::TYPE_WITHDRAW_BNI_TO_CASH,
+            'amount' => 200000,
+            'notes' => 'Tarik ke kas laci',
+        ]);
+        $allowed->assertRedirect(route('kasir.dashboard'));
+
+        $this->assertDatabaseHas('balance_mutations', [
+            'type' => BalanceMutation::TYPE_WITHDRAW_BNI_TO_CASH,
+            'amount' => 200000,
+            'bni_delta' => -200000,
+            'cash_delta' => 200000,
+        ]);
+
+        $balances = DailyRecap::calculateSystemBalancesForDate(today());
+        $this->assertEquals(300000.0, $balances['system_bni_balance']);
+        $this->assertEquals(300000.0, $balances['system_cash_amount']);
+    }
+
+    public function test_cash_reducing_mutations_block_when_exceeding_cash_drawer_balance(): void
+    {
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_cash_guard');
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 500000,
+            'opening_cash_balance' => 100000,
+            'bni_balance_remaining' => 500000,
+            'opened_by' => $cashier->id,
+        ]);
+
+        foreach ([BalanceMutation::TYPE_DEPOSIT_CASH_TO_BNI, BalanceMutation::TYPE_WITHDRAW_CASH] as $type) {
+            $blocked = $this->actingAs($cashier)->post(route('kasir.mutations.store'), [
+                'type' => $type,
+                'amount' => 150000,
+                'notes' => 'Uji batas kas',
+            ]);
+            $blocked->assertSessionHasErrors('amount');
+        }
+
+        $this->assertDatabaseCount('balance_mutations', 0);
+
+        $allowed = $this->actingAs($cashier)->post(route('kasir.mutations.store'), [
+            'type' => BalanceMutation::TYPE_WITHDRAW_CASH,
+            'amount' => 50000,
+            'notes' => 'Setor ke bendahara',
+        ]);
+        $allowed->assertRedirect(route('kasir.dashboard'));
+
+        $balances = DailyRecap::calculateSystemBalancesForDate(today());
+        $this->assertEquals(50000.0, $balances['system_cash_amount']);
+    }
+
     public function test_cashier_mutation_after_eod_submission_marks_needs_eod_update(): void
     {
         $cashier = $this->createUserWithRole('Kasir', 'kasir_eod_mut');
@@ -317,4 +392,37 @@ class CashierBalanceAndMutationTest extends TestCase
         $this->assertTrue($recap->needs_eod_update);
     }
 
+    public function test_notes_are_required_only_for_single_sided_mutations(): void
+    {
+        $cashier = $this->createUserWithRole('Kasir', 'kasir_notes_rule');
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 500000,
+            'opening_cash_balance' => 500000,
+            'bni_balance_remaining' => 500000,
+            'opened_by' => $cashier->id,
+        ]);
+
+        foreach ([BalanceMutation::TYPE_TOPUP_BNI, BalanceMutation::TYPE_ADD_CASH, BalanceMutation::TYPE_WITHDRAW_CASH] as $singleType) {
+            $missing = $this->actingAs($cashier)->post(route('kasir.mutations.store'), [
+                'type' => $singleType,
+                'amount' => 50000,
+                'notes' => '',
+            ]);
+            $missing->assertSessionHasErrors('notes');
+        }
+
+        // Mutasi dua saldo (transfer internal) tetap boleh tanpa catatan
+        foreach ([BalanceMutation::TYPE_DEPOSIT_CASH_TO_BNI, BalanceMutation::TYPE_WITHDRAW_BNI_TO_CASH] as $twoSidedType) {
+            $ok = $this->actingAs($cashier)->post(route('kasir.mutations.store'), [
+                'type' => $twoSidedType,
+                'amount' => 50000,
+                'notes' => '',
+            ]);
+            $ok->assertRedirect(route('kasir.dashboard'));
+        }
+
+        $this->assertDatabaseCount('balance_mutations', 2);
+    }
 }

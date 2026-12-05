@@ -1827,7 +1827,7 @@ class AdminController extends Controller
 
         $mutationsBaseQuery = $this->buildMutationsQuery($dateRange);
         $mutations = (clone $mutationsBaseQuery)
-            ->paginate(15, ['*'], 'mutations_page')
+            ->paginate(5, ['*'], 'mutations_page')
             ->withQueryString();
 
         $allPeriodMutations = (clone $mutationsBaseQuery)->get();
@@ -1835,6 +1835,7 @@ class AdminController extends Controller
             'count' => $allPeriodMutations->count(),
             'total_topup_bni' => round((float) $allPeriodMutations->where('type', BalanceMutation::TYPE_TOPUP_BNI)->sum('amount'), 2),
             'total_deposit_bni' => round((float) $allPeriodMutations->where('type', BalanceMutation::TYPE_DEPOSIT_CASH_TO_BNI)->sum('amount'), 2),
+            'total_withdraw_bni' => round((float) $allPeriodMutations->where('type', BalanceMutation::TYPE_WITHDRAW_BNI_TO_CASH)->sum('amount'), 2),
             'total_add_cash' => round((float) $allPeriodMutations->where('type', BalanceMutation::TYPE_ADD_CASH)->sum('amount'), 2),
             'total_withdraw_cash' => round((float) $allPeriodMutations->where('type', BalanceMutation::TYPE_WITHDRAW_CASH)->sum('amount'), 2),
             'net_bni_delta' => round((float) $allPeriodMutations->sum('bni_delta'), 2),
@@ -1850,6 +1851,8 @@ class AdminController extends Controller
             'profit' => round((float) $breakdown->sum('profit'), 2),
         ];
 
+        $todayLiveBalances = DailyRecap::calculateSystemBalancesForDate(today());
+
         return view('admin.finance', [
             'summary' => $summary,
             'breakdown' => $breakdown,
@@ -1857,6 +1860,9 @@ class AdminController extends Controller
             'mutations' => $mutations,
             'mutationSummary' => $mutationSummary,
             'mutationTypes' => BalanceMutation::TYPES,
+            'todayDate' => today()->toDateString(),
+            'todayBniBalance' => $todayLiveBalances['system_bni_balance'],
+            'todayCashBalance' => $todayLiveBalances['system_cash_amount'],
             'startDate' => $dateRange['start_date'],
             'endDate' => $dateRange['end_date'],
             'periodLabel' => $dateRange['period_label'],
@@ -1965,7 +1971,12 @@ class AdminController extends Controller
             'mutation_date' => ['required', 'date'],
             'type' => ['required', 'string', Rule::in(array_keys(BalanceMutation::TYPES))],
             'amount' => ['required', 'numeric', 'min:1000'],
-            'notes' => ['nullable', 'string', 'max:255'],
+            'notes' => [
+                Rule::requiredIf(fn (): bool => BalanceMutation::requiresNotes((string) $request->input('type'))),
+                'nullable',
+                'string',
+                'max:255',
+            ],
         ], [
             'mutation_date.required' => 'Tanggal mutasi wajib diisi.',
             'mutation_date.date' => 'Format tanggal mutasi tidak valid.',
@@ -1974,6 +1985,7 @@ class AdminController extends Controller
             'amount.required' => 'Nominal mutasi wajib diisi.',
             'amount.numeric' => 'Nominal mutasi harus berupa angka.',
             'amount.min' => 'Nominal mutasi minimal Rp 1.000.',
+            'notes.required' => 'Catatan wajib diisi untuk jenis mutasi ini.',
         ]);
 
         $mutationDate = Carbon::parse($validated['mutation_date']);
@@ -1987,6 +1999,12 @@ class AdminController extends Controller
         $deltas = BalanceMutation::deltasFor($validated['type'], $amount);
 
         DB::transaction(function () use ($mutationDate, $validated, $amount, $deltas): void {
+            $lockedRecap = DailyRecap::whereDate('recap_date', $mutationDate)
+                ->lockForUpdate()
+                ->first();
+
+            BalanceMutation::ensureSufficientBalances($mutationDate, $deltas, $lockedRecap);
+
             BalanceMutation::create([
                 'mutation_date' => $mutationDate->toDateString(),
                 'type' => $validated['type'],

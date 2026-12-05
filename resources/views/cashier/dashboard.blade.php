@@ -849,8 +849,8 @@
 
 <!-- Modal Catat Mutasi Modal -->
 <div id="mutationModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/50 dark:bg-black/75 backdrop-blur-xs transition-opacity p-4">
-    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100 dark:border-zinc-800">
-        <div class="px-6 py-5 bg-gradient-to-r from-orange-600 to-amber-500 text-white flex items-center justify-between">
+    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl max-w-md w-full border border-gray-100 dark:border-zinc-800">
+        <div class="px-6 py-5 rounded-t-2xl bg-gradient-to-r from-orange-600 to-amber-500 text-white flex items-center justify-between">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white shrink-0">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -867,17 +867,21 @@
             </button>
         </div>
 
-        <form action="{{ route('kasir.mutations.store') }}" method="POST" class="p-6 space-y-4">
+        <form id="cashierMutationForm" action="{{ route('kasir.mutations.store') }}" method="POST" class="p-6 space-y-4">
             @csrf
 
             <div>
-                <label for="mutation_type" class="block mb-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200">
-                    Jenis Mutasi <span class="text-red-500">*</span>
-                </label>
+                <div class="flex items-center gap-1.5 mb-1.5">
+                    <label for="mutation_type" class="block text-sm font-semibold text-gray-800 dark:text-zinc-200">
+                        Jenis Mutasi <span class="text-red-500">*</span>
+                    </label>
+                    <x-mutation-type-info :types="$mutationTypes" select-id="mutation_type" accent="orange" />
+                    <div id="cashierMutationImpactBadges" class="ml-auto flex items-center gap-1"></div>
+                </div>
                 <select name="type" id="mutation_type" required
                     class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5">
                     @foreach($mutationTypes as $typeKey => $typeMeta)
-                        <option value="{{ $typeKey }}">{{ $typeMeta['label'] }}</option>
+                        <option value="{{ $typeKey }}" data-bni-sign="{{ $typeMeta['bni_sign'] }}" data-cash-sign="{{ $typeMeta['cash_sign'] }}" data-requires-notes="{{ \App\Models\BalanceMutation::requiresNotes($typeKey) ? '1' : '0' }}">{{ $typeMeta['label'] }} ({{ \App\Models\BalanceMutation::impactTag($typeKey) }})</option>
                     @endforeach
                 </select>
                 <span class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1 block">Gunakan "Top-Up Modal Saldo BNI" atau "Setor Kas Laci ke BNI" jika saldo BNI mulai menipis.</span>
@@ -897,24 +901,45 @@
 
             <div>
                 <label for="mutation_notes" class="block mb-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200">
-                    Catatan <span class="text-xs font-normal text-gray-500 dark:text-zinc-400">(Opsional)</span>
+                    Catatan <span id="cashierMutationNotesBadge" class="text-xs font-normal text-gray-500 dark:text-zinc-400">(Opsional)</span>
                 </label>
                 <input type="text" name="notes" id="mutation_notes" maxlength="255"
                     placeholder="Contoh: Top-up modal dari bendahara sekolah"
                     class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5">
             </div>
 
+            <p id="cashierMutationHint" class="text-xs font-medium text-amber-600 dark:text-amber-400 min-h-4"></p>
+
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-zinc-800">
                 <button type="button" onclick="closeMutationModal()" class="px-4 py-2 text-sm font-medium text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-lg transition-colors cursor-pointer">
                     Batal
                 </button>
-                <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg shadow-sm transition-colors cursor-pointer">
+                <button type="submit" id="submitMutationBtn" disabled class="px-5 py-2.5 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-orange-600">
                     Simpan Mutasi
                 </button>
             </div>
         </form>
     </div>
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        if (typeof window.initMutationFormGuard === 'function') {
+            window.initMutationFormGuard({
+                formId: 'cashierMutationForm',
+                typeSelectId: 'mutation_type',
+                amountInputId: 'mutation_amount',
+                notesInputId: 'mutation_notes',
+                notesBadgeId: 'cashierMutationNotesBadge',
+                submitBtnId: 'submitMutationBtn',
+                hintId: 'cashierMutationHint',
+                impactBadgesId: 'cashierMutationImpactBadges',
+                liveBniBalance: @json($liveBniBalance),
+                liveCashBalance: @json($liveCashBalance),
+            });
+        }
+    });
+</script>
 
 <script>
     // 1. Elemen DOM Utama

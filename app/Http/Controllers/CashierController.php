@@ -858,13 +858,19 @@ class CashierController extends Controller
         $validated = $request->validate([
             'type' => ['required', 'string', Rule::in(array_keys(BalanceMutation::TYPES))],
             'amount' => ['required', 'numeric', 'min:1000'],
-            'notes' => ['nullable', 'string', 'max:255'],
+            'notes' => [
+                Rule::requiredIf(fn (): bool => BalanceMutation::requiresNotes((string) $request->input('type'))),
+                'nullable',
+                'string',
+                'max:255',
+            ],
         ], [
             'type.required' => 'Jenis mutasi modal wajib dipilih.',
             'type.in' => 'Jenis mutasi modal tidak valid.',
             'amount.required' => 'Nominal mutasi wajib diisi.',
             'amount.numeric' => 'Nominal mutasi harus berupa angka.',
             'amount.min' => 'Nominal mutasi minimal Rp 1.000.',
+            'notes.required' => 'Catatan wajib diisi untuk jenis mutasi ini.',
         ]);
 
         $amount = (float) $validated['amount'];
@@ -874,6 +880,8 @@ class CashierController extends Controller
             $lockedRecap = DailyRecap::whereDate('recap_date', today())
                 ->lockForUpdate()
                 ->first();
+
+            BalanceMutation::ensureSufficientBalances(today(), $deltas, $lockedRecap);
 
             BalanceMutation::create([
                 'mutation_date' => today(),
