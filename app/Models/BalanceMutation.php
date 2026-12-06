@@ -3,8 +3,12 @@
 namespace App\Models;
 
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -125,6 +129,89 @@ class BalanceMutation extends Model
                 'amount' => 'Nominal melebihi sisa kas tunai laci saat ini (Rp '.number_format($currentCashAmount, 0, ',', '.').').',
             ]);
         }
+    }
+
+    /**
+     * Validasi input form pencatatan mutasi modal (Kasir maupun Admin).
+     *
+     * @return array<string, mixed>
+     */
+    public static function validateRequest(Request $request, bool $requireDate = false): array
+    {
+        $rules = [
+            'type' => ['required', 'string', Rule::in(array_keys(self::TYPES))],
+            'amount' => ['required', 'numeric', 'min:1000'],
+            'notes' => [
+                Rule::requiredIf(fn (): bool => self::requiresNotes((string) $request->input('type'))),
+                'nullable',
+                'string',
+                'max:255',
+            ],
+        ];
+
+        if ($requireDate) {
+            $rules['mutation_date'] = ['required', 'date'];
+        }
+
+        return $request->validate($rules, [
+            'mutation_date.required' => 'Tanggal mutasi wajib diisi.',
+            'mutation_date.date' => 'Format tanggal mutasi tidak valid.',
+            'type.required' => 'Jenis mutasi modal wajib dipilih.',
+            'type.in' => 'Jenis mutasi modal tidak valid.',
+            'amount.required' => 'Nominal mutasi wajib diisi.',
+            'amount.numeric' => 'Nominal mutasi harus berupa angka.',
+            'amount.min' => 'Nominal mutasi minimal Rp 1.000.',
+            'notes.required' => 'Catatan wajib diisi untuk jenis mutasi ini.',
+        ]);
+    }
+
+    /**
+     * Catat mutasi modal secara atomik beserta pengecekan kecukupan saldo dan penandaan EOD.
+     *
+     * @param  ?Closure(?DailyRecap, array{bni_delta: float, cash_delta: float}): void  $afterCreate
+     */
+    public static function record(
+        CarbonInterface $date,
+        string $type,
+        float $amount,
+        ?string $notes,
+        string $actorFallback,
+        ?Closure $afterCreate = null,
+    ): string {
+        $deltas = self::deltasFor($type, $amount);
+
+        DB::transaction(function () use ($date, $type, $amount, $notes, $deltas, $afterCreate): void {
+            $lockedRecap = DailyRecap::whereDate('recap_date', $date)
+                ->lockForUpdate()
+                ->first();
+
+            self::ensureSufficientBalances($date, $deltas, $lockedRecap);
+
+            self::create([
+                'mutation_date' => $date->toDateString(),
+                'type' => $type,
+                'amount' => $amount,
+                'bni_delta' => $deltas['bni_delta'],
+                'cash_delta' => $deltas['cash_delta'],
+                'user_id' => auth()->id(),
+                'notes' => $notes,
+            ]);
+
+            if ($afterCreate !== null) {
+                $afterCreate($lockedRecap, $deltas);
+            }
+        });
+
+        $label = self::TYPES[$type]['label'];
+
+        DailyRecap::markNeedsEodUpdateForDate($date, [
+            'action' => 'mutation_created',
+            'title' => 'Mutasi: '.$label,
+            'detail' => 'Rp '.number_format($amount, 0, ',', '.').(! empty($notes) ? ' • '.$notes : ''),
+            'actor' => auth()->user()?->full_name ?? auth()->user()?->username ?? $actorFallback,
+        ]);
+
+        return $label;
     }
 
     public function typeLabel(): string

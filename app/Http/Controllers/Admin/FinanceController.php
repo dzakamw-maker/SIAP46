@@ -16,7 +16,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
@@ -219,63 +218,24 @@ class FinanceController extends Controller
 
     public function storeMutation(Request $request, BniTrailService $bniTrail): RedirectResponse
     {
-        $validated = $request->validate([
-            'mutation_date' => ['required', 'date'],
-            'type' => ['required', 'string', Rule::in(array_keys(BalanceMutation::TYPES))],
-            'amount' => ['required', 'numeric', 'min:1000'],
-            'notes' => [
-                Rule::requiredIf(fn (): bool => BalanceMutation::requiresNotes((string) $request->input('type'))),
-                'nullable',
-                'string',
-                'max:255',
-            ],
-        ], [
-            'mutation_date.required' => 'Tanggal mutasi wajib diisi.',
-            'mutation_date.date' => 'Format tanggal mutasi tidak valid.',
-            'type.required' => 'Jenis mutasi wajib dipilih.',
-            'type.in' => 'Jenis mutasi yang dipilih tidak valid.',
-            'amount.required' => 'Nominal mutasi wajib diisi.',
-            'amount.numeric' => 'Nominal mutasi harus berupa angka.',
-            'amount.min' => 'Nominal mutasi minimal Rp 1.000.',
-            'notes.required' => 'Catatan wajib diisi untuk jenis mutasi ini.',
-        ]);
-
+        $validated = BalanceMutation::validateRequest($request, requireDate: true);
         $mutationDate = Carbon::parse($validated['mutation_date']);
         $amount = (float) $validated['amount'];
-        $deltas = BalanceMutation::deltasFor($validated['type'], $amount);
 
-        DB::transaction(function () use ($mutationDate, $validated, $amount, $deltas, $bniTrail): void {
-            $lockedRecap = DailyRecap::whereDate('recap_date', $mutationDate)
-                ->lockForUpdate()
-                ->first();
+        $label = BalanceMutation::record(
+            $mutationDate,
+            $validated['type'],
+            $amount,
+            $validated['notes'] ?? null,
+            'Admin',
+            function (?DailyRecap $lockedRecap, array $deltas) use ($mutationDate, $bniTrail): void {
+                if (abs($deltas['bni_delta']) > 0) {
+                    $bniTrail->recalculateForDate($mutationDate);
+                }
 
-            BalanceMutation::ensureSufficientBalances($mutationDate, $deltas, $lockedRecap);
-
-            BalanceMutation::create([
-                'mutation_date' => $mutationDate->toDateString(),
-                'type' => $validated['type'],
-                'amount' => $amount,
-                'bni_delta' => $deltas['bni_delta'],
-                'cash_delta' => $deltas['cash_delta'],
-                'user_id' => auth()->id(),
-                'notes' => $validated['notes'] ?? null,
-            ]);
-
-            if (abs($deltas['bni_delta']) > 0) {
-                $bniTrail->recalculateForDate($mutationDate);
+                $this->syncVerifiedRecapSystemBalances($mutationDate, $lockedRecap);
             }
-
-            $this->syncVerifiedRecapSystemBalances($mutationDate, $lockedRecap);
-        });
-
-        $label = BalanceMutation::TYPES[$validated['type']]['label'];
-
-        DailyRecap::markNeedsEodUpdateForDate($mutationDate, [
-            'action' => 'mutation_created',
-            'title' => 'Mutasi: '.$label,
-            'detail' => 'Rp '.number_format($amount, 0, ',', '.').(! empty($validated['notes']) ? ' • '.$validated['notes'] : ''),
-            'actor' => auth()->user()?->full_name ?? auth()->user()?->username ?? 'Admin',
-        ]);
+        );
 
         return redirect()->route('admin.finance')
             ->with('success', $label.' sebesar Rp '.number_format($amount, 0, ',', '.').' berhasil dicatat.');
