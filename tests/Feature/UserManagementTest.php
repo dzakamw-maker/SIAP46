@@ -425,21 +425,21 @@ class UserManagementTest extends TestCase
         ]);
 
         // Search by name "Budi"
-        $responseName = $this->actingAs($admin)->get(route('admin.users', ['search' => 'Budi']));
+        $responseName = $this->actingAs($admin)->getJson(route('admin.users', ['search' => 'Budi']), ['X-Requested-With' => 'XMLHttpRequest']);
         $responseName->assertStatus(200);
         $responseName->assertSee('Budi Sudarsono');
         $responseName->assertDontSee('Siti Nurhaliza');
 
         // Search by student number
-        $responseNis = $this->actingAs($admin)->get(route('admin.users', ['search' => '112233']));
+        $responseNis = $this->actingAs($admin)->getJson(route('admin.users', ['search' => '112233']), ['X-Requested-With' => 'XMLHttpRequest']);
         $responseNis->assertStatus(200);
         $responseNis->assertSee('Siti Nurhaliza');
         $responseNis->assertDontSee('Budi Sudarsono');
 
         // Search with non-existent query
-        $responseEmpty = $this->actingAs($admin)->get(route('admin.users', ['search' => 'OrangTidakAda123']));
+        $responseEmpty = $this->actingAs($admin)->getJson(route('admin.users', ['search' => 'OrangTidakAda123']), ['X-Requested-With' => 'XMLHttpRequest']);
         $responseEmpty->assertStatus(200);
-        $responseEmpty->assertSee('Tidak ada user yang cocok');
+        $responseEmpty->assertJsonPath('recordsTotal', 0);
         $responseEmpty->assertDontSee('Budi Sudarsono');
         $responseEmpty->assertDontSee('Siti Nurhaliza');
     }
@@ -1014,9 +1014,13 @@ class UserManagementTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.users'))
             ->assertStatus(200)
-            ->assertDontSee("openCashierBulkModal('activate')", false)
-            ->assertSee(route('admin.users.toggle-status', $activeKasir->id), false)
-            ->assertDontSee(route('admin.users.toggle-status', $admin->id), false);
+            ->assertDontSee("openCashierBulkModal('activate')", false);
+
+        $ajaxActive = $this->actingAs($admin)->getJson(route('admin.users'), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertStatus(200);
+        $actionsHtml = implode('', array_column($ajaxActive->json('data'), 'action'));
+        $this->assertStringContainsString(route('admin.users.toggle-status', $activeKasir->id), $actionsHtml);
+        $this->assertStringNotContainsString(route('admin.users.toggle-status', $admin->id), $actionsHtml);
 
         $inactiveKasir = User::create([
             'role_id' => $kasirRole->id,
@@ -1029,8 +1033,14 @@ class UserManagementTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.users'))
             ->assertStatus(200)
-            ->assertSee('Aktifkan Kasir (1)')
-            ->assertSee(route('admin.users.toggle-status', $inactiveKasir->id), false);
+            ->assertSee('Aktifkan Kasir (1)');
+
+        $ajaxInactive = $this->actingAs($admin)->getJson(route('admin.users'), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertStatus(200);
+        $this->assertStringContainsString(
+            route('admin.users.toggle-status', $inactiveKasir->id),
+            implode('', array_column($ajaxInactive->json('data'), 'action'))
+        );
     }
 
     public function test_admin_can_activate_selected_cashiers_and_rejects_invalid_or_already_active_selections(): void

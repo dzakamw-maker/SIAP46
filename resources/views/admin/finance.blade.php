@@ -118,7 +118,7 @@
     </div>
 
     <div class="p-6 overflow-x-auto">
-        <table class="w-full text-sm text-left">
+        <table id="financeBreakdownTable" class="w-full text-sm text-left">
             <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                 <tr>
                     <th class="px-4 py-3 rounded-l-lg">Layanan</th>
@@ -132,27 +132,7 @@
                     <th class="px-4 py-3 text-right rounded-r-lg">Estimasi Laba</th>
                 </tr>
             </thead>
-            <tbody>
-                @forelse($breakdown as $item)
-                    <tr class="border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors">
-                        <td class="px-4 py-3 font-medium text-gray-800 dark:text-zinc-100">{{ $item['name'] }}</td>
-                        <td class="px-4 py-3 font-mono text-xs text-gray-500 dark:text-zinc-400">{{ $item['code'] }}</td>
-                        <td class="px-4 py-3 text-right font-semibold text-gray-800 dark:text-zinc-100">{{ number_format($item['transactions_count'], 0, ',', '.') }}</td>
-                        <td class="px-4 py-3 text-right text-gray-500 dark:text-zinc-400">{{ number_format($item['share_pct'], 1) }}%</td>
-                        <td class="px-4 py-3 text-right font-mono text-gray-800 dark:text-zinc-100">Rp {{ number_format($item['total_amount'], 0, ',', '.') }}</td>
-                        <td class="px-4 py-3 text-right font-mono text-gray-700 dark:text-zinc-300">Rp {{ number_format($item['total_admin_fee'], 0, ',', '.') }}</td>
-                        <td class="px-4 py-3 text-right font-mono text-teal-700 dark:text-teal-300">Rp {{ number_format($item['total_agent_fee'], 0, ',', '.') }}</td>
-                        <td class="px-4 py-3 text-right font-mono text-gray-800 dark:text-zinc-100">Rp {{ number_format($item['total_payment'], 0, ',', '.') }}</td>
-                        <td class="px-4 py-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">Rp {{ number_format($item['profit'], 0, ',', '.') }}</td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="9" class="px-4 py-8 text-center text-sm text-gray-400 dark:text-zinc-500">
-                            Belum ada transaksi pada periode yang dipilih.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
+            <tbody></tbody>
             @if($breakdown->isNotEmpty())
                 <tfoot class="bg-gray-50 dark:bg-zinc-800/70 font-bold text-gray-800 dark:text-zinc-100">
                     <tr>
@@ -256,7 +236,7 @@
         </div>
 
         <div class="p-6 overflow-x-auto">
-            <table class="w-full text-sm text-left">
+            <table id="financeMutationsTable" class="w-full text-sm text-left">
                 <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                     <tr>
                         <th class="px-4 py-3 rounded-l-lg">Tanggal</th>
@@ -267,51 +247,74 @@
                         <th class="px-4 py-3 rounded-r-lg text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody>
-                    @forelse($mutations as $mut)
-                        <tr class="border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors">
-                            <td class="px-4 py-3 whitespace-nowrap text-gray-700 dark:text-zinc-300">
-                                {{ $mut->mutation_date?->format('d/m/Y') ?? '-' }}
-                            </td>
-                            <td class="px-4 py-3">
-                                <span class="font-medium text-gray-800 dark:text-zinc-100 block">{{ $mut->typeLabel() }}</span>
-                                @if($mut->notes)
-                                    <span class="text-xs text-gray-400 dark:text-zinc-500">{{ $mut->notes }}</span>
-                                @endif
-                            </td>
-                            <td class="px-4 py-3 text-right font-mono font-medium {{ $mut->bni_delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : ($mut->bni_delta < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-400 dark:text-zinc-500') }}">
-                                {{ $mut->bni_delta > 0 ? '+' : '' }}Rp {{ number_format((float) $mut->bni_delta, 0, ',', '.') }}
-                            </td>
-                            <td class="px-4 py-3 text-right font-mono font-medium {{ $mut->cash_delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : ($mut->cash_delta < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-400 dark:text-zinc-500') }}">
-                                {{ $mut->cash_delta > 0 ? '+' : '' }}Rp {{ number_format((float) $mut->cash_delta, 0, ',', '.') }}
-                            </td>
-                            <td class="px-4 py-3 text-xs text-gray-600 dark:text-zinc-300">
-                                {{ $mut->user?->full_name ?? '-' }}
-                            </td>
-                            <td class="px-4 py-3 text-right">
-                                <form method="POST" action="{{ route('admin.mutations.destroy', $mut->id) }}" onsubmit="return confirm('Hapus catatan mutasi modal ini? Saldo harian akan otomatis dihitung ulang.')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer">
-                                        Hapus
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="px-4 py-8 text-center text-sm text-gray-400 dark:text-zinc-500">
-                                Belum ada catatan mutasi modal pada periode ini.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
+                <tbody></tbody>
             </table>
-
-            <div class="mt-4">
-                {{ $mutations->links() }}
-            </div>
         </div>
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    $(function () {
+        window.initAdminDataTable('#financeBreakdownTable', {
+            processing: true,
+            serverSide: true,
+            paging: false,
+            searching: false,
+            info: false,
+            ordering: false,
+            ajax: {
+                url: '{{ route('admin.finance') }}',
+                data: function (d) {
+                    d.table = 'breakdown';
+                    d.start_date = $('#financeStartDate').val();
+                    d.end_date = $('#financeEndDate').val();
+                }
+            },
+            columns: [
+                { data: 'name', name: 'name', className: 'px-4 py-3 font-medium text-gray-800 dark:text-zinc-100' },
+                { data: 'code', name: 'code', className: 'px-4 py-3 font-mono text-xs text-gray-500 dark:text-zinc-400' },
+                { data: 'formatted_count', name: 'transactions_count', className: 'px-4 py-3 text-right font-semibold text-gray-800 dark:text-zinc-100' },
+                { data: 'formatted_share', name: 'share_pct', className: 'px-4 py-3 text-right text-gray-500 dark:text-zinc-400' },
+                { data: 'formatted_amount', name: 'total_amount', className: 'px-4 py-3 text-right font-mono text-gray-800 dark:text-zinc-100' },
+                { data: 'formatted_admin_fee', name: 'total_admin_fee', className: 'px-4 py-3 text-right font-mono text-gray-700 dark:text-zinc-300' },
+                { data: 'formatted_agent_fee', name: 'total_agent_fee', className: 'px-4 py-3 text-right font-mono text-teal-700 dark:text-teal-300' },
+                { data: 'formatted_payment', name: 'total_payment', className: 'px-4 py-3 text-right font-mono text-gray-800 dark:text-zinc-100' },
+                { data: 'formatted_profit', name: 'profit', className: 'px-4 py-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400' }
+            ],
+            createdRow: function (row) {
+                $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
+            }
+        });
+
+        window.initAdminDataTable('#financeMutationsTable', {
+            processing: true,
+            serverSide: true,
+            searching: false,
+            ordering: false,
+            pageLength: 5,
+            lengthMenu: [[5, 10, 25, 50], [5, 10, 25, 50]],
+            ajax: {
+                url: '{{ route('admin.finance') }}',
+                data: function (d) {
+                    d.table = 'mutations';
+                    d.start_date = $('#financeStartDate').val();
+                    d.end_date = $('#financeEndDate').val();
+                }
+            },
+            columns: [
+                { data: 'formatted_date', name: 'mutation_date', className: 'px-4 py-3 whitespace-nowrap text-gray-700 dark:text-zinc-300' },
+                { data: 'type_info', name: 'type', className: 'px-4 py-3' },
+                { data: 'bni_delta_label', name: 'bni_delta', className: 'px-4 py-3 text-right font-mono font-medium' },
+                { data: 'cash_delta_label', name: 'cash_delta', className: 'px-4 py-3 text-right font-mono font-medium' },
+                { data: 'staff_name', name: 'staff_name', className: 'px-4 py-3 text-xs text-gray-600 dark:text-zinc-300' },
+                { data: 'action', name: 'action', className: 'px-4 py-3 text-right' }
+            ],
+            createdRow: function (row) {
+                $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
+            }
+        });
+    });
+</script>
+@endpush

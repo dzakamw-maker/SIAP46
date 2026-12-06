@@ -69,7 +69,6 @@
             <select
                 name="cashier_id"
                 id="attCashierFilter"
-                onchange="this.form.submit()"
                 class="py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 shadow-sm text-gray-700 dark:text-zinc-200 cursor-pointer"
             >
                 <option value="">Semua Petugas</option>
@@ -126,7 +125,7 @@
 <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
     <div class="p-6">
         <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
+            <table id="attendanceTable" class="w-full text-sm text-left">
             <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                 <tr>
                     <th class="px-4 py-3 rounded-l-lg">Tanggal</th>
@@ -140,38 +139,8 @@
                     <th class="px-4 py-3 rounded-r-lg">Aksi</th>
                 </tr>
             </thead>
-            <tbody>
-                @forelse($attendances as $att)
-                <tr class="border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors">
-                    <td class="px-4 py-3 font-medium whitespace-nowrap">{{ \Carbon\Carbon::parse($att->attendance_date)->format('d/m/Y') }}</td>
-                    <td class="px-4 py-3">{{ $att->user?->full_name ?? '-' }}</td>
-                    <td class="px-4 py-3 whitespace-nowrap">{{ $att->user?->class_group ?? '-' }}</td>
-                    <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{{ $att->formattedCheckInTime() }}</td>
-                    <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{{ $att->formattedCheckOutTime() }}</td>
-                    <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{{ $att->formattedShiftDuration() }}</td>
-                    <td class="px-4 py-3">{{ $att->student_note ?? '-' }}</td>
-                    <td class="px-4 py-3">{{ $att->teacher_note ?? '-' }}</td>
-                    <td class="px-4 py-3 whitespace-nowrap">
-                        <button
-                            type="button"
-                            onclick='openAttendanceModal(@json($att->id), @json($att->user?->full_name ?? "-"), @json(\Carbon\Carbon::parse($att->attendance_date)->format("d/m/Y")), @json($att->checkInInputValue()), @json($att->checkOutInputValue()), @json($att->student_note ?? ""), @json($att->teacher_note ?? ""))'
-                            class="text-teal-600 dark:text-teal-400 hover:underline font-medium cursor-pointer"
-                        >
-                            Edit Presensi
-                        </button>
-                    </td>
-                </tr>
-                @empty
-                <tr>
-                    <td colspan="9" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">Belum ada data presensi</td>
-                </tr>
-                @endforelse
-            </tbody>
+            <tbody></tbody>
         </table>
-        </div>
-        
-        <div class="mt-4">
-            {{ $attendances->links() }}
         </div>
     </div>
 </div>
@@ -259,4 +228,49 @@
         }
     });
 </script>
+
+@push('scripts')
+<script>
+    $(function () {
+        const table = window.initAdminDataTable('#attendanceTable', {
+            processing: true,
+            serverSide: true,
+            searching: false,
+            ordering: false,
+            ajax: {
+                url: '{{ route('admin.attendance') }}',
+                data: function (d) {
+                    d.search = $('#attSearchInput').val();
+                    d.start_date = $('#attStartDate').val();
+                    d.end_date = $('#attEndDate').val();
+                    d.cashier_id = $('#attCashierFilter').val();
+                }
+            },
+            columns: [
+                { data: 'formatted_date', name: 'attendance_date', className: 'px-4 py-3 font-medium whitespace-nowrap' },
+                { data: 'staff_name', name: 'staff_name', className: 'px-4 py-3' },
+                { data: 'class_group', name: 'class_group', className: 'px-4 py-3 whitespace-nowrap' },
+                { data: 'check_in', name: 'checked_in_at', className: 'px-4 py-3 font-mono text-xs whitespace-nowrap' },
+                { data: 'check_out', name: 'checked_out_at', className: 'px-4 py-3 font-mono text-xs whitespace-nowrap' },
+                { data: 'duration', name: 'duration', className: 'px-4 py-3 font-mono text-xs whitespace-nowrap' },
+                { data: 'student_note_text', name: 'student_note', className: 'px-4 py-3' },
+                { data: 'teacher_note_text', name: 'teacher_note', className: 'px-4 py-3' },
+                { data: 'action', name: 'action', className: 'px-4 py-3 whitespace-nowrap' }
+            ],
+            createdRow: function (row) {
+                $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
+            }
+        });
+
+        $('#attendanceFilterForm').on('submit', function (e) {
+            e.preventDefault();
+            table.ajax.reload();
+        });
+
+        $('#attCashierFilter').on('change', function () {
+            table.ajax.reload();
+        });
+    });
+</script>
+@endpush
 @endsection

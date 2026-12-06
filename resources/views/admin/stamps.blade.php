@@ -43,7 +43,7 @@
         </div>
         <div>
             <label for="stampsMovementType" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Jenis Pergerakan</label>
-            <select id="stampsMovementType" name="movement_type" onchange="this.form.submit()"
+            <select id="stampsMovementType" name="movement_type"
                 class="py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-gray-700 dark:text-zinc-200 cursor-pointer">
                 <option value="all" {{ ($movementType ?? 'all') === 'all' ? 'selected' : '' }}>Semua Mutasi</option>
                 <option value="restock" {{ ($movementType ?? '') === 'restock' ? 'selected' : '' }}>Restock Masuk</option>
@@ -152,7 +152,7 @@
     </div>
 
     <div class="p-6 overflow-x-auto">
-        <table class="w-full text-sm text-left">
+        <table id="stampsTable" class="w-full text-sm text-left">
             <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                 <tr>
                     <th class="px-4 py-3 rounded-l-lg">Tanggal</th>
@@ -165,57 +165,52 @@
                     <th class="px-4 py-3 rounded-r-lg">Keterangan</th>
                 </tr>
             </thead>
-            <tbody>
-                @forelse($records as $rec)
-                    @php
-                        $isRestock = (int) $rec->quantity_purchased > 0;
-                        $isSale = (int) $rec->quantity_sold > 0;
-                    @endphp
-                    <tr class="border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors">
-                        <td class="px-4 py-3 whitespace-nowrap text-gray-700 dark:text-zinc-300">
-                            {{ $rec->record_date?->format('d/m/Y') ?? '-' }}
-                        </td>
-                        <td class="px-4 py-3">
-                            @if($isRestock)
-                                <span class="text-xs px-2.5 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">Restock Masuk</span>
-                            @elseif($isSale)
-                                <span class="text-xs px-2.5 py-0.5 rounded-full font-medium bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300">Penjualan</span>
-                            @else
-                                <span class="text-xs px-2.5 py-0.5 rounded-full font-medium bg-slate-100 text-slate-800 dark:bg-zinc-800 dark:text-zinc-300">Penyesuaian</span>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-                            {{ $isRestock ? '+'.number_format((int) $rec->quantity_purchased, 0, ',', '.') : '-' }}
-                        </td>
-                        <td class="px-4 py-3 text-right font-mono font-semibold text-orange-600 dark:text-orange-400">
-                            {{ $isSale ? '-'.number_format((int) $rec->quantity_sold, 0, ',', '.') : '-' }}
-                        </td>
-                        <td class="px-4 py-3 text-right font-mono font-bold text-gray-800 dark:text-zinc-100">
-                            {{ number_format((int) $rec->remaining_stock, 0, ',', '.') }} pcs
-                        </td>
-                        <td class="px-4 py-3 text-right font-mono text-gray-700 dark:text-zinc-300">
-                            Rp {{ number_format((float) $rec->amount, 0, ',', '.') }}
-                        </td>
-                        <td class="px-4 py-3 text-xs text-gray-600 dark:text-zinc-300">
-                            {{ $rec->cashier?->full_name ?? 'Sistem' }}
-                        </td>
-                        <td class="px-4 py-3 text-xs text-gray-500 dark:text-zinc-400">
-                            {{ $rec->notes ?? '-' }}
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="8" class="px-4 py-8 text-center text-sm text-gray-400 dark:text-zinc-500">
-                            Belum ada riwayat mutasi materai yang sesuai filter.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
+            <tbody></tbody>
         </table>
-
-        <div class="mt-4">
-            {{ $records->links() }}
-        </div>
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    $(function () {
+        const table = window.initAdminDataTable('#stampsTable', {
+            processing: true,
+            serverSide: true,
+            searching: false,
+            ordering: false,
+            pageLength: 20,
+            ajax: {
+                url: '{{ route('admin.stamps') }}',
+                data: function (d) {
+                    d.start_date = $('#stampsStartDate').val();
+                    d.end_date = $('#stampsEndDate').val();
+                    d.movement_type = $('#stampsMovementType').val();
+                }
+            },
+            columns: [
+                { data: 'formatted_date', name: 'record_date', className: 'px-4 py-3 whitespace-nowrap text-gray-700 dark:text-zinc-300' },
+                { data: 'movement_badge', name: 'movement_badge', className: 'px-4 py-3' },
+                { data: 'qty_in', name: 'quantity_purchased', className: 'px-4 py-3 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400' },
+                { data: 'qty_out', name: 'quantity_sold', className: 'px-4 py-3 text-right font-mono font-semibold text-orange-600 dark:text-orange-400' },
+                { data: 'stock_label', name: 'remaining_stock', className: 'px-4 py-3 text-right font-mono font-bold text-gray-800 dark:text-zinc-100' },
+                { data: 'formatted_amount', name: 'amount', className: 'px-4 py-3 text-right font-mono text-gray-700 dark:text-zinc-300' },
+                { data: 'staff_name', name: 'staff_name', className: 'px-4 py-3 text-xs text-gray-600 dark:text-zinc-300' },
+                { data: 'notes_text', name: 'notes', className: 'px-4 py-3 text-xs text-gray-500 dark:text-zinc-400' }
+            ],
+            createdRow: function (row) {
+                $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
+            }
+        });
+
+        $('#stampsFilterForm').on('submit', function (e) {
+            e.preventDefault();
+            table.ajax.reload();
+        });
+
+        $('#stampsMovementType').on('change', function () {
+            table.ajax.reload();
+        });
+    });
+</script>
+@endpush

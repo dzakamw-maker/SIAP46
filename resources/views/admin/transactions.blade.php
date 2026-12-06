@@ -80,7 +80,6 @@
             <select
                 name="transaction_type_id"
                 id="trxTypeFilter"
-                onchange="this.form.submit()"
                 class="py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 shadow-sm text-gray-700 dark:text-zinc-200 cursor-pointer"
             >
                 <option value="">Semua Jenis</option>
@@ -97,7 +96,6 @@
             <select
                 name="cashier_id"
                 id="trxCashierFilter"
-                onchange="this.form.submit()"
                 class="py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 shadow-sm text-gray-700 dark:text-zinc-200 cursor-pointer"
             >
                 <option value="">Semua Kasir</option>
@@ -138,7 +136,7 @@
 <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
     <div class="p-6">
         <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
+            <table id="transactionsTable" class="w-full text-sm text-left">
             <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                 <tr>
                     <th class="px-4 py-3 rounded-l-lg">No. Trx</th>
@@ -154,44 +152,57 @@
                     <th class="px-4 py-3 text-center rounded-r-lg">Aksi</th>
                 </tr>
             </thead>
-            <tbody>
-                @forelse($transactions as $trx)
-                <tr class="border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors">
-                    <td class="px-4 py-3 font-semibold text-gray-700 dark:text-zinc-300">#{{ $trx->transaction_number }}</td>
-                    <td class="px-4 py-3">{{ $trx->transaction_date->format('d/m/Y') }}</td>
-                    <td class="px-4 py-3">
-                        <div class="font-medium text-gray-800 dark:text-zinc-100">{{ $trx->customer->customer_name ?? '-' }}</div>
-                        <div class="text-xs text-gray-400 dark:text-zinc-500 font-mono">{{ $trx->customer->customer_identifier ?? '-' }}</div>
-                    </td>
-                    <td class="px-4 py-3">{{ $trx->transactionType->name }}</td>
-                    <td class="px-4 py-3">{{ $trx->cashier->full_name }}</td>
-                    <td class="px-4 py-3 text-right">Rp {{ number_format($trx->amount, 0, ',', '.') }}</td>
-                    <td class="px-4 py-3 text-right">Rp {{ number_format($trx->admin_fee, 0, ',', '.') }}</td>
-                    <td class="px-4 py-3 text-right font-bold text-gray-900 dark:text-white">Rp {{ number_format($trx->total_payment, 0, ',', '.') }}</td>
-                    <td class="px-4 py-3 text-right">{{ $trx->cash_received !== null ? 'Rp '.number_format($trx->cash_received, 0, ',', '.') : '-' }}</td>
-                    <td class="px-4 py-3 text-right">{{ $trx->change_amount !== null ? 'Rp '.number_format($trx->change_amount, 0, ',', '.') : '-' }}</td>
-                    <td class="px-4 py-3 text-center">
-                        <form method="POST" action="{{ route('admin.transactions.destroy', $trx->id) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus transaksi #{{ $trx->transaction_number }} ({{ $trx->customer->customer_name ?? 'Nasabah' }})? Data yang dihapus tidak dapat dikembalikan.')" class="inline">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="text-xs text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-200 dark:border-red-500/30 px-3 py-1 rounded-md font-medium transition-colors cursor-pointer">
-                                Hapus
-                            </button>
-                        </form>
-                    </td>
-                </tr>
-                @empty
-                <tr>
-                    <td colspan="11" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">Belum ada data transaksi</td>
-                </tr>
-                @endforelse
-            </tbody>
+            <tbody></tbody>
         </table>
-        </div>
-        
-        <div class="mt-4">
-            {{ $transactions->links() }}
         </div>
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    $(function () {
+        const table = window.initAdminDataTable('#transactionsTable', {
+            processing: true,
+            serverSide: true,
+            searching: false,
+            ordering: false,
+            ajax: {
+                url: '{{ route('admin.transactions') }}',
+                data: function (d) {
+                    d.search = $('#trxSearchInput').val();
+                    d.start_date = $('#trxStartDate').val();
+                    d.end_date = $('#trxEndDate').val();
+                    d.transaction_type_id = $('#trxTypeFilter').val();
+                    d.cashier_id = $('#trxCashierFilter').val();
+                }
+            },
+            columns: [
+                { data: 'trx_number_label', name: 'transaction_number', className: 'px-4 py-3' },
+                { data: 'formatted_date', name: 'transaction_date', className: 'px-4 py-3' },
+                { data: 'customer_info', name: 'customer_info', className: 'px-4 py-3' },
+                { data: 'type_name', name: 'type_name', className: 'px-4 py-3' },
+                { data: 'cashier_name', name: 'cashier_name', className: 'px-4 py-3' },
+                { data: 'formatted_amount', name: 'amount', className: 'px-4 py-3 text-right' },
+                { data: 'formatted_admin_fee', name: 'admin_fee', className: 'px-4 py-3 text-right' },
+                { data: 'formatted_total', name: 'total_payment', className: 'px-4 py-3 text-right' },
+                { data: 'formatted_cash', name: 'cash_received', className: 'px-4 py-3 text-right' },
+                { data: 'formatted_change', name: 'change_amount', className: 'px-4 py-3 text-right' },
+                { data: 'action', name: 'action', className: 'px-4 py-3 text-center' }
+            ],
+            createdRow: function (row) {
+                $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
+            }
+        });
+
+        $('#transactionsFilterForm').on('submit', function (e) {
+            e.preventDefault();
+            table.ajax.reload();
+        });
+
+        $('#trxTypeFilter, #trxCashierFilter').on('change', function () {
+            table.ajax.reload();
+        });
+    });
+</script>
+@endpush

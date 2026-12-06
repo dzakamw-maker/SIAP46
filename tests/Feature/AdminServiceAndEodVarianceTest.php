@@ -178,7 +178,7 @@ class AdminServiceAndEodVarianceTest extends TestCase
             'notes' => 'Selisih kurang kas 5rb',
         ]);
 
-        $page = $this->actingAs($admin)->get(route('admin.eod'));
+        $page = $this->actingAs($admin)->getJson(route('admin.eod'), ['X-Requested-With' => 'XMLHttpRequest']);
         $page->assertOk();
         $page->assertSee('Kas: -Rp 5.000');
 
@@ -219,7 +219,7 @@ class AdminServiceAndEodVarianceTest extends TestCase
         ]);
 
         // Halaman admin.eod menampilkan status Loket Aktif (Belum EOD), Estimasi Sistem, dan tanpa tombol Verifikasi
-        $page = $this->actingAs($admin)->get(route('admin.eod'));
+        $page = $this->actingAs($admin)->getJson(route('admin.eod'), ['X-Requested-With' => 'XMLHttpRequest']);
         $page->assertOk();
         $page->assertSee('Loket Aktif (Belum EOD)');
         $page->assertSee('Estimasi Sistem');
@@ -227,9 +227,9 @@ class AdminServiceAndEodVarianceTest extends TestCase
         $page->assertDontSee('openVerifyModal('.$openRecap->id.',', false);
 
         // Filter Menunggu Verifikasi (pending) tidak menampilkan loket yang belum tutup shift
-        $pendingPage = $this->actingAs($admin)->get(route('admin.eod', ['verification_status' => 'pending']));
+        $pendingPage = $this->actingAs($admin)->getJson(route('admin.eod', ['verification_status' => 'pending']), ['X-Requested-With' => 'XMLHttpRequest']);
         $pendingPage->assertOk();
-        $pendingPage->assertDontSee('Loket Aktif (Belum EOD)</span>', false);
+        $pendingPage->assertDontSee('Loket Aktif (Belum EOD)', false);
 
         // Backend menolak POST verify jika is_closed masih false
         $this->actingAs($admin)

@@ -85,7 +85,7 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
+            <table id="servicesTable" class="w-full text-sm text-left">
                 <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                     <tr>
                         <th class="px-4 py-3 rounded-l-lg">Nama Layanan</th>
@@ -97,74 +97,7 @@
                         <th class="px-4 py-3 text-center rounded-r-lg">Aksi</th>
                     </tr>
                 </thead>
-                <tbody>
-                    @forelse($services as $service)
-                    @php
-                        $isMaterai = $service->isMaterai();
-                    @endphp
-                    <tr class="border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors">
-                        <td class="px-4 py-3 font-medium text-gray-900 dark:text-zinc-100">
-                            {{ $service->name }}
-                        </td>
-                        <td class="px-4 py-3 font-mono text-xs text-gray-500 dark:text-zinc-400">
-                            {{ $service->code }}
-                        </td>
-                        <td class="px-4 py-3 text-right font-semibold text-gray-800 dark:text-zinc-100 whitespace-nowrap">
-                            @if($isMaterai)
-                                <span class="text-xs font-normal text-gray-500 dark:text-zinc-400">Rp 0 (Jual Rp {{ number_format($stampSellingPrice, 0, ',', '.') }})</span>
-                            @else
-                                Rp {{ number_format((float) $service->default_admin_fee, 0, ',', '.') }}
-                            @endif
-                        </td>
-                        <td class="px-4 py-3 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                            @if($isMaterai)
-                                <span class="text-xs font-normal text-gray-500 dark:text-zinc-400">Rp 0</span>
-                            @else
-                                Rp {{ number_format((float) $service->default_agent_fee, 0, ',', '.') }}
-                            @endif
-                        </td>
-                        <td class="px-4 py-3 text-xs text-gray-600 dark:text-zinc-300 max-w-xs truncate" title="{{ $service->description }}">
-                            {{ $service->description ?: '-' }}
-                        </td>
-                        <td class="px-4 py-3 text-center whitespace-nowrap">
-                            @if($service->is_active)
-                                <span class="inline-flex items-center text-xs font-medium bg-green-100 dark:bg-emerald-500/15 text-green-800 dark:text-emerald-300 px-2.5 py-0.5 rounded-full">
-                                    Aktif
-                                </span>
-                            @else
-                                <span class="inline-flex items-center text-xs font-medium bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400 px-2.5 py-0.5 rounded-full">
-                                    Nonaktif
-                                </span>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3 text-center whitespace-nowrap">
-                            <div class="inline-flex items-center gap-1.5">
-                                <button
-                                    type="button"
-                                    onclick='openServiceModal(@json($service->id), @json($service->name), @json((float) $service->default_admin_fee), @json((float) $service->default_agent_fee), @json($service->description ?? ""), @json((bool) $service->is_active), @json($isMaterai))'
-                                    class="text-xs text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 dark:hover:bg-teal-500/25 border border-teal-200 dark:border-teal-500/30 px-3 py-1 rounded-md font-medium transition-colors cursor-pointer"
-                                >
-                                    Edit Tarif
-                                </button>
-                                <form method="POST" action="{{ route('admin.services.destroy', $service) }}" onsubmit="return confirm('Yakin ingin menghapus layanan {{ addslashes($service->name) }}?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button
-                                        type="submit"
-                                        class="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:hover:bg-red-500/25 border border-red-200 dark:border-red-500/30 px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer"
-                                    >
-                                        Hapus
-                                    </button>
-                                </form>
-                            </div>
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="7" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">Belum ada jenis layanan terdaftar.</td>
-                    </tr>
-                    @endforelse
-                </tbody>
+                <tbody></tbody>
             </table>
         </div>
     </div>
@@ -267,3 +200,28 @@
     });
 </script>
 @endsection
+
+@push('scripts')
+<script>
+    $(function () {
+        window.initAdminDataTable('#servicesTable', {
+            processing: true,
+            serverSide: true,
+            ordering: false,
+            ajax: '{{ route('admin.services') }}',
+            columns: [
+                { data: 'name', name: 'name', className: 'px-4 py-3 font-medium text-gray-900 dark:text-zinc-100' },
+                { data: 'code', name: 'code', className: 'px-4 py-3 font-mono text-xs text-gray-500 dark:text-zinc-400' },
+                { data: 'formatted_admin_fee', name: 'default_admin_fee', className: 'px-4 py-3 text-right font-semibold text-gray-800 dark:text-zinc-100 whitespace-nowrap' },
+                { data: 'formatted_agent_fee', name: 'default_agent_fee', className: 'px-4 py-3 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap' },
+                { data: 'description_text', name: 'description', className: 'px-4 py-3 text-xs text-gray-600 dark:text-zinc-300 max-w-xs truncate' },
+                { data: 'status_badge', name: 'is_active', className: 'px-4 py-3 text-center whitespace-nowrap' },
+                { data: 'action', name: 'action', className: 'px-4 py-3 text-center whitespace-nowrap' }
+            ],
+            createdRow: function (row) {
+                $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
+            }
+        });
+    });
+</script>
+@endpush

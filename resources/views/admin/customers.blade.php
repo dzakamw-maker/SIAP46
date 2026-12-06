@@ -36,7 +36,7 @@
 
 <!-- Filter Nasabah -->
 <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
-    <form method="GET" action="{{ route('admin.customers') }}" class="flex flex-wrap items-end gap-2">
+    <form id="customersFilterForm" method="GET" action="{{ route('admin.customers') }}" class="flex flex-wrap items-end gap-2">
         <div>
             <label for="custSearch" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Cari Nama / ID Rekening</label>
             <input type="text" id="custSearch" name="search" value="{{ $search ?? '' }}" placeholder="Nama atau nomor ID..."
@@ -45,7 +45,7 @@
 
         <div>
             <label for="custType" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Jenis Layanan</label>
-            <select id="custType" name="transaction_type_id" onchange="this.form.submit()"
+            <select id="custType" name="transaction_type_id"
                 class="py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-gray-700 dark:text-zinc-200 cursor-pointer">
                 <option value="">Semua Layanan</option>
                 @foreach($transactionTypes as $type)
@@ -58,7 +58,7 @@
 
         <div>
             <label for="custDefault" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Status Default</label>
-            <select id="custDefault" name="is_default" onchange="this.form.submit()"
+            <select id="custDefault" name="is_default"
                 class="py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-gray-700 dark:text-zinc-200 cursor-pointer">
                 <option value="" {{ ($defaultFilter ?? '') === '' ? 'selected' : '' }}>Semua</option>
                 <option value="1" {{ ($defaultFilter ?? '') === '1' ? 'selected' : '' }}>Identitas Default</option>
@@ -85,7 +85,7 @@
 <!-- Tabel Data Nasabah -->
 <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
     <div class="p-6 overflow-x-auto">
-        <table class="w-full text-sm text-left">
+        <table id="customersTable" class="w-full text-sm text-left">
             <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                 <tr>
                     <th class="px-4 py-3 rounded-l-lg">Nama Nasabah</th>
@@ -97,72 +97,8 @@
                     <th class="px-4 py-3 text-right rounded-r-lg">Aksi</th>
                 </tr>
             </thead>
-            <tbody>
-                @forelse($customers as $customer)
-                    <tr class="border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors">
-                        <td class="px-4 py-3 font-medium text-gray-800 dark:text-zinc-100">{{ $customer->customer_name }}</td>
-                        <td class="px-4 py-3 text-xs text-gray-600 dark:text-zinc-300">{{ $customer->transactionType?->name ?? '-' }}</td>
-                        <td class="px-4 py-3 font-mono text-xs text-gray-700 dark:text-zinc-300">{{ $customer->customer_identifier }}</td>
-                        <td class="px-4 py-3">
-                            @if($customer->is_default)
-                                <span class="text-xs px-2.5 py-0.5 rounded-full font-medium bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300">Default</span>
-                            @else
-                                <span class="text-xs px-2.5 py-0.5 rounded-full font-medium bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-zinc-400">Reguler</span>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3 text-right font-semibold text-gray-800 dark:text-zinc-100">{{ $customer->transactions_count }}</td>
-                        <td class="px-4 py-3 text-xs text-gray-500 dark:text-zinc-400">
-                            {{ $customer->editor?->full_name ?? '-' }}
-                        </td>
-                        <td class="px-4 py-3 text-right whitespace-nowrap">
-                            @php
-                                $customerPayload = [
-                                    'id' => $customer->id,
-                                    'name' => $customer->customer_name,
-                                    'identifier' => $customer->customer_identifier,
-                                    'type_name' => $customer->transactionType?->name ?? '-',
-                                    'is_spp' => $customer->transactionType?->isSpp() ?? false,
-                                    'is_default' => (bool) $customer->is_default,
-                                    'update_url' => route('admin.customers.update', $customer->id),
-                                ];
-                            @endphp
-                            <div class="inline-flex items-center gap-3">
-                                <button type="button"
-                                    data-customer="{{ json_encode($customerPayload) }}"
-                                    onclick="openCustomerEditModal(JSON.parse(this.dataset.customer))"
-                                    class="text-xs font-medium text-teal-600 dark:text-teal-400 hover:underline cursor-pointer">
-                                    Edit
-                                </button>
-
-                                @if($customer->transactions_count === 0)
-                                    <form method="POST" action="{{ route('admin.customers.destroy', $customer->id) }}" onsubmit="return confirm('Hapus identitas nasabah {{ $customer->customer_name }}?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer">
-                                            Hapus
-                                        </button>
-                                    </form>
-                                @else
-                                    <span class="text-xs text-gray-400 dark:text-zinc-600 cursor-not-allowed" title="Tidak dapat dihapus karena masih memiliki riwayat transaksi">
-                                        Terkunci
-                                    </span>
-                                @endif
-                            </div>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" class="px-4 py-8 text-center text-sm text-gray-400 dark:text-zinc-500">
-                            Belum ada data nasabah yang sesuai filter.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
+            <tbody></tbody>
         </table>
-
-        <div class="mt-4">
-            {{ $customers->links() }}
-        </div>
     </div>
 </div>
 
@@ -246,3 +182,46 @@
     });
 </script>
 @endsection
+
+@push('scripts')
+<script>
+    $(function () {
+        const table = window.initAdminDataTable('#customersTable', {
+            processing: true,
+            serverSide: true,
+            searching: false,
+            ordering: false,
+            pageLength: 20,
+            ajax: {
+                url: '{{ route('admin.customers') }}',
+                data: function (d) {
+                    d.search = $('#custSearch').val();
+                    d.transaction_type_id = $('#custType').val();
+                    d.is_default = $('#custDefault').val();
+                }
+            },
+            columns: [
+                { data: 'customer_name', name: 'customer_name', className: 'px-4 py-3 font-medium text-gray-800 dark:text-zinc-100' },
+                { data: 'service_name', name: 'service_name', className: 'px-4 py-3 text-xs text-gray-600 dark:text-zinc-300' },
+                { data: 'customer_identifier', name: 'customer_identifier', className: 'px-4 py-3 font-mono text-xs text-gray-700 dark:text-zinc-300' },
+                { data: 'status_badge', name: 'is_default', className: 'px-4 py-3' },
+                { data: 'transactions_count', name: 'transactions_count', className: 'px-4 py-3 text-right font-semibold text-gray-800 dark:text-zinc-100' },
+                { data: 'editor_name', name: 'editor_name', className: 'px-4 py-3 text-xs text-gray-500 dark:text-zinc-400' },
+                { data: 'action', name: 'action', className: 'px-4 py-3 text-right whitespace-nowrap' }
+            ],
+            createdRow: function (row) {
+                $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
+            }
+        });
+
+        $('#customersFilterForm').on('submit', function (e) {
+            e.preventDefault();
+            table.ajax.reload();
+        });
+
+        $('#custType, #custDefault').on('change', function () {
+            table.ajax.reload();
+        });
+    });
+</script>
+@endpush

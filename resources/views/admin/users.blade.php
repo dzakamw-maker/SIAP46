@@ -58,7 +58,6 @@
         <select 
             name="role" 
             id="roleFilterSelect"
-            onchange="this.form.submit()" 
             class="w-auto py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors shadow-sm text-gray-700 dark:text-zinc-200 cursor-pointer"
         >
             <option value="">Semua Role</option>
@@ -73,7 +72,6 @@
         <select 
             name="status" 
             id="statusFilterSelect"
-            onchange="this.form.submit()" 
             class="w-auto py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors shadow-sm text-gray-700 dark:text-zinc-200 cursor-pointer"
         >
             <option value="">Semua Status</option>
@@ -172,7 +170,7 @@
 <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
     <div class="p-6">
         <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
+            <table id="usersTable" class="w-full text-sm text-left">
                 <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                     <tr>
                         <th class="px-4 py-3 rounded-l-lg">Nama Lengkap</th>
@@ -183,71 +181,8 @@
                         <th class="px-4 py-3 rounded-r-lg">Aksi</th>
                     </tr>
                 </thead>
-                <tbody id="userTableBody">
-                    @forelse($users as $user)
-                    <tr class="user-row border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors" data-role="{{ $user->role?->name ?? '' }}" data-status="{{ $user->is_active ? '1' : '0' }}">
-                        <td class="px-4 py-3 font-medium">
-                            {{ $user->full_name }}
-                            @if($user->id === auth()->id())
-                                <span class="ml-1 text-xs text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 px-2 py-0.5 rounded font-normal border border-teal-200 dark:border-teal-500/30">Anda</span>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3">{{ $user->username }}</td>
-                        <td class="px-4 py-3">
-                            @php
-                                $roleBadge = ($user->role?->name === 'Admin')
-                                    ? 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300'
-                                    : 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300';
-                            @endphp
-                            <span class="{{ $roleBadge }} text-xs px-2.5 py-0.5 rounded font-medium">
-                                {{ $user->role?->name ?? '-' }}
-                            </span>
-                        </td>
-                        <td class="px-4 py-3">{{ $user->student_number ? $user->student_number . ' / ' . $user->class_group : '-' }}</td>
-                        <td class="px-4 py-3">
-                            @if($user->is_active)
-                                <span class="text-green-600 dark:text-emerald-400 font-medium">Aktif</span>
-                            @else
-                                <span class="text-red-600 dark:text-red-400 font-medium">Nonaktif</span>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3 flex items-center space-x-3">
-                            <a href="{{ route('admin.users.edit', $user->id) }}" class="text-blue-600 dark:text-blue-400 hover:underline font-medium">Edit</a>
-                            @if($user->id !== auth()->id())
-                                <form method="POST" action="{{ route('admin.users.toggle-status', $user->id) }}" class="inline">
-                                    @csrf
-                                    @method('PATCH')
-                                    <button type="submit" class="{{ $user->is_active ? 'text-amber-600 dark:text-amber-400' : 'text-teal-600 dark:text-teal-400' }} hover:underline font-medium cursor-pointer">
-                                        {{ $user->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
-                                    </button>
-                                </form>
-                                <a href="{{ route('admin.users.delete', $user->id) }}" class="text-red-600 dark:text-red-400 hover:underline font-medium">Hapus</a>
-                            @endif
-                        </td>
-                    </tr>
-                    @empty
-                    <tr id="serverEmptyRow">
-                        <td colspan="6" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">
-                            @if($hasActiveFilter)
-                                <p class="font-medium text-gray-700 dark:text-zinc-200">Tidak ada user yang cocok dengan filter yang dipilih.</p>
-                                <a href="{{ route('admin.users') }}" class="mt-2 inline-block text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium">Reset Filter</a>
-                            @else
-                                <p class="font-medium text-gray-700 dark:text-zinc-200">Belum ada data user.</p>
-                            @endif
-                        </td>
-                    </tr>
-                    @endforelse
-                    <tr id="clientEmptyRow" style="display: none;">
-                        <td colspan="6" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">
-                            <p class="font-medium text-gray-700 dark:text-zinc-200">Tidak ada user yang cocok pada tampilan ini.</p>
-                        </td>
-                    </tr>
-                </tbody>
+                <tbody id="userTableBody"></tbody>
             </table>
-        </div>
-
-        <div class="mt-4">
-            {{ $users->links() }}
         </div>
     </div>
 </div>
@@ -964,14 +899,57 @@
                 searchInput.focus();
                 searchInput.setSelectionRange(len, len);
             }
-
-            searchInput.addEventListener('input', function () {
-                clearTimeout(searchDebounceTimer);
-                searchDebounceTimer = setTimeout(function () {
-                    filterForm.submit();
-                }, 400);
-            });
         }
     });
 </script>
 @endsection
+
+@push('scripts')
+<script>
+    $(function () {
+        const table = window.initAdminDataTable('#usersTable', {
+            processing: true,
+            serverSide: true,
+            searching: false,
+            ordering: false,
+            pageLength: 20,
+            ajax: {
+                url: '{{ route('admin.users') }}',
+                data: function (d) {
+                    d.search = $('#searchUserInput').val();
+                    d.role = $('#roleFilterSelect').val();
+                    d.status = $('#statusFilterSelect').val();
+                }
+            },
+            columns: [
+                { data: 'full_name_badge', name: 'full_name', className: 'px-4 py-3 font-medium' },
+                { data: 'username', name: 'username', className: 'px-4 py-3' },
+                { data: 'role_badge', name: 'role', className: 'px-4 py-3' },
+                { data: 'student_info', name: 'student_number', className: 'px-4 py-3' },
+                { data: 'status_label', name: 'is_active', className: 'px-4 py-3' },
+                { data: 'action', name: 'action', className: 'px-4 py-3' }
+            ],
+            createdRow: function (row) {
+                $(row).addClass('user-row border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
+            }
+        });
+
+        let userSearchTimer;
+        $('#searchUserInput').on('input', function () {
+            clearTimeout(userSearchTimer);
+            userSearchTimer = setTimeout(function () {
+                table.ajax.reload();
+            }, 400);
+        });
+
+        $('#roleFilterSelect, #statusFilterSelect').on('change', function () {
+            table.ajax.reload();
+        });
+
+        $('#userFilterForm').on('submit', function (e) {
+            e.preventDefault();
+            table.ajax.reload();
+        });
+    });
+</script>
+@endpush

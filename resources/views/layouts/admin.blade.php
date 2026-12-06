@@ -262,3 +262,125 @@
     </div>
 </div>
 @endsection
+
+@push('styles')
+<link rel="stylesheet" href="https://cdn.datatables.net/2.2.2/css/dataTables.dataTables.min.css">
+<style>
+    .dt-container {
+        font-size: 0.875rem;
+        color: #374151;
+    }
+    .dark .dt-container {
+        color: #e4e4e7;
+    }
+    .dt-container .dt-search input,
+    .dt-container .dt-length select {
+        border: 1px solid #d1d5db;
+        border-radius: 0.5rem;
+        padding: 0.375rem 0.625rem;
+        font-size: 0.875rem;
+        background-color: #ffffff;
+        color: #111827;
+        outline: none;
+    }
+    .dark .dt-container .dt-search input,
+    .dark .dt-container .dt-length select {
+        border-color: #3f3f46;
+        background-color: #18181b;
+        color: #f4f4f5;
+    }
+    .dt-container .dt-search input:focus,
+    .dt-container .dt-length select:focus {
+        border-color: #0d9488;
+        box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.2);
+    }
+    .dt-container table.dataTable {
+        border-collapse: collapse !important;
+        width: 100% !important;
+    }
+    .dt-container table.dataTable thead th {
+        border-bottom: 1px solid #e5e7eb !important;
+    }
+    .dark .dt-container table.dataTable thead th {
+        border-bottom-color: #27272a !important;
+    }
+    .dt-container table.dataTable tbody tr {
+        background-color: transparent !important;
+    }
+    .dt-container table.dataTable tbody td {
+        border-bottom: 1px solid #f3f4f6;
+    }
+    .dark .dt-container table.dataTable tbody td {
+        border-bottom-color: #27272a;
+    }
+    .dt-container .dt-paging .dt-paging-button {
+        border-radius: 0.5rem !important;
+        border: 1px solid transparent !important;
+        padding: 0.3rem 0.7rem !important;
+        margin: 0 2px !important;
+        color: #374151 !important;
+    }
+    .dark .dt-container .dt-paging .dt-paging-button {
+        color: #d4d4d8 !important;
+    }
+    .dt-container .dt-paging .dt-paging-button.current,
+    .dt-container .dt-paging .dt-paging-button.current:hover {
+        background: #0d9488 !important;
+        color: #ffffff !important;
+        border-color: #0d9488 !important;
+    }
+    .dt-container .dt-paging .dt-paging-button:hover:not(.disabled):not(.current) {
+        background: #f3f4f6 !important;
+        color: #111827 !important;
+    }
+    .dark .dt-container .dt-paging .dt-paging-button:hover:not(.disabled):not(.current) {
+        background: #27272a !important;
+        color: #ffffff !important;
+    }
+    .dt-container .dt-info,
+    .dt-container .dt-length label,
+    .dt-container .dt-search label {
+        font-size: 0.75rem;
+        color: #6b7280;
+    }
+    .dark .dt-container .dt-info,
+    .dark .dt-container .dt-length label,
+    .dark .dt-container .dt-search label {
+        color: #a1a1aa;
+    }
+</style>
+@endpush
+
+@prepend('scripts')
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.datatables.net/2.2.2/js/dataTables.min.js"></script>
+<script>
+    window.dtIndonesianLang = {
+        search: 'Cari:',
+        lengthMenu: 'Tampilkan _MENU_ data',
+        info: 'Menampilkan _START_ - _END_ dari _TOTAL_ data',
+        infoEmpty: 'Menampilkan 0 dari 0 data',
+        infoFiltered: '(disaring dari _MAX_ total data)',
+        zeroRecords: 'Tidak ada data yang sesuai',
+        emptyTable: 'Belum ada data tersedia',
+        processing: 'Memuat data...',
+        paginate: {
+            first: 'Awal',
+            last: 'Akhir',
+            next: 'Berikutnya',
+            previous: 'Sebelumnya'
+        }
+    };
+
+    window.initAdminDataTable = function (selector, options) {
+        const defaults = {
+            language: window.dtIndonesianLang,
+            pageLength: 15,
+            lengthMenu: [[10, 15, 25, 50, 100], [10, 15, 25, 50, 100]],
+            responsive: false,
+            autoWidth: false,
+        };
+        return $(selector).DataTable(Object.assign({}, defaults, options || {}));
+    };
+</script>
+@endprepend

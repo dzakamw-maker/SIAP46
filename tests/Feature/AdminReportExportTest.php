@@ -158,13 +158,21 @@ class AdminReportExportTest extends TestCase
         ]));
 
         $response->assertOk();
-        $response->assertSee('Nasabah Masuk Filter');
-        $response->assertDontSee('Nasabah Luar Filter');
         $response->assertSee('Export Excel');
         $response->assertSee('Export PDF');
         $response->assertSee('/admin/transactions/export/excel?', false);
         $response->assertSee('start_date=2026-11-10', false);
         $response->assertSee('/admin/transactions/export/pdf?', false);
+
+        $ajaxResponse = $this->actingAs($admin)->getJson(route('admin.transactions', [
+            'start_date' => '2026-11-10',
+            'end_date' => '2026-11-20',
+            'transaction_type_id' => $setorType->id,
+        ]), ['X-Requested-With' => 'XMLHttpRequest']);
+
+        $ajaxResponse->assertOk();
+        $ajaxResponse->assertSee('Nasabah Masuk Filter');
+        $ajaxResponse->assertDontSee('Nasabah Luar Filter');
     }
 
     public function test_admin_can_export_filtered_transactions_to_excel_safely(): void
@@ -302,7 +310,7 @@ class AdminReportExportTest extends TestCase
             'notes' => 'Belum Dicek Guru',
         ]);
 
-        $pageResponse = $this->actingAs($admin)->get(route('admin.eod', ['verification_status' => 'verified']));
+        $pageResponse = $this->actingAs($admin)->getJson(route('admin.eod', ['verification_status' => 'verified']), ['X-Requested-With' => 'XMLHttpRequest']);
         $pageResponse->assertOk();
         $pageResponse->assertSee('Rekap Terverifikasi');
         $pageResponse->assertDontSee('Belum Dicek Guru');
@@ -357,9 +365,9 @@ class AdminReportExportTest extends TestCase
             'teacher_note' => null,
         ]);
 
-        $pageResponse = $this->actingAs($admin)->get(route('admin.attendance', [
+        $pageResponse = $this->actingAs($admin)->getJson(route('admin.attendance', [
             'cashier_id' => $cashierA->id,
-        ]));
+        ]), ['X-Requested-With' => 'XMLHttpRequest']);
         $pageResponse->assertOk();
         $pageResponse->assertSee('07:30 WIB');
         $pageResponse->assertSee('12:25 WIB');

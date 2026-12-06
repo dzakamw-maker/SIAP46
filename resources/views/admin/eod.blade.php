@@ -70,7 +70,6 @@
                 <select
                     name="verification_status"
                     id="eodStatusFilter"
-                    onchange="this.form.submit()"
                     class="py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 shadow-sm text-gray-700 dark:text-zinc-200 cursor-pointer"
                 >
                     <option value="">Semua Status</option>
@@ -95,7 +94,7 @@
         </form>
 
         <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
+            <table id="eodTable" class="w-full text-sm text-left">
                 <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                     <tr>
                         <th class="px-4 py-3 rounded-l-lg">Tanggal</th>
@@ -109,138 +108,8 @@
                         <th class="px-4 py-3 text-center rounded-r-lg">Aksi Guru</th>
                     </tr>
                 </thead>
-                <tbody>
-                    @forelse($recaps as $recap)
-                    @php
-                        $audit = $eodAudits[$recap->id] ?? $recap->resolveExpectedAndDiscrepancy();
-                        $diffBni = $audit['diff_bni'];
-                        $diffCash = $audit['diff_cash'];
-                        $diffStamp = $audit['diff_stamp'];
-                    @endphp
-                    <tr class="border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors">
-                        <td class="px-4 py-3 font-medium text-gray-900 dark:text-zinc-100 whitespace-nowrap">
-                            {{ $recap->recap_date ? $recap->recap_date->format('d/m/Y') : '-' }}
-                        </td>
-                        <td class="px-4 py-3 whitespace-nowrap">
-                            <div class="font-medium text-gray-800 dark:text-zinc-100">{{ $recap->recordedBy->full_name ?? 'Kasir Umum' }}</div>
-                            <div class="text-xs text-gray-400 dark:text-zinc-500">{{ $recap->recordedBy->class_group ?? '-' }}</div>
-                        </td>
-                        <td class="px-4 py-3 text-right font-medium whitespace-nowrap">
-                            @if($recap->is_closed)
-                                Rp {{ number_format($recap->bni_balance_remaining ?? 0, 0, ',', '.') }}
-                            @else
-                                Rp {{ number_format($audit['system_bni_balance'] ?? 0, 0, ',', '.') }}
-                                <div class="text-[11px] font-normal text-gray-400 dark:text-zinc-500">Estimasi Sistem</div>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3 text-right font-medium text-gray-800 dark:text-zinc-100 whitespace-nowrap">
-                            @if($recap->is_closed)
-                                Rp {{ number_format($recap->cash_amount ?? 0, 0, ',', '.') }}
-                            @else
-                                Rp {{ number_format($audit['system_cash_amount'] ?? 0, 0, ',', '.') }}
-                                <div class="text-[11px] font-normal text-gray-400 dark:text-zinc-500">Estimasi Sistem</div>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3 text-center whitespace-nowrap">
-                            @if($recap->is_closed)
-                                <span class="bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-xs px-2.5 py-1 rounded-full font-medium">
-                                    {{ (int) ($recap->stamp_remaining_value ?? 0) }} pcs
-                                </span>
-                            @else
-                                <span class="bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-xs px-2.5 py-1 rounded-full font-medium">
-                                    {{ (int) ($audit['system_stamp_count'] ?? 0) }} pcs
-                                </span>
-                                <div class="text-[11px] text-gray-400 dark:text-zinc-500 mt-0.5">Estimasi Sistem</div>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3 whitespace-nowrap text-xs">
-                            @if(! $recap->is_closed)
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-zinc-400 font-medium">
-                                    Loket Aktif
-                                </span>
-                            @elseif(! $audit['has_discrepancy'])
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-semibold">
-                                    Klop (Rp 0)
-                                </span>
-                            @else
-                                <div class="space-y-0.5 font-mono text-[11px]">
-                                    @if($diffBni !== null && abs($diffBni) >= 0.01)
-                                        <div class="{{ $diffBni < 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400' }} font-semibold">
-                                            BNI: {{ $diffBni > 0 ? '+' : '-' }}Rp {{ number_format(abs($diffBni), 0, ',', '.') }}
-                                        </div>
-                                    @endif
-                                    @if($diffCash !== null && abs($diffCash) >= 0.01)
-                                        <div class="{{ $diffCash < 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400' }} font-semibold">
-                                            Kas: {{ $diffCash > 0 ? '+' : '-' }}Rp {{ number_format(abs($diffCash), 0, ',', '.') }}
-                                        </div>
-                                    @endif
-                                    @if($diffStamp !== null && $diffStamp !== 0)
-                                        <div class="{{ $diffStamp < 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400' }} font-semibold">
-                                            Mtr: {{ $diffStamp > 0 ? '+' : '' }}{{ $diffStamp }} pcs
-                                        </div>
-                                    @endif
-                                </div>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3 text-gray-600 dark:text-zinc-300 max-w-xs truncate" title="{{ $recap->notes }}">
-                            {{ $recap->notes ?? '-' }}
-                        </td>
-                        <td class="px-4 py-3 text-center whitespace-nowrap">
-                            @if($recap->verified_by)
-                                <span class="inline-flex items-center text-xs font-medium bg-green-100 dark:bg-emerald-500/15 text-green-800 dark:text-emerald-300 px-2.5 py-1 rounded-full">
-                                    <svg class="w-3.5 h-3.5 mr-1 text-green-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                    Terverifikasi
-                                </span>
-                                <div class="text-xs text-gray-400 dark:text-zinc-500 mt-0.5">oleh {{ $recap->verifiedBy->full_name ?? 'Guru' }}</div>
-                            @elseif($recap->is_closed && $recap->needs_eod_update)
-                                <span class="inline-flex items-center gap-1.5 text-xs font-medium bg-orange-100 dark:bg-orange-500/15 text-orange-800 dark:text-orange-300 px-2.5 py-1 rounded-full">
-                                    <svg class="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.4 12.82A1 1 0 003.75 18h16.5a1 1 0 00.86-1.32l-7.4-12.82a1 1 0 00-1.72 0z"/></svg>
-                                    Perlu Update EOD
-                                    <x-eod-update-info :summary="$pendingEodSummaries[$recap->id] ?? null" align="right" />
-                                </span>
-                            @elseif($recap->is_closed)
-                                <span class="inline-flex items-center text-xs font-medium bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 px-2.5 py-1 rounded-full">
-                                    <svg class="w-3.5 h-3.5 mr-1 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                    Menunggu Verifikasi
-                                </span>
-                            @else
-                                <span class="inline-flex items-center text-xs font-medium bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 px-2.5 py-1 rounded-full">
-                                    Loket Aktif (Belum EOD)
-                                </span>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3 text-center whitespace-nowrap">
-                            <div class="inline-flex items-center gap-1.5">
-                                <button type="button" onclick="openDetailModal({{ $recap->id }})" class="inline-flex items-center px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-gray-700 dark:text-zinc-200 text-xs font-medium rounded-lg transition-colors cursor-pointer">
-                                    <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                    Detail
-                                </button>
-                                @if($recap->verified_by)
-                                    <span class="text-xs text-gray-400 dark:text-zinc-500 italic">Sudah Disetujui</span>
-                                @elseif($recap->is_closed && $recap->needs_eod_update)
-                                    <span class="text-xs text-orange-600 dark:text-orange-400 font-medium italic">Menunggu Update Kasir</span>
-                                @elseif($recap->is_closed)
-                                    <button type="button" onclick='openVerifyModal(@json($recap->id), @json($recap->recap_date?->format("d/m/Y") ?? "-"), @json($recap->recordedBy->full_name ?? "Kasir"), @json((float) ($recap->bni_balance_remaining ?? 0)), @json((float) ($audit["system_bni_balance"] ?? 0)), @json($diffBni ?? 0), @json((float) ($recap->cash_amount ?? 0)), @json((float) ($audit["system_cash_amount"] ?? 0)), @json($diffCash ?? 0), @json((int) ($recap->stamp_remaining_value ?? 0)), @json((int) ($audit["system_stamp_count"] ?? 0)), @json($diffStamp ?? 0))' class="inline-flex items-center px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium rounded-lg transition-colors shadow-sm cursor-pointer">
-                                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                        Verifikasi
-                                    </button>
-                                @else
-                                    <span class="text-xs text-gray-400 dark:text-zinc-500 italic">Belum Tutup Shift</span>
-                                @endif
-                            </div>
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="9" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">Belum ada data Rekap Harian (EOD) yang dikirim oleh kasir.</td>
-                    </tr>
-                    @endforelse
-                </tbody>
+                <tbody></tbody>
             </table>
-        </div>
-
-        <div class="mt-4">
-            {{ $recaps->links() }}
         </div>
     </div>
 </div>
@@ -754,3 +623,47 @@
     }
 </script>
 @endsection
+
+@push('scripts')
+<script>
+    $(function () {
+        const table = window.initAdminDataTable('#eodTable', {
+            processing: true,
+            serverSide: true,
+            searching: false,
+            ordering: false,
+            ajax: {
+                url: '{{ route('admin.eod') }}',
+                data: function (d) {
+                    d.start_date = $('#eodStartDate').val();
+                    d.end_date = $('#eodEndDate').val();
+                    d.verification_status = $('#eodStatusFilter').val();
+                }
+            },
+            columns: [
+                { data: 'formatted_date', name: 'recap_date', className: 'px-4 py-3 font-medium text-gray-900 dark:text-zinc-100 whitespace-nowrap' },
+                { data: 'cashier_info', name: 'cashier_info', className: 'px-4 py-3 whitespace-nowrap' },
+                { data: 'bni_balance_label', name: 'bni_balance_remaining', className: 'px-4 py-3 text-right font-medium whitespace-nowrap' },
+                { data: 'cash_amount_label', name: 'cash_amount', className: 'px-4 py-3 text-right font-medium text-gray-800 dark:text-zinc-100 whitespace-nowrap' },
+                { data: 'stamp_label', name: 'stamp_remaining_value', className: 'px-4 py-3 text-center whitespace-nowrap' },
+                { data: 'discrepancy_label', name: 'discrepancy_label', className: 'px-4 py-3 whitespace-nowrap text-xs' },
+                { data: 'notes_text', name: 'notes', className: 'px-4 py-3 text-gray-600 dark:text-zinc-300 max-w-xs truncate' },
+                { data: 'status_badge', name: 'status_badge', className: 'px-4 py-3 text-center whitespace-nowrap' },
+                { data: 'action', name: 'action', className: 'px-4 py-3 text-center whitespace-nowrap' }
+            ],
+            createdRow: function (row) {
+                $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
+            }
+        });
+
+        $('#eodFilterForm').on('submit', function (e) {
+            e.preventDefault();
+            table.ajax.reload();
+        });
+
+        $('#eodStatusFilter').on('change', function () {
+            table.ajax.reload();
+        });
+    });
+</script>
+@endpush

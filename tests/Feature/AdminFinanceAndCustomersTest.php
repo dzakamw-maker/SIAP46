@@ -187,24 +187,45 @@ class AdminFinanceAndCustomersTest extends TestCase
         $pdfResp->assertStatus(200);
         $this->assertStringContainsString('application/pdf', (string) $pdfResp->headers->get('Content-Type'));
 
-        // EOD terkunci memblokir hapus mutasi, EOD belum terkunci mengizinkan hapus
+        // Admin tetap bebas menambah dan menghapus mutasi meskipun EOD tanggal tersebut sudah diverifikasi Guru,
+        // serta memperbarui saldo sistem pada EOD & saran saldo awal hari berikutnya.
         $recap = DailyRecap::create([
             'recap_date' => today(),
             'opening_bni_balance' => 500000,
-            'bni_balance_remaining' => 800000,
+            'opening_cash_balance' => 200000,
+            'bni_balance_remaining' => 500000,
+            'cash_amount' => 200000,
+            'system_bni_balance' => 500000,
+            'system_cash_amount' => 200000,
+            'system_stamp_count' => 8,
             'is_closed' => true,
             'verified_by' => $admin->id,
         ]);
 
         $this->actingAs($admin)->delete(route('admin.mutations.destroy', $mutation->id))
             ->assertRedirect(route('admin.finance'));
-        $this->assertDatabaseHas('balance_mutations', ['id' => $mutation->id]);
-
-        $recap->update(['verified_by' => null, 'is_closed' => false]);
-
-        $this->actingAs($admin)->delete(route('admin.mutations.destroy', $mutation->id))
-            ->assertRedirect(route('admin.finance'));
         $this->assertDatabaseMissing('balance_mutations', ['id' => $mutation->id]);
+
+        $recap->refresh();
+        $this->assertTrue($recap->admin_adjusted_after_eod);
+
+        // Tambah mutasi baru oleh admin di tanggal yang sudah terverifikasi
+        $this->actingAs($admin)->post(route('admin.mutations.store'), [
+            'mutation_date' => today()->toDateString(),
+            'type' => BalanceMutation::TYPE_ADD_CASH,
+            'amount' => 300000,
+            'notes' => 'Tambahan modal laci setelah verifikasi',
+        ])->assertRedirect(route('admin.finance'));
+
+        $expectedBalances = DailyRecap::calculateSystemBalancesForDate(today(), $recap->fresh());
+        $recap->refresh();
+        $this->assertEquals($expectedBalances['system_bni_balance'], (float) $recap->system_bni_balance);
+        $this->assertEquals($expectedBalances['system_cash_amount'], (float) $recap->system_cash_amount);
+
+        // Hari berikutnya mengikuti kalkulasi sistem terbaru dari admin
+        $nextDaySuggested = DailyRecap::resolveSuggestedOpeningBalancesForDate(today()->addDay());
+        $this->assertEquals($expectedBalances['system_bni_balance'], $nextDaySuggested['bni']);
+        $this->assertEquals($expectedBalances['system_cash_amount'], $nextDaySuggested['cash']);
     }
 
     public function test_stamps_audit_filters_and_exports_work(): void
@@ -228,7 +249,7 @@ class AdminFinanceAndCustomersTest extends TestCase
             'notes' => 'Penjualan Audit Materai',
         ]);
 
-        $filtered = $this->actingAs($admin)->get(route('admin.stamps', ['movement_type' => 'restock']));
+        $filtered = $this->actingAs($admin)->getJson(route('admin.stamps', ['movement_type' => 'restock']), ['X-Requested-With' => 'XMLHttpRequest']);
         $filtered->assertStatus(200);
         $filtered->assertSee('Restock Awal Audit');
         $filtered->assertDontSee('Penjualan Audit Materai');
@@ -291,7 +312,8 @@ class AdminFinanceAndCustomersTest extends TestCase
         ]);
 
         // Pastikan halaman index kelola nasabah berhasil dimuat beserta relasi transactionType & editor
-        $indexResp = $this->actingAs($admin)->get(route('admin.customers'));
+        $this->actingAs($admin)->get(route('admin.customers'))->assertStatus(200);
+        $indexResp = $this->actingAs($admin)->getJson(route('admin.customers'), ['X-Requested-With' => 'XMLHttpRequest']);
         $indexResp->assertStatus(200);
         $indexResp->assertSee('Rizky Siswa');
         $indexResp->assertSee($cashier->full_name);
@@ -431,18 +453,30 @@ class AdminFinanceAndCustomersTest extends TestCase
             ->assertViewHas('mutations', fn ($mutations) => $mutations->count() === 5
                 && $mutations->total() === 7
                 && $mutations->lastPage() === 2)
-            ->assertSee('Riwayat Mutasi Modal (7 Catatan)')
-            ->assertSee('mutations_page=2', false);
+            ->assertSee('Riwayat Mutasi Modal (7 Catatan)');
 
-        $pageTwo = $this->actingAs($admin)->get(route('admin.finance', [
+        $ajaxPageOne = $this->actingAs($admin)->getJson(route('admin.finance', [
+            'table' => 'mutations',
             'start_date' => $today,
             'end_date' => $today,
-            'mutations_page' => 2,
-        ]));
+            'start' => 0,
+            'length' => 5,
+        ]), ['X-Requested-With' => 'XMLHttpRequest']);
 
-        $pageTwo->assertStatus(200)
-            ->assertViewHas('mutations', fn ($mutations) => $mutations->count() === 2
-                && $mutations->currentPage() === 2)
-            ->assertSee('Riwayat Mutasi Modal (7 Catatan)');
+        $ajaxPageOne->assertStatus(200)
+            ->assertJsonPath('recordsTotal', 7)
+            ->assertJsonCount(5, 'data');
+
+        $ajaxPageTwo = $this->actingAs($admin)->getJson(route('admin.finance', [
+            'table' => 'mutations',
+            'start_date' => $today,
+            'end_date' => $today,
+            'start' => 5,
+            'length' => 5,
+        ]), ['X-Requested-With' => 'XMLHttpRequest']);
+
+        $ajaxPageTwo->assertStatus(200)
+            ->assertJsonPath('recordsTotal', 7)
+            ->assertJsonCount(2, 'data');
     }
 }

@@ -199,7 +199,7 @@ class DummyDataSeederTest extends TestCase
             ->assertOk();
 
         $this->actingAs($users['admin'])
-            ->get(route('admin.eod', ['verification_status' => 'pending']))
+            ->getJson(route('admin.eod', ['verification_status' => 'pending']), ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertSee('Selisih kurang kas fisik Rp 5.000');
 
         $this->actingAs($users['kelas_x'][0])

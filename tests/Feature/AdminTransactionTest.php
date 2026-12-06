@@ -75,7 +75,7 @@ class AdminTransactionTest extends TestCase
             'cashier_id' => $cashier->id,
         ]);
 
-        $response = $this->actingAs($admin)->get(route('admin.transactions'));
+        $response = $this->actingAs($admin)->getJson(route('admin.transactions'), ['X-Requested-With' => 'XMLHttpRequest']);
 
         $response->assertStatus(200);
         $response->assertSee('#1');
@@ -268,13 +268,15 @@ class AdminTransactionTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)->get(route('admin.dashboard'));
-
         $response->assertStatus(200);
         $response->assertSee('Transaksi Terbaru');
-        $response->assertSee('Ahmad Sujatmiko');
-        $response->assertSee('Setor Tunai BNI');
-        $response->assertSee('Rp 750.000');
-        $response->assertSee('Selesai');
+
+        $ajaxResponse = $this->actingAs($admin)->getJson(route('admin.dashboard'), ['X-Requested-With' => 'XMLHttpRequest']);
+        $ajaxResponse->assertStatus(200);
+        $ajaxResponse->assertSee('Ahmad Sujatmiko');
+        $ajaxResponse->assertSee('Setor Tunai BNI');
+        $ajaxResponse->assertSee('Rp 750.000');
+        $ajaxResponse->assertSee('Selesai');
     }
 
     public function test_admin_deleting_transaction_recalculates_subsequent_bni_balances_and_daily_recap(): void
