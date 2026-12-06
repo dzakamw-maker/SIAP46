@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Role;
 use App\Models\User;
-use App\Services\SimpleSpreadsheetReader;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -150,18 +149,25 @@ class AdminUserImportTest extends TestCase
         $this->assertEquals('XI RPL 1', $user->class_group);
     }
 
-    public function test_simple_spreadsheet_reader_reads_csv_and_semicolon_delimited(): void
+    public function test_import_reads_csv_and_semicolon_delimited(): void
     {
-        $content = "Nama;NIS;Kelas\nAndi;999;XI RPL 1\n";
-        $tempFile = tempnam(sys_get_temp_dir(), 'test_csv_').'.csv';
-        file_put_contents($tempFile, $content);
+        $admin = $this->createAdminUser();
+        $csvContent = "Nama;NIS;Kelas\nAndi;999;XI RPL 1\n";
+        $file = UploadedFile::fake()->createWithContent('siswa_semicolon.csv', $csvContent);
 
-        $rows = SimpleSpreadsheetReader::read($tempFile);
-        $this->assertCount(2, $rows);
-        $this->assertEquals(['Nama', 'NIS', 'Kelas'], $rows[0]);
-        $this->assertEquals(['Andi', '999', 'XI RPL 1'], $rows[1]);
+        $response = $this->actingAs($admin)->post(route('admin.users.import'), [
+            'file' => $file,
+        ]);
 
-        @unlink($tempFile);
+        $response->assertRedirect(route('admin.users'));
+        $response->assertSessionHas('success');
+
+        $this->assertDatabaseHas('users', [
+            'full_name' => 'Andi',
+            'student_number' => '999',
+            'class_group' => 'XI RPL 1',
+            'username' => '999',
+        ]);
     }
 
     public function test_import_handles_school_attendance_sheet_format(): void

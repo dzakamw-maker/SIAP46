@@ -6,6 +6,8 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Reader\Csv;
 
 class UserImportService
 {
@@ -32,7 +34,7 @@ class UserImportService
      */
     public function importFromSpreadsheet(UploadedFile $file, ?string $fallbackPassword = null): array
     {
-        $rows = SimpleSpreadsheetReader::read($file->getRealPath(), $file->getClientOriginalExtension());
+        $rows = $this->readSpreadsheetRows($file);
 
         if (empty($rows)) {
             return [
@@ -404,6 +406,73 @@ class UserImportService
         }
 
         return strtolower((string) preg_replace('/[^a-zA-Z0-9]/', '', $fullName));
+    }
+
+    /**
+     * Membaca file spreadsheet (.xlsx atau .csv) menjadi array baris data menggunakan PhpSpreadsheet.
+     *
+     * @return array<int, array<int, string>>
+     */
+    private function readSpreadsheetRows(UploadedFile $file): array
+    {
+        $path = $file->getRealPath();
+        if (! $path || ! is_file($path) || filesize($path) === 0) {
+            return [];
+        }
+
+        $ext = strtolower($file->getClientOriginalExtension());
+        $isXlsx = $ext === 'xlsx'
+            || (! in_array($ext, ['csv', 'txt'], true) && @file_get_contents($path, false, null, 0, 4) === "PK\x03\x04");
+
+        $reader = $isXlsx
+            ? IOFactory::createReader(IOFactory::READER_XLSX)->setReadDataOnly(true)
+            : IOFactory::createReader(IOFactory::READER_CSV);
+
+        if ($reader instanceof Csv) {
+            $reader->setDelimiter($this->detectCsvDelimiter($path));
+        }
+
+        $spreadsheet = $reader->load($path);
+        $rows = [];
+
+        foreach ($spreadsheet->getAllSheets() as $sheet) {
+            $title = trim($sheet->getTitle());
+            if ($isXlsx && $title !== '') {
+                $rows[] = ['Rombel', ': '.$title];
+            }
+
+            foreach ($sheet->toArray(null, false, false, false) as $rawRow) {
+                $trimmed = array_map(static fn ($val): string => trim((string) ($val ?? '')), $rawRow);
+                if (implode('', $trimmed) !== '') {
+                    $rows[] = $trimmed;
+                }
+            }
+        }
+
+        $spreadsheet->disconnectWorksheets();
+
+        return $rows;
+    }
+
+    private function detectCsvDelimiter(string $path): string
+    {
+        $handle = fopen($path, 'rb');
+        $firstLine = $handle ? (string) fgets($handle) : '';
+        if ($handle) {
+            fclose($handle);
+        }
+
+        $best = ',';
+        $max = 0;
+        foreach ([';', ',', "\t"] as $candidate) {
+            $count = substr_count($firstLine, $candidate);
+            if ($count > $max) {
+                $max = $count;
+                $best = $candidate;
+            }
+        }
+
+        return $best;
     }
 
     private function resolvePassword(string $passSpecified, ?string $nis, ?string $fallbackPassword, string $username): string

@@ -9,11 +9,11 @@ use App\Models\StaffAttendance;
 use App\Models\Transaction;
 use App\Models\TransactionType;
 use App\Models\User;
-use App\Services\SimpleSpreadsheetReader;
 use Carbon\Carbon;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\View;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -52,8 +52,12 @@ class AdminReportExportTest extends TestCase
 
         try {
             file_put_contents($tempFile, $binaryContent);
+            $rawRows = IOFactory::load($tempFile)->getActiveSheet()->toArray(null, false, false, false);
 
-            return SimpleSpreadsheetReader::readXlsx($tempFile);
+            return array_map(
+                static fn (array $row): array => array_map(static fn ($val): string => (string) ($val ?? ''), $row),
+                $rawRows
+            );
         } finally {
             if (is_string($tempFile) && file_exists($tempFile)) {
                 unlink($tempFile);

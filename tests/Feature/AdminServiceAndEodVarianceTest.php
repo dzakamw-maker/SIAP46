@@ -7,9 +7,9 @@ use App\Models\Role;
 use App\Models\StaffAttendance;
 use App\Models\TransactionType;
 use App\Models\User;
-use App\Services\SimpleSpreadsheetReader;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 class AdminServiceAndEodVarianceTest extends TestCase
@@ -188,7 +188,7 @@ class AdminServiceAndEodVarianceTest extends TestCase
         $this->assertNotFalse($tempFile);
         try {
             file_put_contents($tempFile, $excel->streamedContent());
-            $rows = SimpleSpreadsheetReader::readXlsx($tempFile);
+            $rows = IOFactory::load($tempFile)->getActiveSheet()->toArray(null, false, false, false);
             $joined = implode("\n", array_map(static fn (array $r): string => implode(' | ', $r), $rows));
             $this->assertStringContainsString('Selisih Kas', $joined);
             $this->assertStringContainsString('-5000', $joined);
