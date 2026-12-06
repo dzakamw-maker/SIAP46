@@ -10,35 +10,46 @@ use Carbon\Carbon;
 class BniTrailService
 {
     /**
+     * Menentukan saldo awal BNI pada tanggal tertentu dari DailyRecap atau transaksi tracked pertama.
+     */
+    public function resolveStartingBalanceForDate(Carbon $date, ?DailyRecap $recap = null): ?float
+    {
+        $recap ??= DailyRecap::whereDate('recap_date', $date)->first();
+        if ($recap && $recap->opening_bni_balance !== null) {
+            return (float) $recap->opening_bni_balance;
+        }
+
+        $firstTrackedTx = Transaction::with('transactionType')
+            ->whereDate('transaction_date', $date)
+            ->whereNotNull('bni_balance_after')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->first();
+
+        if (! $firstTrackedTx) {
+            return null;
+        }
+
+        $firstType = $firstTrackedTx->transactionType;
+        if ($firstType?->isMaterai()) {
+            return (float) $firstTrackedTx->bni_balance_after;
+        }
+
+        if ($firstType?->isTarikTunai()) {
+            return (float) $firstTrackedTx->bni_balance_after - (float) $firstTrackedTx->amount;
+        }
+
+        return (float) $firstTrackedTx->bni_balance_after + (float) $firstTrackedTx->amount;
+    }
+
+    /**
      * Rekalkulasi berantai bni_balance_after transaksi dan saldo BNI recap pada tanggal tertentu,
      * dengan menyisipkan mutasi modal secara kronologis.
      */
     public function recalculateForDate(Carbon $date, ?float $startingBalance = null): void
     {
         $recap = DailyRecap::whereDate('recap_date', $date)->first();
-        if ($startingBalance === null && $recap && $recap->opening_bni_balance !== null) {
-            $startingBalance = (float) $recap->opening_bni_balance;
-        }
-
-        if ($startingBalance === null) {
-            $firstTrackedTx = Transaction::with('transactionType')
-                ->whereDate('transaction_date', $date)
-                ->whereNotNull('bni_balance_after')
-                ->orderBy('created_at')
-                ->orderBy('id')
-                ->first();
-
-            if ($firstTrackedTx) {
-                $firstType = $firstTrackedTx->transactionType;
-                if ($firstType?->isMaterai()) {
-                    $startingBalance = (float) $firstTrackedTx->bni_balance_after;
-                } elseif ($firstType?->isTarikTunai()) {
-                    $startingBalance = (float) $firstTrackedTx->bni_balance_after - (float) $firstTrackedTx->amount;
-                } else {
-                    $startingBalance = (float) $firstTrackedTx->bni_balance_after + (float) $firstTrackedTx->amount;
-                }
-            }
-        }
+        $startingBalance ??= $this->resolveStartingBalanceForDate($date, $recap);
 
         if ($startingBalance === null) {
             return;

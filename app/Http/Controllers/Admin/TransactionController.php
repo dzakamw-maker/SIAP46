@@ -220,28 +220,7 @@ class TransactionController extends Controller
         DB::transaction(function () use ($transaction, $txDate, $bniTrail): void {
             $recap = DailyRecap::whereDate('recap_date', $txDate)->first();
 
-            // Tentukan saldo awal hari sebelum transaksi pertama untuk rekalkulasi rantai BNI
-            $startingBalance = null;
-            if ($recap && $recap->opening_bni_balance !== null) {
-                $startingBalance = (float) $recap->opening_bni_balance;
-            } else {
-                $firstTrackedTx = Transaction::with('transactionType')
-                    ->whereDate('transaction_date', $txDate)
-                    ->whereNotNull('bni_balance_after')
-                    ->orderBy('id')
-                    ->first();
-
-                if ($firstTrackedTx) {
-                    $firstType = $firstTrackedTx->transactionType;
-                    if ($firstType?->isMaterai()) {
-                        $startingBalance = (float) $firstTrackedTx->bni_balance_after;
-                    } elseif ($firstType?->isTarikTunai()) {
-                        $startingBalance = (float) $firstTrackedTx->bni_balance_after - (float) $firstTrackedTx->amount;
-                    } else {
-                        $startingBalance = (float) $firstTrackedTx->bni_balance_after + (float) $firstTrackedTx->amount;
-                    }
-                }
-            }
+            $startingBalance = $bniTrail->resolveStartingBalanceForDate($txDate, $recap);
 
             $isMaterai = $transaction->transactionType?->isMaterai() ?? false;
 
