@@ -28,6 +28,7 @@ class DailyRecap extends Model
             'total' => 'decimal:2',
             'is_closed' => 'boolean',
             'needs_eod_update' => 'boolean',
+            'admin_adjusted_after_eod' => 'boolean',
             'pending_eod_changes' => 'array',
         ];
     }
@@ -264,6 +265,58 @@ class DailyRecap extends Model
             'diff_cash' => $diffCash,
             'diff_stamp' => $diffStamp,
             'has_discrepancy' => $hasDiscrepancy,
+        ];
+    }
+
+    /**
+     * Menentukan saran saldo awal BNI dan kas tunai untuk tanggal tertentu
+     * berdasarkan rekap hari sebelumnya serta mutasi modal yang terjadi setelahnya.
+     *
+     * @return array{bni: float, cash: float}
+     */
+    public static function resolveSuggestedOpeningBalancesForDate(?Carbon $date = null): array
+    {
+        $targetDate = ($date ?? today())->copy()->startOfDay();
+        $previousRecap = static::whereDate('recap_date', '<', $targetDate)
+            ->latest('recap_date')
+            ->first();
+
+        $baseBni = 0.0;
+        $baseCash = 0.0;
+
+        if ($previousRecap) {
+            $useActualClosing = $previousRecap->is_closed
+                && ! $previousRecap->needs_eod_update
+                && ! $previousRecap->admin_adjusted_after_eod;
+
+            if ($useActualClosing) {
+                $baseBni = (float) ($previousRecap->bni_balance_remaining ?? 0);
+                $baseCash = (float) ($previousRecap->cash_amount ?? 0);
+            } else {
+                $prevDate = $previousRecap->recap_date
+                    ? Carbon::parse($previousRecap->recap_date)
+                    : $targetDate->copy()->subDay();
+                $systemBalances = static::calculateSystemBalancesForDate($prevDate, $previousRecap);
+                $baseBni = (float) $systemBalances['system_bni_balance'];
+                $baseCash = (float) $systemBalances['system_cash_amount'];
+            }
+        }
+
+        $trailingMutations = BalanceMutation::query()
+            ->when(
+                $previousRecap?->recap_date !== null,
+                fn ($q) => $q->whereDate('mutation_date', '>', Carbon::parse($previousRecap->recap_date))
+            )
+            ->whereDate('mutation_date', '<', $targetDate)
+            ->selectRaw('COALESCE(SUM(bni_delta), 0) as bni_sum, COALESCE(SUM(cash_delta), 0) as cash_sum')
+            ->first();
+
+        $bni = round($baseBni + (float) ($trailingMutations->bni_sum ?? 0), 2);
+        $cash = round($baseCash + (float) ($trailingMutations->cash_sum ?? 0), 2);
+
+        return [
+            'bni' => max(0.0, $bni),
+            'cash' => max(0.0, $cash),
         ];
     }
 }

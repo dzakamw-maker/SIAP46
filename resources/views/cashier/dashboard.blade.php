@@ -689,14 +689,14 @@
                     <div class="relative">
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 dark:text-zinc-400 text-sm font-bold">Rp</span>
                         <input type="text" inputmode="numeric" data-thousand-format name="opening_bni_balance" id="opening_bni_balance" required
-                            value="{{ old('opening_bni_balance', $suggestedBniBalance > 0 ? $suggestedBniBalance : '') }}"
+                            value="{{ old('opening_bni_balance', $suggestedBniBalance > 0 ? (int) round($suggestedBniBalance) : '') }}"
                             placeholder="Contoh: 5.000.000"
                             class="pl-10 bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono font-medium">
                     </div>
                     @if($suggestedBniBalance > 0)
                         <div class="mt-1.5 flex items-center justify-between text-xs">
                             <span class="text-gray-500 dark:text-zinc-400">Sisa saldo hari kemarin: <strong>Rp {{ number_format($suggestedBniBalance, 0, ',', '.') }}</strong></span>
-                            <button type="button" onclick="document.getElementById('opening_bni_balance').value = window.formatThousand('{{ $suggestedBniBalance }}')" class="text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-medium hover:underline cursor-pointer">
+                            <button type="button" onclick="document.getElementById('opening_bni_balance').value = window.formatThousand('{{ (int) round($suggestedBniBalance) }}')" class="text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-medium hover:underline cursor-pointer">
                                 Gunakan Sisa Kemarin
                             </button>
                         </div>
@@ -706,16 +706,24 @@
                 <!-- Kas Tunai Laci -->
                 <div>
                     <label for="opening_cash_balance" class="block mb-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200">
-                        Uang Kas Tunai di Laci Kasir (Rp) <span class="text-xs font-normal text-gray-500 dark:text-zinc-400">(Opsional)</span>
+                        Uang Kas Tunai di Laci Kasir (Rp) <span class="text-xs font-normal text-gray-500 dark:text-zinc-400">(Otomatis ikut sisa kemarin jika dikosongkan)</span>
                     </label>
                     <div class="relative">
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 dark:text-zinc-400 text-sm font-bold">Rp</span>
                         <input type="text" inputmode="numeric" data-thousand-format name="opening_cash_balance" id="opening_cash_balance"
-                            value="{{ old('opening_cash_balance') }}"
+                            value="{{ old('opening_cash_balance', ($suggestedCashBalance ?? 0) > 0 ? (int) round($suggestedCashBalance) : '') }}"
                             placeholder="Contoh: 500.000"
                             class="pl-10 bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block w-full p-2.5 font-mono">
                     </div>
-                    <span class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1 block">Uang kembalian / modal kas fisik di laci saat loket dibuka.</span>
+                    @if(($suggestedCashBalance ?? 0) > 0)
+                        <div class="mt-1.5 flex items-center justify-between text-xs">
+                            <span class="text-gray-500 dark:text-zinc-400">Sisa kas hari kemarin: <strong>Rp {{ number_format($suggestedCashBalance, 0, ',', '.') }}</strong></span>
+                            <button type="button" onclick="document.getElementById('opening_cash_balance').value = window.formatThousand('{{ (int) round($suggestedCashBalance) }}')" class="text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-medium hover:underline cursor-pointer">
+                                Gunakan Sisa Kemarin
+                            </button>
+                        </div>
+                    @endif
+                    <span class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1 block">Uang kembalian / modal kas fisik di laci saat loket dibuka. Isi 0 jika laci memang kosong.</span>
                 </div>
 
                 <!-- Catatan -->

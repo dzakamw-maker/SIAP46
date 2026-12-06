@@ -534,7 +534,7 @@ class CashierOpeningBalanceAndEodTest extends TestCase
         $cashierEod->assertOk();
         $cashierEod->assertSee('Restock Materai +5 pcs');
 
-        $adminEod = $this->actingAs($admin)->get(route('admin.eod'));
+        $adminEod = $this->actingAs($admin)->getJson(route('admin.eod'), ['X-Requested-With' => 'XMLHttpRequest']);
         $adminEod->assertOk();
         $adminEod->assertSee('Restock Materai +5 pcs');
 
@@ -554,5 +554,137 @@ class CashierOpeningBalanceAndEodTest extends TestCase
         $recap->refresh();
         $this->assertFalse($recap->needs_eod_update);
         $this->assertNull($recap->pending_eod_changes);
+    }
+
+    public function test_next_day_opening_auto_fills_cash_and_bni_and_blank_cash_falls_back_to_yesterday(): void
+    {
+        $cashier = $this->createCashierUser('kasir_carry', 'Kasir Carry');
+        $yesterday = today()->subDay();
+
+        DailyRecap::create([
+            'recap_date' => $yesterday,
+            'opening_bni_balance' => 4000000,
+            'opening_cash_balance' => 500000,
+            'bni_balance_remaining' => 4411000,
+            'cash_amount' => 750000,
+            'is_closed' => true,
+        ]);
+
+        $dashboard = $this->actingAs($cashier)->get(route('kasir.dashboard'));
+        $dashboard->assertOk();
+        $dashboard->assertSee('value="4411000"', false);
+        $dashboard->assertSee('value="750000"', false);
+        $dashboard->assertSee('Sisa kas hari kemarin:');
+
+        // Kosongkan opening_cash_balance saat submit -> fallback ke sisa kas kemarin (750.000), bukan 0
+        $this->actingAs($cashier)->post(route('kasir.opening-balance.store'), [
+            'opening_bni_balance' => 4411000,
+            'opening_cash_balance' => null,
+        ])->assertRedirect(route('kasir.dashboard'));
+
+        $todayRecap = DailyRecap::whereDate('recap_date', today())->firstOrFail();
+        $this->assertEquals(750000.0, (float) $todayRecap->opening_cash_balance);
+        $this->assertEquals(750000.0, (float) $todayRecap->cash_amount);
+    }
+
+    public function test_explicit_zero_cash_on_opening_is_preserved_as_zero(): void
+    {
+        $cashier = $this->createCashierUser('kasir_zero', 'Kasir Zero');
+        $yesterday = today()->subDay();
+
+        DailyRecap::create([
+            'recap_date' => $yesterday,
+            'opening_bni_balance' => 4000000,
+            'opening_cash_balance' => 500000,
+            'bni_balance_remaining' => 4411000,
+            'cash_amount' => 750000,
+            'is_closed' => true,
+        ]);
+
+        $this->actingAs($cashier)->post(route('kasir.opening-balance.store'), [
+            'opening_bni_balance' => 4411000,
+            'opening_cash_balance' => '0',
+        ])->assertRedirect(route('kasir.dashboard'));
+
+        $todayRecap = DailyRecap::whereDate('recap_date', today())->firstOrFail();
+        $this->assertEquals(0.0, (float) $todayRecap->opening_cash_balance);
+        $this->assertEquals(0.0, (float) $todayRecap->cash_amount);
+    }
+
+    public function test_unclosed_previous_day_uses_system_balances_for_next_day_carryover(): void
+    {
+        $cashier = $this->createCashierUser('kasir_unclosed', 'Kasir Unclosed');
+        $yesterday = today()->subDay();
+        $type = TransactionType::firstOrCreate(
+            ['code' => 'setor_tunai_bni'],
+            ['name' => 'Setor Tunai BNI', 'default_admin_fee' => 3000, 'is_active' => true]
+        );
+
+        DailyRecap::create([
+            'recap_date' => $yesterday,
+            'opening_bni_balance' => 5000000,
+            'opening_cash_balance' => 500000,
+            'bni_balance_remaining' => 4000000,
+            'cash_amount' => 500000, // Belum EOD, masih stuck di saldo awal
+            'is_closed' => false,
+        ]);
+
+        $customer = Customer::create([
+            'transaction_type_id' => $type->id,
+            'customer_name' => 'Pelanggan Kemarin',
+            'customer_identifier' => '08111111111',
+        ]);
+
+        Transaction::create([
+            'transaction_number' => 'TRX-PREV-1',
+            'transaction_date' => $yesterday,
+            'transaction_type_id' => $type->id,
+            'customer_id' => $customer->id,
+            'amount' => 1000000,
+            'admin_fee' => 3000,
+            'agent_fee' => 0,
+            'total_payment' => 1003000,
+            'bni_balance_after' => 4000000,
+            'cashier_id' => $cashier->id,
+        ]);
+
+        $suggested = DailyRecap::resolveSuggestedOpeningBalancesForDate(today());
+        $this->assertEquals(4000000.0, $suggested['bni']);
+        $this->assertEquals(1503000.0, $suggested['cash']);
+    }
+
+    public function test_verified_eod_blocks_cashier_stamp_restock_and_mutation(): void
+    {
+        $cashier = $this->createCashierUser('kasir_locked_all', 'Kasir Locked');
+        $adminRole = Role::firstOrCreate(['name' => 'Admin']);
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Guru Lock',
+            'username' => 'guru_lock_all',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        DailyRecap::create([
+            'recap_date' => today(),
+            'opening_bni_balance' => 3000000,
+            'opening_cash_balance' => 500000,
+            'bni_balance_remaining' => 3000000,
+            'cash_amount' => 500000,
+            'is_closed' => true,
+            'verified_by' => $admin->id,
+        ]);
+
+        $this->actingAs($cashier)->post(route('kasir.mutations.store'), [
+            'type' => 'topup_bni',
+            'amount' => 100000,
+            'notes' => 'Ditolak',
+        ])->assertSessionHasErrors('amount');
+
+        $this->actingAs($cashier)->post(route('kasir.stamps.store'), [
+            'record_date' => today()->toDateString(),
+            'quantity_purchased' => 10,
+            'amount' => 100000,
+        ])->assertSessionHasErrors('record_date');
     }
 }
