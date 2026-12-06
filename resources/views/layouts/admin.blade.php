@@ -7,9 +7,10 @@
 
     <!-- Sidebar -->
     <aside id="appSidebar" data-sidebar class="w-64 shrink-0 bg-teal-800 dark:bg-[#004750] text-white flex flex-col border-r border-transparent dark:border-teal-900/60 transition-all duration-200 ease-in-out">
-        <div class="h-16 px-4 flex items-center justify-between md:justify-center border-b border-teal-700 dark:border-white/10 shrink-0">
-            <a href="{{ url('/') }}" class="flex items-center">
-                <h1 class="text-xl font-bold whitespace-nowrap">Agen BNI Admin</h1>
+        <div data-sidebar-header class="h-16 px-4 flex items-center justify-between md:justify-center border-b border-teal-700 dark:border-white/10 shrink-0">
+            <a href="{{ url('/') }}" data-sidebar-tooltip="Agen BNI Admin" aria-label="Agen BNI Admin" class="flex items-center justify-center">
+                <h1 data-sidebar-expanded-only class="text-xl font-bold whitespace-nowrap">Agen BNI Admin</h1>
+                <span data-sidebar-collapsed-only aria-hidden="true" class="hidden items-center justify-center w-9 h-9 rounded-lg bg-teal-900/80 dark:bg-white/15 text-sm font-bold tracking-tight text-white border border-teal-600/60 dark:border-white/20">46</span>
             </a>
             <button type="button" onclick="window.toggleSidebar && window.toggleSidebar(false)" aria-label="Tutup Sidebar" title="Tutup Sidebar" class="md:hidden p-1.5 rounded-lg text-teal-100 hover:text-white hover:bg-teal-700 dark:hover:bg-white/10 transition-colors cursor-pointer">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -96,10 +97,10 @@
                 ],
             ];
         @endphp
-        <nav id="adminSidebarNav" class="flex-1 px-3 py-5 space-y-1.5 overflow-y-auto">
-            <a href="{{ url('/') }}" class="flex items-center px-3 py-2.5 {{ request()->is('/') || request()->routeIs('admin.dashboard') ? 'bg-teal-900 dark:bg-white/15 text-white dark:ring-1 dark:ring-white/20' : 'hover:bg-teal-700 dark:hover:bg-white/10' }} rounded-lg transition-colors">
-                <svg class="w-5 h-5 mr-2.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
-                <span class="truncate">Dashboard</span>
+        <nav id="adminSidebarNav" data-sidebar-nav class="flex-1 px-3 py-5 space-y-1.5 overflow-y-auto overflow-x-hidden">
+            <a href="{{ url('/') }}" data-sidebar-item data-sidebar-tooltip="Dashboard" aria-label="Dashboard" class="flex items-center px-3 py-2.5 {{ request()->is('/') || request()->routeIs('admin.dashboard') ? 'bg-teal-900 dark:bg-white/15 text-white dark:ring-1 dark:ring-white/20' : 'hover:bg-teal-700 dark:hover:bg-white/10' }} rounded-lg transition-colors">
+                <svg data-sidebar-icon class="w-5 h-5 mr-2.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                <span data-sidebar-label class="truncate">Dashboard</span>
             </a>
 
             @foreach($navFolders as $folder)
@@ -109,18 +110,21 @@
                 <div>
                     <button
                         type="button"
+                        data-sidebar-item
+                        data-sidebar-tooltip="{{ $folder['label'] }}"
+                        aria-label="{{ $folder['label'] }}"
                         data-folder-toggle="{{ $folder['key'] }}"
                         aria-expanded="{{ $isFolderActive ? 'true' : 'false' }}"
                         aria-controls="sidebar-folder-{{ $folder['key'] }}"
                         class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors cursor-pointer {{ $isFolderActive ? 'bg-teal-900/50 dark:bg-white/10 text-white' : 'text-teal-50/90 hover:bg-teal-700/80 hover:text-white dark:hover:bg-white/10' }}"
                     >
                         <span class="flex items-center min-w-0">
-                            <svg class="w-5 h-5 mr-2.5 shrink-0 text-teal-200 dark:text-teal-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <svg data-sidebar-icon class="w-5 h-5 mr-2.5 shrink-0 text-teal-200 dark:text-teal-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 @foreach($folder['paths'] as $path)
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $path }}"></path>
                                 @endforeach
                             </svg>
-                            <span class="truncate">{{ $folder['label'] }}</span>
+                            <span data-sidebar-label class="truncate">{{ $folder['label'] }}</span>
                         </span>
                         <svg data-folder-chevron class="w-4 h-4 ml-2 shrink-0 text-teal-200/80 transition-transform duration-150 {{ $isFolderActive ? 'rotate-90' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
@@ -131,19 +135,22 @@
                         id="sidebar-folder-{{ $folder['key'] }}"
                         data-folder-panel="{{ $folder['key'] }}"
                         data-folder-active="{{ $isFolderActive ? 'true' : 'false' }}"
-                        class="mt-1 ml-3.5 pl-2.5 border-l border-teal-600/60 dark:border-white/15 space-y-1 {{ $isFolderActive ? '' : 'hidden' }}"
+                        class="mt-1 ml-3.5 pl-2.5 border-l-2 border-teal-400/50 dark:border-white/25 space-y-1 {{ $isFolderActive ? '' : 'hidden' }}"
                     >
                         @foreach($folder['items'] as $item)
                             <a
                                 href="{{ $item['url'] }}"
+                                data-sidebar-item
+                                data-sidebar-tooltip="{{ $item['label'] }}"
+                                aria-label="{{ $item['label'] }}"
                                 class="flex items-center px-3 py-2 text-sm rounded-lg transition-colors {{ $item['active'] ? 'bg-teal-900 dark:bg-white/15 text-white font-medium dark:ring-1 dark:ring-white/20' : 'text-teal-100 hover:bg-teal-700 hover:text-white dark:hover:bg-white/10' }}"
                             >
-                                <svg class="w-4 h-4 mr-2.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <svg data-sidebar-icon class="w-4 h-4 mr-2.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                     @foreach($item['paths'] as $path)
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $path }}"></path>
                                     @endforeach
                                 </svg>
-                                <span class="truncate">{{ $item['label'] }}</span>
+                                <span data-sidebar-label class="truncate">{{ $item['label'] }}</span>
                             </a>
                         @endforeach
                     </div>
@@ -204,14 +211,14 @@
                 });
             })();
         </script>
-        <div class="p-4 border-t border-teal-700 dark:border-white/10 space-y-1 shrink-0">
-            <a href="{{ route('admin.password') }}" class="flex items-center px-4 py-2 {{ request()->routeIs('admin.password*') ? 'bg-teal-900 dark:bg-white/15 text-white' : 'hover:bg-teal-700 dark:hover:bg-white/10' }} rounded transition-colors text-sm w-full">
-                <svg class="w-4 h-4 mr-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
-                Ganti Password
+        <div data-sidebar-footer class="p-4 border-t border-teal-700 dark:border-white/10 space-y-1 shrink-0">
+            <a href="{{ route('admin.password') }}" data-sidebar-item data-sidebar-tooltip="Ganti Password" aria-label="Ganti Password" class="flex items-center px-4 py-2 {{ request()->routeIs('admin.password*') ? 'bg-teal-900 dark:bg-white/15 text-white' : 'hover:bg-teal-700 dark:hover:bg-white/10' }} rounded transition-colors text-sm w-full">
+                <svg data-sidebar-icon class="w-4 h-4 mr-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
+                <span data-sidebar-label class="truncate">Ganti Password</span>
             </a>
-            <button type="button" onclick="document.getElementById('logoutModal').classList.remove('hidden')" class="flex items-center px-4 py-2 hover:bg-teal-700 dark:hover:bg-white/10 rounded transition-colors text-sm w-full text-left cursor-pointer">
-                <svg class="w-4 h-4 mr-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                Logout
+            <button type="button" onclick="document.getElementById('logoutModal').classList.remove('hidden')" data-sidebar-item data-sidebar-tooltip="Logout" aria-label="Logout" class="flex items-center px-4 py-2 hover:bg-teal-700 dark:hover:bg-white/10 rounded transition-colors text-sm w-full text-left cursor-pointer">
+                <svg data-sidebar-icon class="w-4 h-4 mr-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                <span data-sidebar-label class="truncate">Logout</span>
             </button>
         </div>
     </aside>

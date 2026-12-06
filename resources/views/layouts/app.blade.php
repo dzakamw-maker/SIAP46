@@ -78,9 +78,60 @@
                     : root.classList.contains('sidebar-mobile-open');
             }
 
+            function isCollapsedRail() {
+                return isDesktop() && root.classList.contains('sidebar-collapsed');
+            }
+
+            let tooltipEl = null;
+            let activeTooltipTarget = null;
+
+            function getTooltipEl() {
+                if (tooltipEl) return tooltipEl;
+                if (!document.body) return null;
+
+                tooltipEl = document.createElement('div');
+                tooltipEl.id = 'sidebarFloatingTooltip';
+                tooltipEl.setAttribute('role', 'tooltip');
+                tooltipEl.setAttribute('aria-hidden', 'true');
+                tooltipEl.className = 'fixed z-50 px-2.5 py-1.5 rounded-lg text-xs font-medium text-white bg-zinc-900 dark:bg-zinc-800 shadow-lg border border-zinc-700/80 whitespace-nowrap pointer-events-none opacity-0 invisible transition-opacity duration-100';
+                document.body.appendChild(tooltipEl);
+                return tooltipEl;
+            }
+
+            function hideSidebarTooltip() {
+                activeTooltipTarget = null;
+                if (!tooltipEl) return;
+
+                tooltipEl.classList.add('opacity-0', 'invisible');
+                tooltipEl.classList.remove('opacity-100');
+                tooltipEl.setAttribute('aria-hidden', 'true');
+            }
+
+            function showSidebarTooltip(target) {
+                if (!isCollapsedRail() || !target) return;
+                const text = target.getAttribute('data-sidebar-tooltip');
+                if (!text) return;
+                const el = getTooltipEl();
+                if (!el) return;
+
+                activeTooltipTarget = target;
+                el.textContent = text;
+                const rect = target.getBoundingClientRect();
+                const centerY = Math.min(window.innerHeight - 20, Math.max(20, rect.top + rect.height / 2));
+                el.style.top = centerY + 'px';
+                el.style.left = (rect.right + 10) + 'px';
+                el.style.transform = 'translateY(-50%)';
+                el.classList.remove('opacity-0', 'invisible');
+                el.classList.add('opacity-100');
+                el.setAttribute('aria-hidden', 'false');
+            }
+
             function syncSidebarUI() {
+                const desktop = isDesktop();
                 const open = isSidebarOpen();
-                const label = open ? 'Tutup Sidebar' : 'Buka Sidebar';
+                const label = desktop
+                    ? (open ? 'Ciutkan Sidebar (Mode Icon)' : 'Perlebar Sidebar')
+                    : (open ? 'Tutup Sidebar' : 'Buka Sidebar');
 
                 document.querySelectorAll('[data-sidebar-toggle]').forEach(function (btn) {
                     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -89,13 +140,18 @@
                 });
 
                 document.querySelectorAll('[data-sidebar]').forEach(function (aside) {
-                    aside.setAttribute('aria-hidden', open ? 'false' : 'true');
-                    aside.inert = !open;
+                    const interactive = desktop || open;
+                    aside.setAttribute('aria-hidden', interactive ? 'false' : 'true');
+                    aside.inert = !interactive;
                 });
 
                 document.querySelectorAll('[data-sidebar-backdrop]').forEach(function (backdrop) {
-                    backdrop.setAttribute('aria-hidden', !isDesktop() && open ? 'false' : 'true');
+                    backdrop.setAttribute('aria-hidden', !desktop && open ? 'false' : 'true');
                 });
+
+                if (!desktop || open) {
+                    hideSidebarTooltip();
+                }
             }
 
             if (!getDesktopOpen()) {
@@ -124,6 +180,42 @@
             };
 
             document.addEventListener('DOMContentLoaded', syncSidebarUI);
+
+            document.addEventListener('mouseover', function (e) {
+                const target = e.target instanceof Element ? e.target.closest('[data-sidebar-tooltip]') : null;
+                if (!target) {
+                    if (activeTooltipTarget) hideSidebarTooltip();
+                    return;
+                }
+                if (target !== activeTooltipTarget) {
+                    showSidebarTooltip(target);
+                }
+            });
+
+            document.addEventListener('mouseout', function (e) {
+                if (!activeTooltipTarget) return;
+                const related = e.relatedTarget instanceof Element ? e.relatedTarget.closest('[data-sidebar-tooltip]') : null;
+                if (related !== activeTooltipTarget) {
+                    hideSidebarTooltip();
+                }
+            });
+
+            document.addEventListener('focusin', function (e) {
+                const target = e.target instanceof Element ? e.target.closest('[data-sidebar-tooltip]') : null;
+                if (target) {
+                    showSidebarTooltip(target);
+                }
+            });
+
+            document.addEventListener('focusout', function (e) {
+                if (!activeTooltipTarget) return;
+                const next = e.relatedTarget instanceof Element ? e.relatedTarget.closest('[data-sidebar-tooltip]') : null;
+                if (next !== activeTooltipTarget) {
+                    hideSidebarTooltip();
+                }
+            });
+
+            document.addEventListener('scroll', hideSidebarTooltip, { passive: true, capture: true });
 
             document.addEventListener('keydown', function (e) {
                 if (e.key === 'Escape' && !isDesktop() && root.classList.contains('sidebar-mobile-open')) {
@@ -216,10 +308,12 @@
         })();
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('styles')
 </head>
 <body class="bg-gray-50 dark:bg-zinc-950 text-gray-800 dark:text-zinc-100 font-sans antialiased transition-colors duration-200">
 
     @yield('content')
 
+    @stack('scripts')
 </body>
 </html>

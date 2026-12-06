@@ -7,11 +7,11 @@
 
     <!-- Sidebar -->
     <aside id="appSidebar" data-sidebar class="w-64 shrink-0 bg-orange-600 dark:bg-orange-800 text-white flex flex-col shadow-lg md:z-10 dark:border-r dark:border-orange-900/60 transition-all duration-200 ease-in-out">
-        <div class="h-16 px-4 flex items-center justify-between md:justify-center border-b border-orange-500 dark:border-white/10 shrink-0">
-            <a href="{{ url('/') }}" class="flex items-center">
+        <div data-sidebar-header class="h-16 px-4 flex items-center justify-between md:justify-center border-b border-orange-500 dark:border-white/10 shrink-0">
+            <a href="{{ url('/') }}" data-sidebar-tooltip="Kasir Agen BNI" aria-label="Kasir Agen BNI" class="flex items-center justify-center">
                 <h1 class="text-xl font-bold flex items-center text-white whitespace-nowrap">
-                    <svg class="w-6 h-6 mr-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
-                    Kasir Agen BNI
+                    <svg data-sidebar-icon class="w-6 h-6 mr-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                    <span data-sidebar-label>Kasir Agen BNI</span>
                 </h1>
             </a>
             <button type="button" onclick="window.toggleSidebar && window.toggleSidebar(false)" aria-label="Tutup Sidebar" title="Tutup Sidebar" class="md:hidden p-1.5 rounded-lg text-orange-100 hover:text-white hover:bg-orange-500 dark:hover:bg-white/10 transition-colors cursor-pointer">
@@ -20,36 +20,73 @@
                 </svg>
             </button>
         </div>
-        <div class="p-4 bg-orange-700 dark:bg-orange-900/70 dark:border-b dark:border-white/10 shrink-0">
-            <p class="text-xs text-orange-200">Kasir Aktif</p>
-            <p class="font-medium truncate">{{ auth()->user()->full_name }}</p>
+        <div data-sidebar-cashier-box class="p-4 bg-orange-700 dark:bg-orange-900/70 dark:border-b dark:border-white/10 shrink-0">
+            <div data-sidebar-expanded-only>
+                <p class="text-xs text-orange-200">Kasir Aktif</p>
+                <p class="font-medium truncate">{{ auth()->user()->full_name }}</p>
+            </div>
+            <div
+                data-sidebar-collapsed-only
+                data-sidebar-tooltip="Kasir Aktif: {{ auth()->user()->full_name }}"
+                aria-label="Kasir Aktif: {{ auth()->user()->full_name }}"
+                tabindex="0"
+                class="hidden items-center justify-center w-9 h-9 mx-auto rounded-full bg-orange-800/80 dark:bg-white/15 text-sm font-bold text-white border border-orange-400/50 dark:border-white/20"
+            >
+                {{ mb_strtoupper(mb_substr(trim(auth()->user()->full_name), 0, 1)) ?: 'K' }}
+            </div>
         </div>
-        <nav class="flex-1 px-4 py-4 space-y-2 overflow-y-auto">
-            <a href="{{ url('/') }}" class="flex items-center px-4 py-3 {{ request()->is('/') || request()->routeIs('kasir.dashboard') ? 'bg-white text-orange-600 dark:bg-white/20 dark:text-white dark:ring-1 dark:ring-white/25' : 'text-white hover:bg-orange-500 dark:hover:bg-white/10' }} rounded-lg font-medium shadow-sm transition-colors">
-                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
-                Input Transaksi
-            </a>
-            <a href="{{ route('kasir.transactions') }}" class="flex items-center px-4 py-3 {{ request()->routeIs('kasir.transactions') ? 'bg-white text-orange-600 dark:bg-white/20 dark:text-white dark:ring-1 dark:ring-white/25' : 'text-white hover:bg-orange-500 dark:hover:bg-white/10' }} rounded-lg font-medium shadow-sm transition-colors">
-                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                Riwayat Transaksi
-            </a>
-            <a href="{{ route('kasir.stamps') }}" class="flex items-center px-4 py-3 {{ request()->routeIs('kasir.stamps') ? 'bg-white text-orange-600 dark:bg-white/20 dark:text-white dark:ring-1 dark:ring-white/25' : 'text-white hover:bg-orange-500 dark:hover:bg-white/10' }} rounded-lg font-medium shadow-sm transition-colors">
-                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
-                Restock Materai
-            </a>
-            <a href="{{ route('kasir.eod') }}" class="flex items-center px-4 py-3 {{ request()->routeIs('kasir.eod') ? 'bg-white text-orange-600 dark:bg-white/20 dark:text-white dark:ring-1 dark:ring-white/25' : 'text-white hover:bg-orange-500 dark:hover:bg-white/10' }} rounded-lg font-medium shadow-sm transition-colors">
-                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
-                Rekap Harian (EOD)
-            </a>
-            <a href="{{ route('kasir.password') }}" class="flex items-center px-4 py-3 {{ request()->routeIs('kasir.password*') ? 'bg-white text-orange-600 dark:bg-white/20 dark:text-white dark:ring-1 dark:ring-white/25' : 'text-white hover:bg-orange-500 dark:hover:bg-white/10' }} rounded-lg font-medium shadow-sm transition-colors">
-                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
-                Ganti Password
-            </a>
+        @php
+            $cashierNavItems = [
+                [
+                    'label' => 'Input Transaksi',
+                    'url' => url('/'),
+                    'active' => request()->is('/') || request()->routeIs('kasir.dashboard'),
+                    'path' => 'M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z',
+                ],
+                [
+                    'label' => 'Riwayat Transaksi',
+                    'url' => route('kasir.transactions'),
+                    'active' => request()->routeIs('kasir.transactions'),
+                    'path' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
+                ],
+                [
+                    'label' => 'Restock Materai',
+                    'url' => route('kasir.stamps'),
+                    'active' => request()->routeIs('kasir.stamps'),
+                    'path' => 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z',
+                ],
+                [
+                    'label' => 'Rekap Harian (EOD)',
+                    'url' => route('kasir.eod'),
+                    'active' => request()->routeIs('kasir.eod'),
+                    'path' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
+                ],
+                [
+                    'label' => 'Ganti Password',
+                    'url' => route('kasir.password'),
+                    'active' => request()->routeIs('kasir.password*'),
+                    'path' => 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z',
+                ],
+            ];
+        @endphp
+        <nav data-sidebar-nav class="flex-1 px-4 py-4 space-y-2 overflow-y-auto overflow-x-hidden">
+            @foreach($cashierNavItems as $item)
+                <a
+                    href="{{ $item['url'] }}"
+                    data-sidebar-item
+                    data-sidebar-tooltip="{{ $item['label'] }}"
+                    aria-label="{{ $item['label'] }}"
+                    class="flex items-center px-4 py-3 {{ $item['active'] ? 'bg-white text-orange-600 dark:bg-white/20 dark:text-white dark:ring-1 dark:ring-white/25' : 'text-white hover:bg-orange-500 dark:hover:bg-white/10' }} rounded-lg font-medium shadow-sm transition-colors"
+                >
+                    <svg data-sidebar-icon class="w-5 h-5 mr-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $item['path'] }}"></path></svg>
+                    <span data-sidebar-label class="truncate">{{ $item['label'] }}</span>
+                </a>
+            @endforeach
         </nav>
-        <div class="p-4 shrink-0">
-            <button type="button" onclick="document.getElementById('logoutModal').classList.remove('hidden')" class="flex items-center justify-center px-4 py-2 bg-orange-700 hover:bg-orange-800 dark:bg-orange-900/75 dark:hover:bg-orange-950/80 text-white rounded transition-colors text-sm w-full cursor-pointer">
-                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                Keluar / Tutup Shift
+        <div data-sidebar-footer class="p-4 shrink-0">
+            <button type="button" onclick="document.getElementById('logoutModal').classList.remove('hidden')" data-sidebar-item data-sidebar-tooltip="Keluar / Tutup Shift" aria-label="Keluar / Tutup Shift" class="flex items-center justify-center px-4 py-2 bg-orange-700 hover:bg-orange-800 dark:bg-orange-900/75 dark:hover:bg-orange-950/80 text-white rounded transition-colors text-sm w-full cursor-pointer">
+                <svg data-sidebar-icon class="w-4 h-4 mr-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                <span data-sidebar-label class="truncate">Keluar / Tutup Shift</span>
             </button>
         </div>
     </aside>

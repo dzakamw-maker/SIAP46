@@ -210,4 +210,52 @@ class ExampleTest extends TestCase
         $kasirResponse->assertStatus(200);
         $kasirResponse->assertDontSee('data-folder-toggle', false);
     }
+
+    public function test_icon_rail_sidebar_attributes_and_tooltip_render_in_admin_and_cashier_layouts(): void
+    {
+        $adminRole = Role::create(['name' => 'Admin']);
+        $admin = User::create([
+            'role_id' => $adminRole->id,
+            'full_name' => 'Admin Rail',
+            'username' => 'adminrail',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $adminResponse = $this->actingAs($admin)->get('/');
+        $adminResponse->assertStatus(200);
+        $adminResponse->assertSee('sidebarFloatingTooltip', false);
+        $adminResponse->assertSee('aside.inert = !interactive', false);
+        $adminResponse->assertSee('data-sidebar-header', false);
+        $adminResponse->assertSee('data-sidebar-nav', false);
+        $adminResponse->assertSee('data-sidebar-item', false);
+        $adminResponse->assertSee('data-sidebar-footer', false);
+        $adminResponse->assertSee('data-sidebar-expanded-only', false);
+        $adminResponse->assertSee('data-sidebar-collapsed-only', false);
+        $adminResponse->assertSee('data-sidebar-tooltip="Dashboard"', false);
+        $adminResponse->assertSee('data-sidebar-tooltip="Laporan &amp; Keuangan"', false);
+        $adminResponse->assertSee('data-sidebar-tooltip="Logout"', false);
+
+        $kasirRole = Role::create(['name' => 'Kasir']);
+        $kasir = User::create([
+            'role_id' => $kasirRole->id,
+            'full_name' => 'Kasir Rail',
+            'username' => 'kasirrail',
+            'password' => 'secret123',
+            'is_active' => true,
+        ]);
+
+        $kasirResponse = $this->actingAs($kasir)->get('/');
+        $kasirResponse->assertStatus(200);
+        $kasirResponse->assertSee('sidebarFloatingTooltip', false);
+        $kasirResponse->assertSee('data-sidebar-header', false);
+        $kasirResponse->assertSee('data-sidebar-cashier-box', false);
+        $kasirResponse->assertSee('data-sidebar-nav', false);
+        $kasirResponse->assertSee('data-sidebar-item', false);
+        $kasirResponse->assertSee('data-sidebar-footer', false);
+        $kasirResponse->assertSee('data-sidebar-collapsed-only', false);
+        $kasirResponse->assertSee('data-sidebar-tooltip="Kasir Aktif: Kasir Rail"', false);
+        $kasirResponse->assertSee('data-sidebar-tooltip="Input Transaksi"', false);
+        $kasirResponse->assertSee('data-sidebar-tooltip="Keluar / Tutup Shift"', false);
+    }
 }
