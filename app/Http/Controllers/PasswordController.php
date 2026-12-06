@@ -1,8 +1,7 @@
 <?php
 
-namespace App\Http\Controllers\Cashier;
+namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -10,11 +9,12 @@ use Illuminate\View\View;
 
 class PasswordController extends Controller
 {
-    public function showPasswordForm(): View
+    public function showPasswordForm(Request $request): View
     {
-        $user = auth()->user();
-
-        return view('cashier.password', compact('user'));
+        return view('profile.password', [
+            'user' => auth()->user(),
+            'isCashier' => $request->routeIs('kasir.*'),
+        ]);
     }
 
     public function updatePassword(Request $request): RedirectResponse
@@ -33,6 +33,9 @@ class PasswordController extends Controller
             'password' => $validated['password'],
         ]);
 
-        return redirect()->route('kasir.password')->with('success', 'Password akun Anda berhasil diperbarui!');
+        $redirectRoute = $request->routeIs('kasir.*') ? 'kasir.password' : 'admin.password';
+
+        return redirect()->route($redirectRoute)
+            ->with('success', 'Password akun Anda berhasil diperbarui!');
     }
 }

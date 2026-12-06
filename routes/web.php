@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\PasswordController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -15,7 +16,6 @@ use App\Http\Controllers\Admin\CustomerController as AdminCustomerController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\EodController as AdminEodController;
 use App\Http\Controllers\Admin\FinanceController as AdminFinanceController;
-use App\Http\Controllers\Admin\PasswordController as AdminPasswordController;
 use App\Http\Controllers\Admin\ServiceController as AdminServiceController;
 use App\Http\Controllers\Admin\StampController as AdminStampController;
 use App\Http\Controllers\Admin\TransactionController as AdminTransactionController;
@@ -25,7 +25,6 @@ use App\Http\Controllers\Cashier\CustomerController as CashierCustomerController
 use App\Http\Controllers\Cashier\DashboardController as CashierDashboardController;
 use App\Http\Controllers\Cashier\EodController as CashierEodController;
 use App\Http\Controllers\Cashier\MutationController as CashierMutationController;
-use App\Http\Controllers\Cashier\PasswordController as CashierPasswordController;
 use App\Http\Controllers\Cashier\StampController as CashierStampController;
 use App\Http\Controllers\Cashier\TransactionController as CashierTransactionController;
 
@@ -83,8 +82,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/users/{user}/delete', [AdminUserController::class, 'deleteUser'])->name('admin.users.delete');
         Route::delete('/users/{user}', [AdminUserController::class, 'destroyUser'])->name('admin.users.destroy');
         Route::get('/users', [AdminUserController::class, 'users'])->name('admin.users');
-        Route::get('/password', [AdminPasswordController::class, 'showPasswordForm'])->name('admin.password');
-        Route::put('/password', [AdminPasswordController::class, 'updatePassword'])->name('admin.password.update');
+        Route::get('/password', [PasswordController::class, 'showPasswordForm'])->name('admin.password');
+        Route::put('/password', [PasswordController::class, 'updatePassword'])->name('admin.password.update');
     });
 
     // Cashier Routes
@@ -103,7 +102,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/attendance/checkout', [CashierAttendanceController::class, 'checkoutAttendance'])->name('kasir.attendance.checkout');
         Route::get('/eod', [CashierEodController::class, 'eod'])->name('kasir.eod');
         Route::post('/eod', [CashierEodController::class, 'storeEod'])->name('kasir.eod.store');
-        Route::get('/password', [CashierPasswordController::class, 'showPasswordForm'])->name('kasir.password');
-        Route::put('/password', [CashierPasswordController::class, 'updatePassword'])->name('kasir.password.update');
+        Route::get('/password', [PasswordController::class, 'showPasswordForm'])->name('kasir.password');
+        Route::put('/password', [PasswordController::class, 'updatePassword'])->name('kasir.password.update');
     });
 });
