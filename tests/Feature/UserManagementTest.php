@@ -318,7 +318,7 @@ class UserManagementTest extends TestCase
         $response->assertSessionHasErrors(['role_id']);
     }
 
-    public function test_admin_can_update_user_via_edit_url(): void
+    public function test_admin_can_update_user_via_update_route(): void
     {
         $adminRole = Role::create(['name' => 'Admin']);
         $admin = User::create([
@@ -329,7 +329,7 @@ class UserManagementTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->actingAs($admin)->put('/admin/users/'.$admin->id.'/edit', [
+        $response = $this->actingAs($admin)->put(route('admin.users.update', $admin->id), [
             'full_name' => 'Admin Test Updated',
             'username' => 'admintest',
             'role_id' => $adminRole->id,

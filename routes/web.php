@@ -78,7 +78,6 @@ Route::middleware('auth')->group(function () {
         Route::patch('/users/{user}/toggle-status', [AdminUserController::class, 'toggleUserStatus'])->name('admin.users.toggle-status');
         Route::get('/users/{user}/edit', [AdminUserController::class, 'editUser'])->name('admin.users.edit');
         Route::put('/users/{user}', [AdminUserController::class, 'updateUser'])->name('admin.users.update');
-        Route::match(['put', 'patch'], '/users/{user}/edit', [AdminUserController::class, 'updateUser']);
         Route::get('/users/{user}/delete', [AdminUserController::class, 'deleteUser'])->name('admin.users.delete');
         Route::delete('/users/{user}', [AdminUserController::class, 'destroyUser'])->name('admin.users.destroy');
         Route::get('/users', [AdminUserController::class, 'users'])->name('admin.users');
