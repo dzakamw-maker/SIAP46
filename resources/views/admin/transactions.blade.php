@@ -139,17 +139,17 @@
             <table id="transactionsTable" class="w-full text-sm text-left">
             <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                 <tr>
-                    <th class="px-4 py-3 rounded-l-lg">No. Trx</th>
-                    <th class="px-4 py-3">Tanggal</th>
-                    <th class="px-4 py-3">Nasabah</th>
-                    <th class="px-4 py-3">Jenis Transaksi</th>
-                    <th class="px-4 py-3">Kasir</th>
-                    <th class="px-4 py-3 text-right">Nominal</th>
-                    <th class="px-4 py-3 text-right">Biaya Admin</th>
-                    <th class="px-4 py-3 text-right">Total</th>
-                    <th class="px-4 py-3 text-right">Dibayar</th>
-                    <th class="px-4 py-3 text-right">Kembalian</th>
-                    <th class="px-4 py-3 text-center rounded-r-lg">Aksi</th>
+                    <th class="px-4 py-3 whitespace-nowrap rounded-l-lg">No. Trx</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Tanggal</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Nasabah</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Jenis Transaksi</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Kasir</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Nominal</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Biaya Admin</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Total</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Dibayar</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Kembalian</th>
+                    <th class="px-4 py-3 text-center whitespace-nowrap rounded-r-lg">Aksi</th>
                 </tr>
             </thead>
             <tbody></tbody>
@@ -178,17 +178,17 @@
                 }
             },
             columns: [
-                { data: 'trx_number_label', name: 'transaction_number', className: 'px-4 py-3' },
-                { data: 'formatted_date', name: 'transaction_date', className: 'px-4 py-3' },
+                { data: 'trx_number_label', name: 'transaction_number', className: 'px-4 py-3 whitespace-nowrap' },
+                { data: 'formatted_date', name: 'transaction_date', className: 'px-4 py-3 whitespace-nowrap' },
                 { data: 'customer_info', name: 'customer_info', className: 'px-4 py-3' },
                 { data: 'type_name', name: 'type_name', className: 'px-4 py-3' },
                 { data: 'cashier_name', name: 'cashier_name', className: 'px-4 py-3' },
-                { data: 'formatted_amount', name: 'amount', className: 'px-4 py-3 text-right' },
-                { data: 'formatted_admin_fee', name: 'admin_fee', className: 'px-4 py-3 text-right' },
-                { data: 'formatted_total', name: 'total_payment', className: 'px-4 py-3 text-right' },
-                { data: 'formatted_cash', name: 'cash_received', className: 'px-4 py-3 text-right' },
-                { data: 'formatted_change', name: 'change_amount', className: 'px-4 py-3 text-right' },
-                { data: 'action', name: 'action', className: 'px-4 py-3 text-center' }
+                { data: 'formatted_amount', name: 'amount', className: 'px-4 py-3 text-right whitespace-nowrap' },
+                { data: 'formatted_admin_fee', name: 'admin_fee', className: 'px-4 py-3 text-right whitespace-nowrap' },
+                { data: 'formatted_total', name: 'total_payment', className: 'px-4 py-3 text-right whitespace-nowrap' },
+                { data: 'formatted_cash', name: 'cash_received', className: 'px-4 py-3 text-right whitespace-nowrap' },
+                { data: 'formatted_change', name: 'change_amount', className: 'px-4 py-3 text-right whitespace-nowrap' },
+                { data: 'action', name: 'action', className: 'px-4 py-3 text-center whitespace-nowrap' }
             ],
             createdRow: function (row) {
                 $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');

@@ -296,6 +296,9 @@
         background-color: #18181b;
         color: #f4f4f5;
     }
+    .dt-container .dt-length select {
+        min-width: 4.25rem;
+    }
     .dt-container .dt-search input:focus,
     .dt-container .dt-length select:focus {
         border-color: #0d9488;
@@ -304,6 +307,34 @@
     .dt-container table.dataTable {
         border-collapse: collapse !important;
         width: 100% !important;
+    }
+    .dt-container table.dataTable thead th,
+    .dt-container table.dataTable tfoot th,
+    .dt-container table.dataTable th.dt-type-numeric,
+    .dt-container table.dataTable td.dt-type-numeric,
+    .dt-container table.dataTable th.dt-type-date,
+    .dt-container table.dataTable td.dt-type-date {
+        text-align: inherit;
+    }
+    .dt-container table.dataTable th.text-left,
+    .dt-container table.dataTable td.text-left {
+        text-align: left;
+    }
+    .dt-container table.dataTable th.text-center,
+    .dt-container table.dataTable td.text-center {
+        text-align: center;
+    }
+    .dt-container table.dataTable th.text-right,
+    .dt-container table.dataTable td.text-right {
+        text-align: right;
+    }
+    .dt-container table.dataTable thead > tr > th,
+    .dt-container table.dataTable thead > tr > td,
+    .dt-container table.dataTable tbody > tr > th,
+    .dt-container table.dataTable tbody > tr > td,
+    .dt-container table.dataTable tfoot > tr > th,
+    .dt-container table.dataTable tfoot > tr > td {
+        padding: 0.75rem 1rem;
     }
     .dt-container table.dataTable thead th {
         border-bottom: 1px solid #e5e7eb !important;
@@ -383,7 +414,7 @@
         const defaults = {
             language: window.dtIndonesianLang,
             pageLength: 15,
-            lengthMenu: [[10, 15, 25, 50, 100], [10, 15, 25, 50, 100]],
+            lengthMenu: [[10, 15, 20, 25, 50, 100], [10, 15, 20, 25, 50, 100]],
             responsive: false,
             autoWidth: false,
         };

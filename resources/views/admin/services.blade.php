@@ -88,13 +88,13 @@
             <table id="servicesTable" class="w-full text-sm text-left">
                 <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                     <tr>
-                        <th class="px-4 py-3 rounded-l-lg">Nama Layanan</th>
-                        <th class="px-4 py-3">Kode</th>
-                        <th class="px-4 py-3 text-right">Tarif Admin</th>
-                        <th class="px-4 py-3 text-right">Fee</th>
-                        <th class="px-4 py-3">Keterangan</th>
-                        <th class="px-4 py-3 text-center">Status</th>
-                        <th class="px-4 py-3 text-center rounded-r-lg">Aksi</th>
+                        <th class="px-4 py-3 whitespace-nowrap rounded-l-lg">Nama Layanan</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Kode</th>
+                        <th class="px-4 py-3 text-right whitespace-nowrap">Tarif Admin</th>
+                        <th class="px-4 py-3 text-right whitespace-nowrap">Fee</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Keterangan</th>
+                        <th class="px-4 py-3 text-center whitespace-nowrap">Status</th>
+                        <th class="px-4 py-3 text-center whitespace-nowrap rounded-r-lg">Aksi</th>
                     </tr>
                 </thead>
                 <tbody></tbody>

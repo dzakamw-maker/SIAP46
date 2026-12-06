@@ -88,13 +88,13 @@
         <table id="customersTable" class="w-full text-sm text-left">
             <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                 <tr>
-                    <th class="px-4 py-3 rounded-l-lg">Nama Nasabah</th>
-                    <th class="px-4 py-3">Layanan</th>
-                    <th class="px-4 py-3">Nomor / ID Identitas</th>
-                    <th class="px-4 py-3">Status Default</th>
-                    <th class="px-4 py-3 text-right">Riwayat Trx</th>
-                    <th class="px-4 py-3">Terakhir Diedit</th>
-                    <th class="px-4 py-3 text-right rounded-r-lg">Aksi</th>
+                    <th class="px-4 py-3 whitespace-nowrap rounded-l-lg">Nama Nasabah</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Layanan</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Nomor / ID Identitas</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Status Default</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Riwayat Trx</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Terakhir Diedit</th>
+                    <th class="px-4 py-3 text-center whitespace-nowrap rounded-r-lg">Aksi</th>
                 </tr>
             </thead>
             <tbody></tbody>
@@ -204,10 +204,10 @@
                 { data: 'customer_name', name: 'customer_name', className: 'px-4 py-3 font-medium text-gray-800 dark:text-zinc-100' },
                 { data: 'service_name', name: 'service_name', className: 'px-4 py-3 text-xs text-gray-600 dark:text-zinc-300' },
                 { data: 'customer_identifier', name: 'customer_identifier', className: 'px-4 py-3 font-mono text-xs text-gray-700 dark:text-zinc-300' },
-                { data: 'status_badge', name: 'is_default', className: 'px-4 py-3' },
-                { data: 'transactions_count', name: 'transactions_count', className: 'px-4 py-3 text-right font-semibold text-gray-800 dark:text-zinc-100' },
+                { data: 'status_badge', name: 'is_default', className: 'px-4 py-3 whitespace-nowrap' },
+                { data: 'transactions_count', name: 'transactions_count', className: 'px-4 py-3 text-right font-semibold text-gray-800 dark:text-zinc-100 whitespace-nowrap' },
                 { data: 'editor_name', name: 'editor_name', className: 'px-4 py-3 text-xs text-gray-500 dark:text-zinc-400' },
-                { data: 'action', name: 'action', className: 'px-4 py-3 text-right whitespace-nowrap' }
+                { data: 'action', name: 'action', className: 'px-4 py-3 text-center whitespace-nowrap' }
             ],
             createdRow: function (row) {
                 $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');

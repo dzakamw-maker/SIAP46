@@ -155,14 +155,14 @@
         <table id="stampsTable" class="w-full text-sm text-left">
             <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                 <tr>
-                    <th class="px-4 py-3 rounded-l-lg">Tanggal</th>
-                    <th class="px-4 py-3">Jenis Mutasi</th>
-                    <th class="px-4 py-3 text-right">Masuk</th>
-                    <th class="px-4 py-3 text-right">Keluar</th>
-                    <th class="px-4 py-3 text-right">Sisa Stok</th>
-                    <th class="px-4 py-3 text-right">Nominal</th>
-                    <th class="px-4 py-3">Petugas</th>
-                    <th class="px-4 py-3 rounded-r-lg">Keterangan</th>
+                    <th class="px-4 py-3 whitespace-nowrap rounded-l-lg">Tanggal</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Jenis Mutasi</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Masuk</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Keluar</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Sisa Stok</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Nominal</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Petugas</th>
+                    <th class="px-4 py-3 whitespace-nowrap rounded-r-lg">Keterangan</th>
                 </tr>
             </thead>
             <tbody></tbody>
@@ -190,11 +190,11 @@
             },
             columns: [
                 { data: 'formatted_date', name: 'record_date', className: 'px-4 py-3 whitespace-nowrap text-gray-700 dark:text-zinc-300' },
-                { data: 'movement_badge', name: 'movement_badge', className: 'px-4 py-3' },
-                { data: 'qty_in', name: 'quantity_purchased', className: 'px-4 py-3 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400' },
-                { data: 'qty_out', name: 'quantity_sold', className: 'px-4 py-3 text-right font-mono font-semibold text-orange-600 dark:text-orange-400' },
-                { data: 'stock_label', name: 'remaining_stock', className: 'px-4 py-3 text-right font-mono font-bold text-gray-800 dark:text-zinc-100' },
-                { data: 'formatted_amount', name: 'amount', className: 'px-4 py-3 text-right font-mono text-gray-700 dark:text-zinc-300' },
+                { data: 'movement_badge', name: 'movement_badge', className: 'px-4 py-3 whitespace-nowrap' },
+                { data: 'qty_in', name: 'quantity_purchased', className: 'px-4 py-3 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap' },
+                { data: 'qty_out', name: 'quantity_sold', className: 'px-4 py-3 text-right font-mono font-semibold text-orange-600 dark:text-orange-400 whitespace-nowrap' },
+                { data: 'stock_label', name: 'remaining_stock', className: 'px-4 py-3 text-right font-mono font-bold text-gray-800 dark:text-zinc-100 whitespace-nowrap' },
+                { data: 'formatted_amount', name: 'amount', className: 'px-4 py-3 text-right font-mono text-gray-700 dark:text-zinc-300 whitespace-nowrap' },
                 { data: 'staff_name', name: 'staff_name', className: 'px-4 py-3 text-xs text-gray-600 dark:text-zinc-300' },
                 { data: 'notes_text', name: 'notes', className: 'px-4 py-3 text-xs text-gray-500 dark:text-zinc-400' }
             ],

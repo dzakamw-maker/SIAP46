@@ -121,29 +121,29 @@
         <table id="financeBreakdownTable" class="w-full text-sm text-left">
             <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                 <tr>
-                    <th class="px-4 py-3 rounded-l-lg">Layanan</th>
-                    <th class="px-4 py-3">Kode</th>
-                    <th class="px-4 py-3 text-right">Jml Trx</th>
-                    <th class="px-4 py-3 text-right">Porsi</th>
-                    <th class="px-4 py-3 text-right">Total Nominal</th>
-                    <th class="px-4 py-3 text-right">Tarif Admin</th>
-                    <th class="px-4 py-3 text-right">Fee Agen</th>
-                    <th class="px-4 py-3 text-right">Total Pembayaran</th>
-                    <th class="px-4 py-3 text-right rounded-r-lg">Estimasi Laba</th>
+                    <th class="px-4 py-3 whitespace-nowrap rounded-l-lg">Layanan</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Kode</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Jml Trx</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Porsi</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Total Nominal</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Tarif Admin</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Fee Agen</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap">Total Pembayaran</th>
+                    <th class="px-4 py-3 text-right whitespace-nowrap rounded-r-lg">Estimasi Laba</th>
                 </tr>
             </thead>
             <tbody></tbody>
             @if($breakdown->isNotEmpty())
                 <tfoot class="bg-gray-50 dark:bg-zinc-800/70 font-bold text-gray-800 dark:text-zinc-100">
                     <tr>
-                        <td colspan="2" class="px-4 py-3 rounded-l-lg">TOTAL KESELURUHAN</td>
-                        <td class="px-4 py-3 text-right">{{ number_format($breakdownTotals['transactions_count'], 0, ',', '.') }}</td>
-                        <td class="px-4 py-3 text-right">100.0%</td>
-                        <td class="px-4 py-3 text-right font-mono">Rp {{ number_format($breakdownTotals['total_amount'], 0, ',', '.') }}</td>
-                        <td class="px-4 py-3 text-right font-mono">Rp {{ number_format($breakdownTotals['total_admin_fee'], 0, ',', '.') }}</td>
-                        <td class="px-4 py-3 text-right font-mono text-teal-700 dark:text-teal-300">Rp {{ number_format($breakdownTotals['total_agent_fee'], 0, ',', '.') }}</td>
-                        <td class="px-4 py-3 text-right font-mono">Rp {{ number_format($breakdownTotals['total_payment'], 0, ',', '.') }}</td>
-                        <td class="px-4 py-3 text-right font-mono text-emerald-600 dark:text-emerald-400 rounded-r-lg">Rp {{ number_format($breakdownTotals['profit'], 0, ',', '.') }}</td>
+                        <td colspan="2" class="px-4 py-3 whitespace-nowrap rounded-l-lg">TOTAL KESELURUHAN</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">{{ number_format($breakdownTotals['transactions_count'], 0, ',', '.') }}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">100.0%</td>
+                        <td class="px-4 py-3 text-right font-mono whitespace-nowrap">Rp {{ number_format($breakdownTotals['total_amount'], 0, ',', '.') }}</td>
+                        <td class="px-4 py-3 text-right font-mono whitespace-nowrap">Rp {{ number_format($breakdownTotals['total_admin_fee'], 0, ',', '.') }}</td>
+                        <td class="px-4 py-3 text-right font-mono whitespace-nowrap text-teal-700 dark:text-teal-300">Rp {{ number_format($breakdownTotals['total_agent_fee'], 0, ',', '.') }}</td>
+                        <td class="px-4 py-3 text-right font-mono whitespace-nowrap">Rp {{ number_format($breakdownTotals['total_payment'], 0, ',', '.') }}</td>
+                        <td class="px-4 py-3 text-right font-mono whitespace-nowrap text-emerald-600 dark:text-emerald-400 rounded-r-lg">Rp {{ number_format($breakdownTotals['profit'], 0, ',', '.') }}</td>
                     </tr>
                 </tfoot>
             @endif
@@ -239,12 +239,12 @@
             <table id="financeMutationsTable" class="w-full text-sm text-left">
                 <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
                     <tr>
-                        <th class="px-4 py-3 rounded-l-lg">Tanggal</th>
-                        <th class="px-4 py-3">Jenis Mutasi</th>
-                        <th class="px-4 py-3 text-right">Dampak BNI</th>
-                        <th class="px-4 py-3 text-right">Dampak Kas</th>
-                        <th class="px-4 py-3">Petugas</th>
-                        <th class="px-4 py-3 rounded-r-lg text-right">Aksi</th>
+                        <th class="px-4 py-3 whitespace-nowrap rounded-l-lg">Tanggal</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Jenis Mutasi</th>
+                        <th class="px-4 py-3 text-right whitespace-nowrap">Dampak BNI</th>
+                        <th class="px-4 py-3 text-right whitespace-nowrap">Dampak Kas</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Petugas</th>
+                        <th class="px-4 py-3 text-center whitespace-nowrap rounded-r-lg">Aksi</th>
                     </tr>
                 </thead>
                 <tbody></tbody>
@@ -275,13 +275,13 @@
             columns: [
                 { data: 'name', name: 'name', className: 'px-4 py-3 font-medium text-gray-800 dark:text-zinc-100' },
                 { data: 'code', name: 'code', className: 'px-4 py-3 font-mono text-xs text-gray-500 dark:text-zinc-400' },
-                { data: 'formatted_count', name: 'transactions_count', className: 'px-4 py-3 text-right font-semibold text-gray-800 dark:text-zinc-100' },
-                { data: 'formatted_share', name: 'share_pct', className: 'px-4 py-3 text-right text-gray-500 dark:text-zinc-400' },
-                { data: 'formatted_amount', name: 'total_amount', className: 'px-4 py-3 text-right font-mono text-gray-800 dark:text-zinc-100' },
-                { data: 'formatted_admin_fee', name: 'total_admin_fee', className: 'px-4 py-3 text-right font-mono text-gray-700 dark:text-zinc-300' },
-                { data: 'formatted_agent_fee', name: 'total_agent_fee', className: 'px-4 py-3 text-right font-mono text-teal-700 dark:text-teal-300' },
-                { data: 'formatted_payment', name: 'total_payment', className: 'px-4 py-3 text-right font-mono text-gray-800 dark:text-zinc-100' },
-                { data: 'formatted_profit', name: 'profit', className: 'px-4 py-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400' }
+                { data: 'formatted_count', name: 'transactions_count', className: 'px-4 py-3 text-right font-semibold text-gray-800 dark:text-zinc-100 whitespace-nowrap' },
+                { data: 'formatted_share', name: 'share_pct', className: 'px-4 py-3 text-right text-gray-500 dark:text-zinc-400 whitespace-nowrap' },
+                { data: 'formatted_amount', name: 'total_amount', className: 'px-4 py-3 text-right font-mono text-gray-800 dark:text-zinc-100 whitespace-nowrap' },
+                { data: 'formatted_admin_fee', name: 'total_admin_fee', className: 'px-4 py-3 text-right font-mono text-gray-700 dark:text-zinc-300 whitespace-nowrap' },
+                { data: 'formatted_agent_fee', name: 'total_agent_fee', className: 'px-4 py-3 text-right font-mono text-teal-700 dark:text-teal-300 whitespace-nowrap' },
+                { data: 'formatted_payment', name: 'total_payment', className: 'px-4 py-3 text-right font-mono text-gray-800 dark:text-zinc-100 whitespace-nowrap' },
+                { data: 'formatted_profit', name: 'profit', className: 'px-4 py-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap' }
             ],
             createdRow: function (row) {
                 $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
@@ -306,10 +306,10 @@
             columns: [
                 { data: 'formatted_date', name: 'mutation_date', className: 'px-4 py-3 whitespace-nowrap text-gray-700 dark:text-zinc-300' },
                 { data: 'type_info', name: 'type', className: 'px-4 py-3' },
-                { data: 'bni_delta_label', name: 'bni_delta', className: 'px-4 py-3 text-right font-mono font-medium' },
-                { data: 'cash_delta_label', name: 'cash_delta', className: 'px-4 py-3 text-right font-mono font-medium' },
+                { data: 'bni_delta_label', name: 'bni_delta', className: 'px-4 py-3 text-right font-mono font-medium whitespace-nowrap' },
+                { data: 'cash_delta_label', name: 'cash_delta', className: 'px-4 py-3 text-right font-mono font-medium whitespace-nowrap' },
                 { data: 'staff_name', name: 'staff_name', className: 'px-4 py-3 text-xs text-gray-600 dark:text-zinc-300' },
-                { data: 'action', name: 'action', className: 'px-4 py-3 text-right' }
+                { data: 'action', name: 'action', className: 'px-4 py-3 text-center whitespace-nowrap' }
             ],
             createdRow: function (row) {
                 $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
