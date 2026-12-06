@@ -117,7 +117,7 @@
 
 @if($hasActiveFilter)
 <div class="mb-3 text-xs text-gray-500 dark:text-zinc-400 flex flex-wrap items-center justify-between gap-2">
-    <span>Menampilkan <strong>{{ $attendances->total() }}</strong> catatan presensi sesuai filter aktif.</span>
+    <span>Menampilkan <strong>{{ $totalAttendances }}</strong> catatan presensi sesuai filter aktif.</span>
     <a href="{{ route('admin.attendance') }}" class="text-teal-600 dark:text-teal-400 hover:underline font-medium">Tampilkan Semua</a>
 </div>
 @endif

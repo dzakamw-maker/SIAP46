@@ -76,12 +76,12 @@ class CustomerController extends Controller
                 ->toJson();
         }
 
-        $customers = $baseQuery->paginate(20)->withQueryString();
+        $totalCustomers = $baseQuery->count();
 
         $transactionTypes = TransactionType::orderBy('name')->get(['id', 'name', 'code']);
 
         return view('admin.customers', compact(
-            'customers',
+            'totalCustomers',
             'transactionTypes',
             'search',
             'selectedTypeId',

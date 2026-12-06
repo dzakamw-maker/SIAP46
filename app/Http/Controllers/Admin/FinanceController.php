@@ -76,12 +76,7 @@ class FinanceController extends Controller
         $summary = $financeReport->summarizePeriod($dateRange['start_date'], $dateRange['end_date']);
         $breakdown = $financeReport->serviceBreakdown($dateRange['start_date'], $dateRange['end_date']);
 
-        $mutationsBaseQuery = $this->buildMutationsQuery($dateRange);
-        $mutations = (clone $mutationsBaseQuery)
-            ->paginate(5, ['*'], 'mutations_page')
-            ->withQueryString();
-
-        $allPeriodMutations = (clone $mutationsBaseQuery)->get();
+        $allPeriodMutations = $this->buildMutationsQuery($dateRange)->get();
         $mutationSummary = [
             'count' => $allPeriodMutations->count(),
             'total_topup_bni' => round((float) $allPeriodMutations->where('type', BalanceMutation::TYPE_TOPUP_BNI)->sum('amount'), 2),
@@ -108,7 +103,6 @@ class FinanceController extends Controller
             'summary' => $summary,
             'breakdown' => $breakdown,
             'breakdownTotals' => $breakdownTotals,
-            'mutations' => $mutations,
             'mutationSummary' => $mutationSummary,
             'mutationTypes' => BalanceMutation::TYPES,
             'todayDate' => today()->toDateString(),

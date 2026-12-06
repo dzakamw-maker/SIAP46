@@ -158,7 +158,7 @@
 @if($hasActiveFilter)
 <div class="mb-3 text-xs text-gray-500 dark:text-zinc-400 flex flex-wrap items-center justify-between gap-2">
     <span>
-        Menampilkan <strong>{{ $users->total() }}</strong> user
+        Menampilkan <strong>{{ $totalUsers }}</strong> user
         @if(!empty($search)) dengan kata kunci "<strong class="text-gray-800 dark:text-zinc-100">{{ $search }}</strong>"@endif
         @if(!empty($selectedRole)) [Role: <strong class="text-gray-800 dark:text-zinc-100">{{ $selectedRole }}</strong>]@endif
         @if($selectedStatus !== null && $selectedStatus !== '') [Status: <strong class="text-gray-800 dark:text-zinc-100">{{ $selectedStatus === '1' ? 'Aktif' : 'Nonaktif' }}</strong>]@endif

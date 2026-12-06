@@ -64,15 +64,13 @@ class TransactionController extends Controller
                 ->toJson();
         }
 
-        $transactions = Transaction::filterReport($filters, $dateRange)
-            ->paginate(15)
-            ->withQueryString();
+        $totalTransactions = Transaction::filterReport($filters, $dateRange)->count();
 
         $transactionTypes = TransactionType::orderBy('name')->get(['id', 'name']);
         $cashiers = User::orderBy('full_name')->get(['id', 'full_name', 'class_group']);
 
         return view('admin.transactions', [
-            'transactions' => $transactions,
+            'totalTransactions' => $totalTransactions,
             'transactionTypes' => $transactionTypes,
             'cashiers' => $cashiers,
             'startDate' => $dateRange['start_date'],
@@ -219,7 +217,6 @@ class TransactionController extends Controller
 
         DB::transaction(function () use ($transaction, $txDate, $bniTrail): void {
             $recap = DailyRecap::whereDate('recap_date', $txDate)->first();
-
             $startingBalance = $bniTrail->resolveStartingBalanceForDate($txDate, $recap);
 
             $isMaterai = $transaction->transactionType?->isMaterai() ?? false;

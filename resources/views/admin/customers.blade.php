@@ -78,7 +78,7 @@
     </form>
 
     <div class="text-xs text-gray-500 dark:text-zinc-400">
-        Total tersimpan: <strong class="text-gray-800 dark:text-zinc-100">{{ $customers->total() }}</strong> nasabah
+        Total tersimpan: <strong class="text-gray-800 dark:text-zinc-100">{{ $totalCustomers }}</strong> nasabah
     </div>
 </div>
 

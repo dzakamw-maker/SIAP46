@@ -54,15 +54,13 @@ class AttendanceController extends Controller
                 ->toJson();
         }
 
-        $attendances = $this->buildAttendanceQuery($filters, $dateRange)
-            ->paginate(15)
-            ->withQueryString();
+        $totalAttendances = $this->buildAttendanceQuery($filters, $dateRange)->count();
 
         $cashiers = User::orderBy('full_name')->get(['id', 'full_name', 'class_group']);
         $maxCashiersCount = max(1, Setting::getInt(Setting::MAX_DAILY_CASHIERS, 3));
 
         return view('admin.attendance', [
-            'attendances' => $attendances,
+            'totalAttendances' => $totalAttendances,
             'cashiers' => $cashiers,
             'maxCashiersCount' => $maxCashiersCount,
             'startDate' => $dateRange['start_date'],

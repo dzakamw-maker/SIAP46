@@ -80,7 +80,7 @@
                 <p class="text-sm text-gray-500 dark:text-zinc-400">Hanya Admin yang dapat mengubah tarif biaya admin. Layanan nonaktif otomatis disembunyikan di POS kasir dan beranda.</p>
             </div>
             <span class="text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30 shrink-0">
-                {{ $services->count() }} Layanan Terdaftar
+                {{ $totalServices }} Layanan Terdaftar
             </span>
         </div>
 

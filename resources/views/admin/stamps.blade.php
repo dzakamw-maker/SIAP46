@@ -148,7 +148,7 @@
 <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
     <div class="px-6 py-4 border-b border-gray-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
         <h3 class="font-semibold text-gray-800 dark:text-zinc-100">Log Mutasi &amp; Audit Stok Materai</h3>
-        <span class="text-xs text-gray-500 dark:text-zinc-400">Menampilkan {{ $records->total() }} catatan</span>
+        <span class="text-xs text-gray-500 dark:text-zinc-400">Menampilkan {{ $totalRecords }} catatan</span>
     </div>
 
     <div class="p-6 overflow-x-auto">

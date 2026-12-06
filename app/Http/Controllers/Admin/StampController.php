@@ -48,8 +48,8 @@ class StampController extends Controller
                 ->toJson();
         }
 
-        $records = (clone $baseQuery)->paginate(20)->withQueryString();
-        $summaryRecords = (clone $baseQuery)->get();
+        $summaryRecords = $baseQuery->get();
+        $totalRecords = $summaryRecords->count();
 
         $currentStock = (int) (StampDutyRecord::latest('id')->value('remaining_stock') ?? 0);
         $stampCostPrice = Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
@@ -62,7 +62,7 @@ class StampController extends Controller
         $estimatedProfit = round($totalSaleRevenue - ($totalSold * $stampCostPrice), 2);
 
         return view('admin.stamps', [
-            'records' => $records,
+            'totalRecords' => $totalRecords,
             'currentStock' => $currentStock,
             'stampCostPrice' => $stampCostPrice,
             'stampSellingPrice' => $stampSellingPrice,

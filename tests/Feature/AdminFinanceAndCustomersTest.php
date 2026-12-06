@@ -450,9 +450,7 @@ class AdminFinanceAndCustomersTest extends TestCase
         ]));
 
         $pageOne->assertStatus(200)
-            ->assertViewHas('mutations', fn ($mutations) => $mutations->count() === 5
-                && $mutations->total() === 7
-                && $mutations->lastPage() === 2)
+            ->assertViewHas('mutationSummary', fn (array $summary) => $summary['count'] === 7)
             ->assertSee('Riwayat Mutasi Modal (7 Catatan)');
 
         $ajaxPageOne = $this->actingAs($admin)->getJson(route('admin.finance', [

@@ -70,14 +70,12 @@ class ServiceController extends Controller
                 ->toJson();
         }
 
-        $services = TransactionType::orderByDesc('is_active')
-            ->orderBy('name')
-            ->get();
+        $totalServices = TransactionType::count();
 
         $defaultAdminFee = TransactionType::DEFAULT_ADMIN_FEE;
         $defaultAgentFee = TransactionType::DEFAULT_AGENT_FEE;
 
-        return view('admin.services', compact('services', 'stampSellingPrice', 'defaultAdminFee', 'defaultAgentFee'));
+        return view('admin.services', compact('totalServices', 'stampSellingPrice', 'defaultAdminFee', 'defaultAgentFee'));
     }
 
     public function storeService(Request $request): RedirectResponse

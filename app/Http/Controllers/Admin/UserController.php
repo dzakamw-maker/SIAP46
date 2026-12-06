@@ -99,7 +99,7 @@ class UserController extends Controller
                 ->toJson();
         }
 
-        $users = $baseQuery->paginate(20)->withQueryString();
+        $totalUsers = $baseQuery->count();
 
         $cashierQuery = User::whereRelation('role', 'name', 'Kasir')
             ->where('id', '!=', auth()->id() ?? 0);
@@ -108,7 +108,7 @@ class UserController extends Controller
         $inactiveCashierCount = $cashierCount - $activeCashierCount;
 
         return view('admin.users', compact(
-            'users',
+            'totalUsers',
             'search',
             'selectedRole',
             'selectedStatus',

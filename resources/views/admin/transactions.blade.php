@@ -128,7 +128,7 @@
 
 @if($hasActiveFilter)
 <div class="mb-3 text-xs text-gray-500 dark:text-zinc-400 flex flex-wrap items-center justify-between gap-2">
-    <span>Menampilkan <strong>{{ $transactions->total() }}</strong> transaksi sesuai filter aktif.</span>
+    <span>Menampilkan <strong>{{ $totalTransactions }}</strong> transaksi sesuai filter aktif.</span>
     <a href="{{ route('admin.transactions') }}" class="text-teal-600 dark:text-teal-400 hover:underline font-medium">Tampilkan Semua</a>
 </div>
 @endif

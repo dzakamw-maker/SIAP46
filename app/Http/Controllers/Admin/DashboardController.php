@@ -16,10 +16,8 @@ use Yajra\DataTables\Facades\DataTables;
 
 class DashboardController extends Controller
 {
-    public function dashboard(?Request $request = null, ?FinanceReportService $financeReport = null): View|JsonResponse
+    public function dashboard(Request $request, FinanceReportService $financeReport): View|JsonResponse
     {
-        $request ??= request();
-
         if ($request->ajax()) {
             $query = Transaction::with(['customer', 'transactionType'])
                 ->latest('id')
@@ -47,7 +45,6 @@ class DashboardController extends Controller
                 ->toJson();
         }
 
-        $financeReport ??= app(FinanceReportService::class);
         $today = today();
         $todayStr = $today->toDateString();
 
@@ -78,11 +75,6 @@ class DashboardController extends Controller
             ->distinct('user_id')
             ->count('user_id');
 
-        $recentTransactions = Transaction::with(['customer', 'transactionType'])
-            ->latest('id')
-            ->limit(5)
-            ->get();
-
         $todayAttendances = StaffAttendance::with('user')
             ->whereDate('attendance_date', $today)
             ->latest('id')
@@ -105,7 +97,6 @@ class DashboardController extends Controller
             'maxCashiersCount',
             'totalCashiersCount',
             'presentCashiersCount',
-            'recentTransactions',
             'todayAttendances',
             'trendDays',
             'topServices'

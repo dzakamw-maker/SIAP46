@@ -11,7 +11,6 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -384,11 +383,10 @@ class UserManagementTest extends TestCase
             ]);
         }
 
-        $response = $this->actingAs($admin)->get(route('admin.users'));
+        $response = $this->actingAs($admin)->getJson(route('admin.users'), ['X-Requested-With' => 'XMLHttpRequest']);
 
         $response->assertStatus(200);
-        $usersInView = $response->viewData('users');
-        $this->assertEquals($admin->id, $usersInView->first()->id);
+        $this->assertEquals($admin->id, $response->json('data.0.id'));
     }
 
     public function test_admin_can_search_users_by_name_or_username(): void
@@ -584,11 +582,15 @@ class UserManagementTest extends TestCase
 
         $response = $this->actingAs($admin)->get(route('admin.users'));
         $response->assertStatus(200);
+        $response->assertViewHas('totalUsers', 26);
 
-        $users = $response->viewData('users');
-        $this->assertInstanceOf(LengthAwarePaginator::class, $users);
-        $this->assertEquals(20, $users->perPage());
-        $this->assertEquals(26, $users->total());
+        $ajaxResponse = $this->actingAs($admin)->getJson(route('admin.users', [
+            'start' => 0,
+            'length' => 20,
+        ]), ['X-Requested-With' => 'XMLHttpRequest']);
+        $ajaxResponse->assertStatus(200)
+            ->assertJsonPath('recordsTotal', 26)
+            ->assertJsonCount(20, 'data');
     }
 
     public function test_admin_can_deactivate_all_cashiers_preserving_their_records(): void

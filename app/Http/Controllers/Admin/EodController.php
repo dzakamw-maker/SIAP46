@@ -152,24 +152,13 @@ class EodController extends Controller
                 ->toJson();
         }
 
-        $recaps = $this->buildEodQuery($verificationStatus, $dateRange)
-            ->paginate(15)
-            ->withQueryString();
-
-        $eodAudits = [];
-        $pendingEodSummaries = [];
-        foreach ($recaps as $recap) {
-            $eodAudits[$recap->id] = $recap->resolveExpectedAndDiscrepancy();
-            $pendingEodSummaries[$recap->id] = $recap->getPendingEodSummary();
-        }
+        $totalRecaps = $this->buildEodQuery($verificationStatus, $dateRange)->count();
 
         $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
         $stampCostPrice = Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
 
         return view('admin.eod', [
-            'recaps' => $recaps,
-            'eodAudits' => $eodAudits,
-            'pendingEodSummaries' => $pendingEodSummaries,
+            'totalRecaps' => $totalRecaps,
             'stampSellingPrice' => $stampSellingPrice,
             'stampCostPrice' => $stampCostPrice,
             'startDate' => $dateRange['start_date'],

@@ -88,7 +88,7 @@
                     Reset
                 </a>
                 <span class="text-xs text-gray-500 dark:text-zinc-400 ml-auto">
-                    Menampilkan <strong>{{ $recaps->total() }}</strong> laporan EOD sesuai filter.
+                    Menampilkan <strong>{{ $totalRecaps }}</strong> laporan EOD sesuai filter.
                 </span>
             @endif
         </form>
