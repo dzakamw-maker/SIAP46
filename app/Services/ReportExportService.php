@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\StaffAttendance;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -16,6 +17,23 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportExportService
 {
+    /**
+     * Menyusun metadata seragam untuk header file ekspor Excel dan PDF.
+     *
+     * @param  array<int, string>  $filterNotes
+     * @return array<string, string>
+     */
+    public function buildMetadata(string $periodLabel, array $filterNotes, string $countLabel): array
+    {
+        return [
+            'Periode' => $periodLabel,
+            'Filter Aktif' => empty($filterNotes) ? 'Semua Data' : implode(' | ', $filterNotes),
+            'Jumlah Data' => $countLabel,
+            'Dicetak Oleh' => auth()->user()?->full_name ?? 'Administrator',
+            'Waktu Cetak' => now()->format('d/m/Y H:i').' '.StaffAttendance::timezoneLabel(),
+        ];
+    }
+
     /**
      * Menghasilkan dan mengunduh file Excel (.xlsx) terformat dari data tabular.
      *
