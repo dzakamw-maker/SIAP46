@@ -80,12 +80,12 @@ class ExampleTest extends TestCase
         $guestHome->assertStatus(200);
         $guestHome->assertSee('data-theme-toggle', false);
         $guestHome->assertSee('window.toggleTheme', false);
-        $guestHome->assertSee('dark:bg-slate-950', false);
+        $guestHome->assertSee('dark:bg-[#14110F]', false);
 
         $login = $this->get('/login');
         $login->assertStatus(200);
         $login->assertSee('data-theme-toggle', false);
-        $login->assertSee('dark:bg-zinc-900', false);
+        $login->assertSee('dark:bg-[#1E1916]', false);
 
         $adminRole = Role::create(['name' => 'Admin']);
         $admin = User::create([
