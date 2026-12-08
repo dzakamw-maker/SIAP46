@@ -44,7 +44,7 @@ class ServiceController extends Controller
                         return '<span class="inline-flex items-center text-xs font-medium bg-green-100 dark:bg-emerald-500/15 text-green-800 dark:text-emerald-300 px-2.5 py-0.5 rounded-full">Aktif</span>';
                     }
 
-                    return '<span class="inline-flex items-center text-xs font-medium bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400 px-2.5 py-0.5 rounded-full">Nonaktif</span>';
+                    return '<span class="inline-flex items-center text-xs font-medium bg-ws-muted dark:bg-ws-dark-muted text-stone-600 dark:text-stone-400 px-2.5 py-0.5 rounded-full">Nonaktif</span>';
                 })
                 ->addColumn('action', static function (TransactionType $service): string {
                     $isMaterai = $service->isMaterai();

@@ -38,16 +38,16 @@
 <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
     <form id="financeFilterForm" method="GET" action="{{ route('admin.finance') }}" class="flex flex-wrap items-end gap-2">
         <div>
-            <label for="financeStartDate" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Dari Tanggal</label>
+            <label for="financeStartDate" class="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">Dari Tanggal</label>
             <input type="date" id="financeStartDate" name="start_date" value="{{ $startDate ?? '' }}"
-                class="py-2 px-3 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-sm">
+                class="py-2 px-3 text-sm bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal shadow-sm">
         </div>
         <div>
-            <label for="financeEndDate" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Sampai Tanggal</label>
+            <label for="financeEndDate" class="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">Sampai Tanggal</label>
             <input type="date" id="financeEndDate" name="end_date" value="{{ $endDate ?? '' }}"
-                class="py-2 px-3 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-sm">
+                class="py-2 px-3 text-sm bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal shadow-sm">
         </div>
-        <button type="submit" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium shadow-sm transition-colors cursor-pointer">
+        <button type="submit" class="px-4 py-2 bg-bni-teal hover:bg-bni-teal-dark text-white rounded-lg text-sm font-medium shadow-sm transition-colors cursor-pointer">
             Filter Periode
         </button>
         @if($hasActiveFilter)
@@ -66,51 +66,51 @@
 
 <!-- KPI Ringkasan Keuangan -->
 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-6">
-    <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-5 border border-gray-100 dark:border-zinc-800">
-        <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Total Laba Bersih ({{ $periodLabel }})</p>
-        <h3 class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+    <div class="bg-ws-card dark:bg-ws-dark-card rounded-xl shadow-sm p-5 border border-ws-border dark:border-ws-dark-border">
+        <p class="text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Total Laba Bersih ({{ $periodLabel }})</p>
+        <h3 class="font-display text-3xl font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400">
             Rp {{ number_format($summary['net_profit'], 0, ',', '.') }}
         </h3>
-        <p class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1">Fee Agen + Margin Penjualan Materai</p>
+        <p class="text-[11px] text-stone-400 dark:text-stone-500 mt-1">Fee Agen + Margin Penjualan Materai</p>
     </div>
 
-    <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-5 border border-gray-100 dark:border-zinc-800">
-        <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Fee Agen (Pendapatan Jasa)</p>
-        <h3 class="text-2xl font-bold text-teal-600 dark:text-teal-400 font-mono">
+    <div class="bg-ws-card dark:bg-ws-dark-card rounded-xl shadow-sm p-5 border border-ws-border dark:border-ws-dark-border">
+        <p class="text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Fee Agen (Pendapatan Jasa)</p>
+        <h3 class="font-display text-3xl font-extrabold tracking-tight text-[#005e6a] dark:text-teal-400">
             Rp {{ number_format($summary['total_agent_fee'], 0, ',', '.') }}
         </h3>
-        <p class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1">
+        <p class="text-[11px] text-stone-400 dark:text-stone-500 mt-1">
             Tarif Admin: Rp {{ number_format($summary['total_admin_fee'], 0, ',', '.') }} • {{ number_format($summary['total_transactions'], 0, ',', '.') }} trx
         </p>
     </div>
 
-    <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-5 border border-gray-100 dark:border-zinc-800">
-        <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Margin Penjualan Materai</p>
-        <h3 class="text-2xl font-bold text-orange-600 dark:text-orange-400 font-mono">
+    <div class="bg-ws-card dark:bg-ws-dark-card rounded-xl shadow-sm p-5 border border-ws-border dark:border-ws-dark-border">
+        <p class="text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Margin Penjualan Materai</p>
+        <h3 class="font-display text-3xl font-extrabold tracking-tight text-[#FF5400] dark:text-orange-400">
             Rp {{ number_format($summary['materai_profit'], 0, ',', '.') }}
         </h3>
-        <p class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1">
+        <p class="text-[11px] text-stone-400 dark:text-stone-500 mt-1">
             Terjual {{ $summary['materai_qty_sold'] }} pcs (Omzet Rp {{ number_format($summary['materai_revenue'], 0, ',', '.') }})
         </p>
     </div>
 
-    <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm p-5 border border-gray-100 dark:border-zinc-800">
-        <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Belanja Restock Materai</p>
-        <h3 class="text-2xl font-bold text-gray-800 dark:text-zinc-100 font-mono">
+    <div class="bg-ws-card dark:bg-ws-dark-card rounded-xl shadow-sm p-5 border border-ws-border dark:border-ws-dark-border">
+        <p class="text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Belanja Restock Materai</p>
+        <h3 class="font-display text-3xl font-extrabold tracking-tight text-[#111111] dark:text-[#F8EEE8]">
             Rp {{ number_format($summary['restock_cost'], 0, ',', '.') }}
         </h3>
-        <p class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1">
+        <p class="text-[11px] text-stone-400 dark:text-stone-500 mt-1">
             {{ $summary['restock_qty'] }} pcs restock • HPP terjual Rp {{ number_format($summary['materai_cogs'], 0, ',', '.') }}
         </p>
     </div>
 </div>
 
 <!-- Rekap Pendapatan per Layanan -->
-<div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden mb-6">
-    <div class="px-6 py-4 border-b border-gray-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+<div class="bg-ws-card dark:bg-ws-dark-card rounded-xl shadow-sm border border-ws-border dark:border-ws-dark-border overflow-hidden mb-6">
+    <div class="px-6 py-4 border-b border-ws-border dark:border-ws-dark-border flex flex-wrap items-center justify-between gap-2">
         <div>
-            <h3 class="font-semibold text-gray-800 dark:text-zinc-100">Rekap Pendapatan per Jenis Layanan</h3>
-            <p class="text-xs text-gray-500 dark:text-zinc-400">Periode: {{ $periodLabel }}</p>
+            <h3 class="font-semibold text-[#111111] dark:text-[#F8EEE8]">Rekap Pendapatan per Jenis Layanan</h3>
+            <p class="text-xs text-stone-500 dark:text-stone-400">Periode: {{ $periodLabel }}</p>
         </div>
         <span class="text-xs px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 font-medium">
             {{ $breakdown->count() }} Jenis Layanan
@@ -119,7 +119,7 @@
 
     <div class="p-6 overflow-x-auto">
         <table id="financeBreakdownTable" class="w-full text-sm text-left">
-            <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
+            <thead class="text-xs text-stone-500 dark:text-stone-400 uppercase bg-ws-muted dark:bg-ws-dark-muted">
                 <tr>
                     <th class="px-4 py-3 whitespace-nowrap rounded-l-lg">Layanan</th>
                     <th class="px-4 py-3 whitespace-nowrap">Kode</th>
@@ -134,7 +134,7 @@
             </thead>
             <tbody></tbody>
             @if($breakdown->isNotEmpty())
-                <tfoot class="bg-gray-50 dark:bg-zinc-800/70 font-bold text-gray-800 dark:text-zinc-100">
+                <tfoot class="bg-ws-muted dark:bg-ws-dark-muted font-bold text-[#111111] dark:text-[#F8EEE8]">
                     <tr>
                         <td colspan="2" class="px-4 py-3 whitespace-nowrap rounded-l-lg">TOTAL KESELURUHAN</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">{{ number_format($breakdownTotals['transactions_count'], 0, ',', '.') }}</td>
@@ -154,26 +154,26 @@
 <!-- Mutasi Modal Tengah Hari -->
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <!-- Form Tambah Mutasi Modal -->
-    <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 p-6">
-        <h3 class="font-semibold text-gray-800 dark:text-zinc-100 mb-1">Catat Mutasi Modal</h3>
-        <p class="text-xs text-gray-500 dark:text-zinc-400 mb-4">Catat top-up rekening BNI atau perpindahan kas laci oleh Admin.</p>
+    <div class="bg-ws-card dark:bg-ws-dark-card rounded-xl shadow-sm border border-ws-border dark:border-ws-dark-border p-6">
+        <h3 class="font-semibold text-[#111111] dark:text-[#F8EEE8] mb-1">Catat Mutasi Modal</h3>
+        <p class="text-xs text-stone-500 dark:text-stone-400 mb-4">Catat top-up rekening BNI atau perpindahan kas laci oleh Admin.</p>
 
         <form id="adminMutationForm" method="POST" action="{{ route('admin.mutations.store') }}" class="space-y-4">
             @csrf
             <div>
-                <label for="mutation_date" class="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">Tanggal Mutasi</label>
+                <label for="mutation_date" class="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Tanggal Mutasi</label>
                 <input type="date" id="mutation_date" name="mutation_date" value="{{ old('mutation_date', today()->toDateString()) }}" required
-                    class="w-full py-2 px-3 text-sm bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    class="w-full py-2 px-3 text-sm bg-ws-muted/50 dark:bg-ws-dark-canvas border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal">
             </div>
 
             <div>
                 <div class="flex items-center gap-1.5 mb-1">
-                    <label for="admin_mutation_type" class="block text-xs font-semibold text-gray-700 dark:text-zinc-300">Jenis Mutasi</label>
+                    <label for="admin_mutation_type" class="block text-xs font-semibold text-stone-700 dark:text-stone-300">Jenis Mutasi</label>
                     <x-mutation-type-info :types="$mutationTypes" select-id="admin_mutation_type" accent="teal" />
                     <div id="adminMutationImpactBadges" class="ml-auto flex items-center gap-1"></div>
                 </div>
                 <select id="admin_mutation_type" name="type" required
-                    class="w-full py-2 px-3 text-sm bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    class="w-full py-2 px-3 text-sm bg-ws-muted/50 dark:bg-ws-dark-canvas border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal">
                     @foreach($mutationTypes as $key => $meta)
                         <option value="{{ $key }}" data-bni-sign="{{ $meta['bni_sign'] }}" data-cash-sign="{{ $meta['cash_sign'] }}" data-requires-notes="{{ \App\Models\BalanceMutation::requiresNotes($key) ? '1' : '0' }}" {{ old('type') === $key ? 'selected' : '' }}>{{ $meta['label'] }} ({{ \App\Models\BalanceMutation::impactTag($key) }})</option>
                     @endforeach
@@ -181,22 +181,22 @@
             </div>
 
             <div>
-                <label for="admin_mutation_amount" class="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">Nominal (Rp)</label>
+                <label for="admin_mutation_amount" class="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Nominal (Rp)</label>
                 <input type="text" inputmode="numeric" data-thousand-format id="admin_mutation_amount" name="amount" value="{{ old('amount') }}" required placeholder="Contoh: 1.000.000"
-                    class="w-full py-2 px-3 text-sm bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 font-mono">
+                    class="w-full py-2 px-3 text-sm bg-ws-muted/50 dark:bg-ws-dark-canvas border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal font-mono">
             </div>
 
             <div>
-                <label for="admin_mutation_notes" class="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
-                    Catatan <span id="adminMutationNotesBadge" class="text-xs font-normal text-gray-500 dark:text-zinc-400">(Opsional)</span>
+                <label for="admin_mutation_notes" class="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                    Catatan <span id="adminMutationNotesBadge" class="text-xs font-normal text-stone-500 dark:text-stone-400">(Opsional)</span>
                 </label>
                 <input type="text" id="admin_mutation_notes" name="notes" maxlength="255" value="{{ old('notes') }}" placeholder="Misal: Setoran kas siang ke Agen BNI"
-                    class="w-full py-2 px-3 text-sm bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    class="w-full py-2 px-3 text-sm bg-ws-muted/50 dark:bg-ws-dark-canvas border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal">
             </div>
 
             <p id="adminMutationHint" class="text-xs font-medium text-amber-600 dark:text-amber-400 min-h-4"></p>
 
-            <button type="submit" id="submitAdminMutationBtn" disabled class="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-teal-600">
+            <button type="submit" id="submitAdminMutationBtn" disabled class="w-full py-2.5 px-4 bg-bni-teal hover:bg-bni-teal-dark text-white text-sm font-semibold rounded-lg shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-teal-600">
                 Simpan Mutasi Modal
             </button>
         </form>
@@ -224,11 +224,11 @@
     </script>
 
     <!-- Tabel Riwayat Mutasi Modal -->
-    <div class="lg:col-span-2 bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
-        <div class="px-6 py-4 border-b border-gray-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+    <div class="lg:col-span-2 bg-ws-card dark:bg-ws-dark-card rounded-xl shadow-sm border border-ws-border dark:border-ws-dark-border overflow-hidden">
+        <div class="px-6 py-4 border-b border-ws-border dark:border-ws-dark-border flex flex-wrap items-center justify-between gap-2">
             <div>
-                <h3 class="font-semibold text-gray-800 dark:text-zinc-100">Riwayat Mutasi Modal ({{ $mutationSummary['count'] }} Catatan)</h3>
-                <p class="text-xs text-gray-500 dark:text-zinc-400">
+                <h3 class="font-semibold text-[#111111] dark:text-[#F8EEE8]">Riwayat Mutasi Modal ({{ $mutationSummary['count'] }} Catatan)</h3>
+                <p class="text-xs text-stone-500 dark:text-stone-400">
                     Net BNI: <strong class="font-mono">{{ $mutationSummary['net_bni_delta'] >= 0 ? '+' : '' }}Rp {{ number_format($mutationSummary['net_bni_delta'], 0, ',', '.') }}</strong> •
                     Net Kas: <strong class="font-mono">{{ $mutationSummary['net_cash_delta'] >= 0 ? '+' : '' }}Rp {{ number_format($mutationSummary['net_cash_delta'], 0, ',', '.') }}</strong>
                 </p>
@@ -237,7 +237,7 @@
 
         <div class="p-6 overflow-x-auto">
             <table id="financeMutationsTable" class="w-full text-sm text-left">
-                <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
+                <thead class="text-xs text-stone-500 dark:text-stone-400 uppercase bg-ws-muted dark:bg-ws-dark-muted">
                     <tr>
                         <th class="px-4 py-3 whitespace-nowrap rounded-l-lg">Tanggal</th>
                         <th class="px-4 py-3 whitespace-nowrap">Jenis Mutasi</th>
@@ -273,18 +273,18 @@
                 }
             },
             columns: [
-                { data: 'name', name: 'name', className: 'px-4 py-3 font-medium text-gray-800 dark:text-zinc-100' },
-                { data: 'code', name: 'code', className: 'px-4 py-3 font-mono text-xs text-gray-500 dark:text-zinc-400' },
-                { data: 'formatted_count', name: 'transactions_count', className: 'px-4 py-3 text-right font-semibold text-gray-800 dark:text-zinc-100 whitespace-nowrap' },
-                { data: 'formatted_share', name: 'share_pct', className: 'px-4 py-3 text-right text-gray-500 dark:text-zinc-400 whitespace-nowrap' },
-                { data: 'formatted_amount', name: 'total_amount', className: 'px-4 py-3 text-right font-mono text-gray-800 dark:text-zinc-100 whitespace-nowrap' },
-                { data: 'formatted_admin_fee', name: 'total_admin_fee', className: 'px-4 py-3 text-right font-mono text-gray-700 dark:text-zinc-300 whitespace-nowrap' },
+                { data: 'name', name: 'name', className: 'px-4 py-3 font-medium text-[#111111] dark:text-[#F8EEE8]' },
+                { data: 'code', name: 'code', className: 'px-4 py-3 font-mono text-xs text-stone-500 dark:text-stone-400' },
+                { data: 'formatted_count', name: 'transactions_count', className: 'px-4 py-3 text-right font-semibold text-[#111111] dark:text-[#F8EEE8] whitespace-nowrap' },
+                { data: 'formatted_share', name: 'share_pct', className: 'px-4 py-3 text-right text-stone-500 dark:text-stone-400 whitespace-nowrap' },
+                { data: 'formatted_amount', name: 'total_amount', className: 'px-4 py-3 text-right font-mono text-[#111111] dark:text-[#F8EEE8] whitespace-nowrap' },
+                { data: 'formatted_admin_fee', name: 'total_admin_fee', className: 'px-4 py-3 text-right font-mono text-stone-700 dark:text-stone-300 whitespace-nowrap' },
                 { data: 'formatted_agent_fee', name: 'total_agent_fee', className: 'px-4 py-3 text-right font-mono text-teal-700 dark:text-teal-300 whitespace-nowrap' },
-                { data: 'formatted_payment', name: 'total_payment', className: 'px-4 py-3 text-right font-mono text-gray-800 dark:text-zinc-100 whitespace-nowrap' },
+                { data: 'formatted_payment', name: 'total_payment', className: 'px-4 py-3 text-right font-mono text-[#111111] dark:text-[#F8EEE8] whitespace-nowrap' },
                 { data: 'formatted_profit', name: 'profit', className: 'px-4 py-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap' }
             ],
             createdRow: function (row) {
-                $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
+                $(row).addClass('border-b dark:border-ws-dark-border hover:bg-ws-muted/60 dark:hover:bg-ws-dark-muted/60 transition-colors');
             }
         });
 
@@ -304,15 +304,15 @@
                 }
             },
             columns: [
-                { data: 'formatted_date', name: 'mutation_date', className: 'px-4 py-3 whitespace-nowrap text-gray-700 dark:text-zinc-300' },
+                { data: 'formatted_date', name: 'mutation_date', className: 'px-4 py-3 whitespace-nowrap text-stone-700 dark:text-stone-300' },
                 { data: 'type_info', name: 'type', className: 'px-4 py-3' },
                 { data: 'bni_delta_label', name: 'bni_delta', className: 'px-4 py-3 text-right font-mono font-medium whitespace-nowrap' },
                 { data: 'cash_delta_label', name: 'cash_delta', className: 'px-4 py-3 text-right font-mono font-medium whitespace-nowrap' },
-                { data: 'staff_name', name: 'staff_name', className: 'px-4 py-3 text-xs text-gray-600 dark:text-zinc-300' },
+                { data: 'staff_name', name: 'staff_name', className: 'px-4 py-3 text-xs text-stone-600 dark:text-stone-300' },
                 { data: 'action', name: 'action', className: 'px-4 py-3 text-center whitespace-nowrap' }
             ],
             createdRow: function (row) {
-                $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
+                $(row).addClass('border-b dark:border-ws-dark-border hover:bg-ws-muted/60 dark:hover:bg-ws-dark-muted/60 transition-colors');
             }
         });
     });

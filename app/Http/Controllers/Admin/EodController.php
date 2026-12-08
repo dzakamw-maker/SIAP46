@@ -55,20 +55,20 @@ class EodController extends Controller
                     $audit = $recap->resolveExpectedAndDiscrepancy();
 
                     return 'Rp '.number_format((float) ($audit['system_cash_amount'] ?? 0), 0, ',', '.')
-                        .'<div class="text-[11px] font-normal text-gray-400 dark:text-zinc-500">Estimasi Sistem</div>';
+                        .'<div class="text-[11px] font-normal text-stone-400 dark:text-stone-500">Estimasi Sistem</div>';
                 })
                 ->addColumn('stamp_label', static function (DailyRecap $recap): string {
                     if ($recap->is_closed) {
-                        return '<span class="bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-xs px-2.5 py-1 rounded-full font-medium">'.(int) ($recap->stamp_remaining_value ?? 0).' pcs</span>';
+                        return '<span class="bg-ws-muted dark:bg-ws-dark-muted text-stone-700 dark:text-stone-200 text-xs px-2.5 py-1 rounded-full font-medium">'.(int) ($recap->stamp_remaining_value ?? 0).' pcs</span>';
                     }
                     $audit = $recap->resolveExpectedAndDiscrepancy();
 
-                    return '<span class="bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-xs px-2.5 py-1 rounded-full font-medium">'.(int) ($audit['system_stamp_count'] ?? 0).' pcs</span>'
-                        .'<div class="text-[11px] text-gray-400 dark:text-zinc-500 mt-0.5">Estimasi Sistem</div>';
+                    return '<span class="bg-ws-muted dark:bg-ws-dark-muted text-stone-700 dark:text-stone-200 text-xs px-2.5 py-1 rounded-full font-medium">'.(int) ($audit['system_stamp_count'] ?? 0).' pcs</span>'
+                        .'<div class="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5">Estimasi Sistem</div>';
                 })
                 ->addColumn('discrepancy_label', static function (DailyRecap $recap): string {
                     if (! $recap->is_closed) {
-                        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-zinc-400 font-medium">Loket Aktif</span>';
+                        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-ws-muted dark:bg-ws-dark-muted text-stone-500 dark:text-stone-400 font-medium">Loket Aktif</span>';
                     }
                     $audit = $recap->resolveExpectedAndDiscrepancy();
                     if (! $audit['has_discrepancy']) {
@@ -102,7 +102,7 @@ class EodController extends Controller
                 ->addColumn('status_badge', static function (DailyRecap $recap): string {
                     if ($recap->verified_by) {
                         return '<span class="inline-flex items-center text-xs font-medium bg-green-100 dark:bg-emerald-500/15 text-green-800 dark:text-emerald-300 px-2.5 py-1 rounded-full">Terverifikasi</span>'
-                            .'<div class="text-xs text-gray-400 dark:text-zinc-500 mt-0.5">oleh '.e($recap->verifiedBy->full_name ?? 'Guru').'</div>';
+                            .'<div class="text-xs text-stone-400 dark:text-stone-500 mt-0.5">oleh '.e($recap->verifiedBy->full_name ?? 'Guru').'</div>';
                     }
                     if ($recap->is_closed && $recap->needs_eod_update) {
                         $infoHtml = Blade::render(
@@ -116,15 +116,15 @@ class EodController extends Controller
                         return '<span class="inline-flex items-center text-xs font-medium bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 px-2.5 py-1 rounded-full">Menunggu Verifikasi</span>';
                     }
 
-                    return '<span class="inline-flex items-center text-xs font-medium bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 px-2.5 py-1 rounded-full">Loket Aktif (Belum EOD)</span>';
+                    return '<span class="inline-flex items-center text-xs font-medium bg-ws-muted dark:bg-ws-dark-muted text-stone-600 dark:text-stone-300 px-2.5 py-1 rounded-full">Loket Aktif (Belum EOD)</span>';
                 })
                 ->addColumn('action', static function (DailyRecap $recap): string {
-                    $detailBtn = '<button type="button" onclick="openDetailModal('.$recap->id.')" class="inline-flex items-center px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-gray-700 dark:text-zinc-200 text-xs font-medium rounded-lg transition-colors cursor-pointer">Detail</button>';
+                    $detailBtn = '<button type="button" onclick="openDetailModal('.$recap->id.')" class="inline-flex items-center px-2.5 py-1.5 bg-ws-muted hover:bg-stone-200/80 dark:bg-ws-dark-muted dark:hover:bg-[#352c27] text-stone-700 dark:text-stone-200 text-xs font-medium rounded-lg transition-colors cursor-pointer">Detail</button>';
 
                     if ($recap->verified_by) {
-                        $right = '<span class="text-xs text-gray-400 dark:text-zinc-500 italic">Sudah Disetujui</span>';
+                        $right = '<span class="text-xs text-stone-400 dark:text-stone-500 italic">Sudah Disetujui</span>';
                     } elseif ($recap->is_closed && $recap->needs_eod_update) {
-                        $right = '<span class="text-xs text-orange-600 dark:text-orange-400 font-medium italic">Menunggu Update Kasir</span>';
+                        $right = '<span class="text-xs text-[#FF5400] dark:text-orange-400 font-medium italic">Menunggu Update Kasir</span>';
                     } elseif ($recap->is_closed) {
                         $audit = $recap->resolveExpectedAndDiscrepancy();
                         $args = implode(', ', [
@@ -141,9 +141,9 @@ class EodController extends Controller
                             json_encode((int) ($audit['system_stamp_count'] ?? 0)),
                             json_encode($audit['diff_stamp'] ?? 0),
                         ]);
-                        $right = '<button type="button" onclick=\''.e('openVerifyModal('.$args.')').'\' class="inline-flex items-center px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium rounded-lg transition-colors shadow-sm cursor-pointer">Verifikasi</button>';
+                        $right = '<button type="button" onclick=\''.e('openVerifyModal('.$args.')').'\' class="inline-flex items-center px-3 py-1.5 bg-bni-teal hover:bg-bni-teal-dark text-white text-xs font-medium rounded-lg transition-colors shadow-sm cursor-pointer">Verifikasi</button>';
                     } else {
-                        $right = '<span class="text-xs text-gray-400 dark:text-zinc-500 italic">Belum Tutup Shift</span>';
+                        $right = '<span class="text-xs text-stone-400 dark:text-stone-500 italic">Belum Tutup Shift</span>';
                     }
 
                     return '<div class="inline-flex items-center gap-1.5">'.$detailBtn.$right.'</div>';

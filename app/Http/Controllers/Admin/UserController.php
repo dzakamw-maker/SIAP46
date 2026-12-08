@@ -66,8 +66,8 @@ class UserController extends Controller
                 ->addColumn('role_badge', static function (User $user): string {
                     $roleName = $user->role?->name ?? '-';
                     $roleBadge = ($roleName === 'Admin')
-                        ? 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300'
-                        : 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300';
+                        ? 'bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'
+                        : 'bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300';
 
                     return '<span class="'.$roleBadge.' text-xs px-2.5 py-0.5 rounded font-medium">'.e($roleName).'</span>';
                 })

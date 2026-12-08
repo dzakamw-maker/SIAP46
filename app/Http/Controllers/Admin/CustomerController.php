@@ -43,7 +43,7 @@ class CustomerController extends Controller
                         return '<span class="text-xs px-2.5 py-0.5 rounded-full font-medium bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300">Default</span>';
                     }
 
-                    return '<span class="text-xs px-2.5 py-0.5 rounded-full font-medium bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-zinc-400">Reguler</span>';
+                    return '<span class="text-xs px-2.5 py-0.5 rounded-full font-medium bg-ws-muted text-stone-600 dark:bg-ws-dark-muted dark:text-stone-300">Reguler</span>';
                 })
                 ->addColumn('editor_name', static fn (Customer $c): string => e($c->editor?->full_name ?? '-'))
                 ->addColumn('action', static function (Customer $c): string {

@@ -41,7 +41,7 @@
                 name="search" 
                 value="{{ $search ?? '' }}" 
                 placeholder="Cari user / NIS..." 
-                class="w-full text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors shadow-sm"
+                class="w-full text-sm bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] dark:placeholder-stone-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal focus:border-bni-teal transition-colors shadow-sm"
                 style="padding-left: 2.25rem !important; padding-right: 2rem !important; padding-top: 0.5rem; padding-bottom: 0.5rem;"
                 autocomplete="off"
             >
@@ -58,7 +58,7 @@
         <select 
             name="role" 
             id="roleFilterSelect"
-            class="w-auto py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors shadow-sm text-gray-700 dark:text-zinc-200 cursor-pointer"
+            class="w-auto py-2 pl-3 pr-8 text-sm bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal focus:border-bni-teal transition-colors shadow-sm text-stone-700 dark:text-stone-200 cursor-pointer"
         >
             <option value="">Semua Role</option>
             @foreach($roles as $role)
@@ -72,7 +72,7 @@
         <select 
             name="status" 
             id="statusFilterSelect"
-            class="w-auto py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors shadow-sm text-gray-700 dark:text-zinc-200 cursor-pointer"
+            class="w-auto py-2 pl-3 pr-8 text-sm bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal focus:border-bni-teal transition-colors shadow-sm text-stone-700 dark:text-stone-200 cursor-pointer"
         >
             <option value="">Semua Status</option>
             <option value="1" {{ ($selectedStatus ?? '') === '1' ? 'selected' : '' }}>Aktif</option>
@@ -96,7 +96,7 @@
             class="w-auto bg-teal-50 dark:bg-teal-500/10 hover:bg-teal-100 dark:hover:bg-teal-500/20 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30 px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center shadow-sm whitespace-nowrap cursor-pointer transition-colors"
             title="Aktifkan kembali kasir nonaktif terpilih (filter angkatan 3 digit NIS, NIS tertentu, atau pilih semua) ({{ $inactiveCashierCount }} nonaktif)"
         >
-            <svg class="w-4 h-4 mr-1.5 text-teal-600 dark:text-teal-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-4 h-4 mr-1.5 text-[#005e6a] dark:text-teal-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             Aktifkan Kasir ({{ $inactiveCashierCount }})
@@ -142,7 +142,7 @@
         </button>
 
         <!-- Tombol Tambah User (Kompak / W-Auto) -->
-        <a href="{{ route('admin.users.create') }}" class="w-auto bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium inline-flex items-center shadow-sm whitespace-nowrap transition-colors">
+        <a href="{{ route('admin.users.create') }}" class="w-auto bg-bni-teal hover:bg-bni-teal-dark text-white px-4 py-2 rounded-lg text-sm font-medium inline-flex items-center shadow-sm whitespace-nowrap transition-colors">
             <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
             </svg>
@@ -156,22 +156,22 @@
 @endphp
 
 @if($hasActiveFilter)
-<div class="mb-3 text-xs text-gray-500 dark:text-zinc-400 flex flex-wrap items-center justify-between gap-2">
+<div class="mb-3 text-xs text-stone-500 dark:text-stone-400 flex flex-wrap items-center justify-between gap-2">
     <span>
         Menampilkan <strong>{{ $totalUsers }}</strong> user
-        @if(!empty($search)) dengan kata kunci "<strong class="text-gray-800 dark:text-zinc-100">{{ $search }}</strong>"@endif
-        @if(!empty($selectedRole)) [Role: <strong class="text-gray-800 dark:text-zinc-100">{{ $selectedRole }}</strong>]@endif
-        @if($selectedStatus !== null && $selectedStatus !== '') [Status: <strong class="text-gray-800 dark:text-zinc-100">{{ $selectedStatus === '1' ? 'Aktif' : 'Nonaktif' }}</strong>]@endif
+        @if(!empty($search)) dengan kata kunci "<strong class="text-[#111111] dark:text-[#F8EEE8]">{{ $search }}</strong>"@endif
+        @if(!empty($selectedRole)) [Role: <strong class="text-[#111111] dark:text-[#F8EEE8]">{{ $selectedRole }}</strong>]@endif
+        @if($selectedStatus !== null && $selectedStatus !== '') [Status: <strong class="text-[#111111] dark:text-[#F8EEE8]">{{ $selectedStatus === '1' ? 'Aktif' : 'Nonaktif' }}</strong>]@endif
     </span>
-    <a href="{{ route('admin.users') }}" class="text-blue-600 dark:text-blue-400 hover:underline font-medium">Tampilkan Semua</a>
+    <a href="{{ route('admin.users') }}" class="text-[#005e6a] dark:text-teal-400 hover:underline font-medium">Tampilkan Semua</a>
 </div>
 @endif
 
-<div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
+<div class="bg-ws-card dark:bg-ws-dark-card rounded-xl shadow-sm border border-ws-border dark:border-ws-dark-border overflow-hidden">
     <div class="p-6">
         <div class="overflow-x-auto">
             <table id="usersTable" class="w-full text-sm text-left">
-                <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
+                <thead class="text-xs text-stone-500 dark:text-stone-400 uppercase bg-ws-muted dark:bg-ws-dark-muted">
                     <tr>
                         <th class="px-4 py-3 rounded-l-lg">Nama Lengkap</th>
                         <th class="px-4 py-3">Username</th>
@@ -189,7 +189,7 @@
 
 <!-- Modal Import Siswa (Excel / CSV) -->
 <div id="importStudentModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/50 dark:bg-black/75 backdrop-blur-xs transition-opacity p-4">
-    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-gray-100 dark:border-zinc-800 animate-in fade-in duration-200">
+    <div class="bg-ws-card dark:bg-ws-dark-card rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-ws-border dark:border-ws-dark-border animate-in fade-in duration-200">
         <div class="px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-between">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white">
@@ -222,7 +222,7 @@
                         Download Template (.csv)
                     </a>
                 </div>
-                <p class="text-gray-600 dark:text-zinc-300 leading-relaxed">
+                <p class="text-stone-600 dark:text-stone-300 leading-relaxed">
                     Pastikan baris pertama berisi header: <strong>Nama Siswa</strong>, <strong>NIS</strong>, <strong>Kelas</strong>, <strong>Username</strong> <em>(opsional)</em>, <strong>Password</strong> <em>(opsional)</em>.
                 </p>
                 <div class="mt-2 pt-2 border-t border-emerald-200/60 dark:border-emerald-500/20 text-[11px] text-emerald-800 dark:text-emerald-300">
@@ -232,26 +232,26 @@
 
             <!-- Upload File -->
             <div class="mb-4">
-                <label for="import_file" class="block mb-2 text-sm font-semibold text-gray-800 dark:text-zinc-200">
+                <label for="import_file" class="block mb-2 text-sm font-semibold text-gray-800 dark:text-stone-200">
                     Pilih File Excel / CSV <span class="text-red-500">*</span>
                 </label>
                 <input type="file" name="file" id="import_file" required accept=".xlsx,.csv,.txt"
-                    class="block w-full text-sm text-gray-500 dark:text-zinc-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 dark:file:bg-emerald-500/15 file:text-emerald-700 dark:file:text-emerald-300 hover:file:bg-emerald-100 dark:hover:file:bg-emerald-500/25 border border-gray-300 dark:border-zinc-700 rounded-lg cursor-pointer bg-gray-50 dark:bg-zinc-950/60 focus:outline-none">
-                <span class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1 block">Mendukung format Microsoft Excel (.xlsx) atau CSV (.csv). Maksimal 5 MB.</span>
+                    class="block w-full text-sm text-stone-500 dark:text-stone-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 dark:file:bg-emerald-500/15 file:text-emerald-700 dark:file:text-emerald-300 hover:file:bg-emerald-100 dark:hover:file:bg-emerald-500/25 border border-ws-border dark:border-ws-dark-border rounded-lg cursor-pointer bg-ws-muted/50 dark:bg-ws-dark-canvas focus:outline-none">
+                <span class="text-[11px] text-stone-400 dark:text-stone-500 mt-1 block">Mendukung format Microsoft Excel (.xlsx) atau CSV (.csv). Maksimal 5 MB.</span>
             </div>
 
             <!-- Default Password -->
             <div class="mb-6">
-                <label for="default_password" class="block mb-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200">
-                    Password Cadangan <span class="text-xs font-normal text-gray-500 dark:text-zinc-400">(Hanya digunakan jika baris siswa tidak memiliki NIS)</span>
+                <label for="default_password" class="block mb-1.5 text-sm font-semibold text-gray-800 dark:text-stone-200">
+                    Password Cadangan <span class="text-xs font-normal text-stone-500 dark:text-stone-400">(Hanya digunakan jika baris siswa tidak memiliki NIS)</span>
                 </label>
                 <input type="text" name="default_password" id="default_password" placeholder="Opsional (minimal 6 karakter)"
-                    class="bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 text-sm rounded-lg focus:ring-emerald-500 focus:border-emerald-500 block w-full p-2.5 font-mono">
-                <span class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1 block">Jika dikosongkan, siswa tanpa NIS akan menggunakan username-nya sebagai password awal.</span>
+                    class="bg-ws-muted/50 dark:bg-ws-dark-canvas border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] dark:placeholder-stone-500 text-sm rounded-lg focus:ring-emerald-500 focus:border-emerald-500 block w-full p-2.5 font-mono">
+                <span class="text-[11px] text-stone-400 dark:text-stone-500 mt-1 block">Jika dikosongkan, siswa tanpa NIS akan menggunakan username-nya sebagai password awal.</span>
             </div>
 
-            <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-zinc-800">
-                <button type="button" onclick="closeImportModal()" class="px-4 py-2 text-sm font-medium text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-lg transition-colors cursor-pointer">
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-ws-border dark:border-ws-dark-border">
+                <button type="button" onclick="closeImportModal()" class="px-4 py-2 text-sm font-medium text-stone-600 dark:text-stone-300 bg-ws-muted dark:bg-ws-dark-muted hover:bg-stone-200/80 dark:hover:bg-[#352c27] rounded-lg transition-colors cursor-pointer">
                     Batal
                 </button>
                 <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer">
@@ -267,7 +267,7 @@
 
 <!-- Modal Filter & Aksi Massal Kasir (Nonaktifkan / Hapus) -->
 <div id="cashierBulkModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-gray-900/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-zinc-900 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden transform transition-all border border-gray-100 dark:border-zinc-800">
+    <div class="bg-ws-card dark:bg-ws-dark-card rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden transform transition-all border border-ws-border dark:border-ws-dark-border">
         <!-- Modal Header -->
         <div id="cashierBulkHeader" class="p-5 border-b flex items-center justify-between">
             <div class="flex items-center gap-3">
@@ -283,11 +283,11 @@
                     </svg>
                 </div>
                 <div>
-                    <h3 id="cashierBulkTitle" class="text-base font-bold text-gray-900 dark:text-zinc-100">Kelola Kasir</h3>
+                    <h3 id="cashierBulkTitle" class="text-base font-bold text-[#111111] dark:text-[#F8EEE8]">Kelola Kasir</h3>
                     <p id="cashierBulkSubtitle" class="text-xs"></p>
                 </div>
             </div>
-            <button type="button" onclick="closeCashierBulkModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 p-1 rounded-lg hover:bg-white/80 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+            <button type="button" onclick="closeCashierBulkModal()" class="text-stone-400 hover:text-stone-700 dark:hover:text-[#F8EEE8] p-1 rounded-lg hover:bg-ws-muted dark:hover:bg-ws-dark-muted transition-colors cursor-pointer">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
@@ -311,8 +311,8 @@
             <!-- Filter 3 Digit Awal NIS (Angkatan) -->
             <div>
                 <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-xs font-semibold text-gray-700 dark:text-zinc-300">Filter Angkatan (3 Digit Awal NIS)</span>
-                    <span id="cashierVisibleCountLabel" class="text-[11px] text-gray-500 dark:text-zinc-400"></span>
+                    <span class="text-xs font-semibold text-stone-700 dark:text-stone-300">Filter Angkatan (3 Digit Awal NIS)</span>
+                    <span id="cashierVisibleCountLabel" class="text-[11px] text-stone-500 dark:text-stone-400"></span>
                 </div>
                 <div id="cashierPrefixChips" class="flex flex-wrap gap-1.5"></div>
             </div>
@@ -329,7 +329,7 @@
                     id="cashierBulkSearch"
                     placeholder="Cari nama, NIS tertentu (pisah koma untuk banyak NIS), atau kelas..."
                     autocomplete="off"
-                    class="w-full text-sm bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 rounded-lg pl-9 pr-9 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-colors"
+                    class="w-full text-sm bg-ws-muted/50 dark:bg-ws-dark-canvas border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] dark:placeholder-stone-500 rounded-lg pl-9 pr-9 py-2 focus:outline-none focus:ring-2 focus:ring-bni-teal focus:border-bni-teal transition-colors"
                 >
                 <button
                     type="button"
@@ -344,18 +344,18 @@
             </div>
 
             <!-- Bar Kontrol Pilih Semua & Counter -->
-            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700 rounded-lg text-xs">
-                <label class="inline-flex items-center gap-2 font-medium text-gray-700 dark:text-zinc-200 cursor-pointer select-none">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-ws-muted dark:bg-ws-dark-muted border border-ws-border dark:border-ws-dark-border rounded-lg text-xs">
+                <label class="inline-flex items-center gap-2 font-medium text-stone-700 dark:text-stone-200 cursor-pointer select-none">
                     <input
                         type="checkbox"
                         id="cashierSelectAllVisible"
-                        class="w-4 h-4 rounded border-gray-300 dark:border-zinc-600 text-teal-600 focus:ring-teal-500 cursor-pointer"
+                        class="w-4 h-4 rounded border-ws-border dark:border-ws-dark-border text-[#005e6a] focus:ring-bni-teal cursor-pointer"
                     >
                     <span id="cashierSelectAllLabel">Pilih semua yang tampil (0)</span>
                 </label>
 
                 <div class="flex items-center gap-2.5">
-                    <span id="cashierSelectedCountBadge" class="font-semibold text-gray-700 dark:text-zinc-200">0 kasir dipilih</span>
+                    <span id="cashierSelectedCountBadge" class="font-semibold text-stone-700 dark:text-stone-200">0 kasir dipilih</span>
                     <button
                         type="button"
                         id="clearCashierSelectionBtn"
@@ -367,15 +367,15 @@
             </div>
 
             <!-- Daftar Siswa Kasir -->
-            <div id="cashierBulkList" class="max-h-72 overflow-y-auto divide-y divide-gray-100 dark:divide-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl bg-white dark:bg-zinc-950/30"></div>
+            <div id="cashierBulkList" class="max-h-72 overflow-y-auto divide-y divide-ws-border dark:divide-ws-dark-border border border-ws-border dark:border-ws-dark-border rounded-xl bg-ws-card dark:bg-ws-dark-canvas/40"></div>
 
             <!-- Footer Aksi -->
-            <div class="flex items-center justify-between gap-3 pt-4 border-t border-gray-100 dark:border-zinc-800">
-                <span id="cashierBulkFooterHint" class="text-[11px] text-gray-500 dark:text-zinc-400">
+            <div class="flex items-center justify-between gap-3 pt-4 border-t border-ws-border dark:border-ws-dark-border">
+                <span id="cashierBulkFooterHint" class="text-[11px] text-stone-500 dark:text-stone-400">
                     Pilihan tetap tersimpan saat Anda berpindah angkatan atau pencarian.
                 </span>
                 <div class="flex items-center gap-2.5 shrink-0">
-                    <button type="button" onclick="closeCashierBulkModal()" class="px-4 py-2 text-sm font-medium text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-lg transition-colors cursor-pointer">
+                    <button type="button" onclick="closeCashierBulkModal()" class="px-4 py-2 text-sm font-medium text-stone-600 dark:text-stone-300 bg-ws-muted dark:bg-ws-dark-muted hover:bg-stone-200/80 dark:hover:bg-[#352c27] rounded-lg transition-colors cursor-pointer">
                         Batal
                     </button>
                     <button type="submit" id="cashierBulkSubmitBtn" disabled class="px-5 py-2.5 text-sm font-semibold text-white rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
@@ -446,7 +446,7 @@
                 iconWrapClass: 'w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-500/20 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0',
                 noticeClass: 'p-3 rounded-xl border bg-teal-50 dark:bg-teal-500/10 border-teal-200 dark:border-teal-500/25 text-teal-800 dark:text-teal-200 text-xs flex items-start gap-2',
                 noticeText: 'Akun Kasir terpilih yang sebelumnya nonaktif akan diaktifkan kembali sehingga dapat login dan bertugas di loket kasir.',
-                submitClass: 'px-5 py-2.5 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
+                submitClass: 'px-5 py-2.5 text-sm font-semibold text-white bg-bni-teal hover:bg-bni-teal-dark rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
                 submitLabel: (count) => count > 0 ? `Aktifkan ${count} Kasir` : 'Pilih Kasir untuk Diaktifkan',
             },
             deactivate: {
@@ -575,7 +575,7 @@
                 const isActive = group.key === activePrefix;
                 btn.className = isActive
                     ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-600 text-white border border-teal-600 shadow-xs cursor-pointer transition-colors'
-                    : 'px-2.5 py-1 rounded-full text-xs font-medium bg-white dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 border border-gray-300 dark:border-zinc-700 hover:bg-gray-100 dark:hover:bg-zinc-700 cursor-pointer transition-colors';
+                    : 'px-2.5 py-1 rounded-full text-xs font-medium bg-ws-muted dark:bg-ws-dark-muted text-stone-700 dark:text-stone-200 border border-ws-border dark:border-ws-dark-border hover:bg-stone-200/70 dark:hover:bg-[#352c27] cursor-pointer transition-colors';
                 btn.textContent = group.label;
                 btn.addEventListener('click', function () {
                     activePrefix = group.key;
@@ -625,7 +625,7 @@
             if (isLoadingItems) {
                 visibleCountLabelEl.textContent = 'Memuat data...';
                 const loading = document.createElement('div');
-                loading.className = 'px-4 py-8 text-center text-xs text-gray-500 dark:text-zinc-400';
+                loading.className = 'px-4 py-8 text-center text-xs text-stone-500 dark:text-stone-400';
                 loading.textContent = 'Memuat daftar kasir...';
                 listEl.appendChild(loading);
                 syncSelectionControls([]);
@@ -643,7 +643,7 @@
 
                 const retryBtn = document.createElement('button');
                 retryBtn.type = 'button';
-                retryBtn.className = 'px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 hover:bg-gray-200 dark:hover:bg-zinc-700 font-medium cursor-pointer';
+                retryBtn.className = 'px-3 py-1.5 rounded-lg bg-ws-muted dark:bg-ws-dark-muted text-stone-700 dark:text-stone-200 hover:bg-stone-200/80 dark:hover:bg-[#352c27] font-medium cursor-pointer';
                 retryBtn.textContent = 'Muat Ulang';
                 retryBtn.addEventListener('click', loadCashierItems);
                 errWrap.appendChild(retryBtn);
@@ -660,7 +660,7 @@
 
             if (filteredItems.length === 0) {
                 const empty = document.createElement('div');
-                empty.className = 'px-4 py-8 text-center text-xs text-gray-500 dark:text-zinc-400';
+                empty.className = 'px-4 py-8 text-center text-xs text-stone-500 dark:text-stone-400';
                 empty.textContent = 'Tidak ada kasir yang cocok dengan filter angkatan atau pencarian ini.';
                 listEl.appendChild(empty);
                 syncSelectionControls(filteredItems);
@@ -673,8 +673,8 @@
 
                 const row = document.createElement('label');
                 row.className = selectable
-                    ? 'flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors cursor-pointer'
-                    : 'flex items-center justify-between gap-3 px-3.5 py-2.5 bg-gray-50/70 dark:bg-zinc-900/60 opacity-75 cursor-not-allowed';
+                    ? 'flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-ws-muted/60 dark:hover:bg-ws-dark-muted/60 transition-colors cursor-pointer'
+                    : 'flex items-center justify-between gap-3 px-3.5 py-2.5 bg-gray-50/70 dark:bg-ws-dark-card/60 opacity-75 cursor-not-allowed';
 
                 const left = document.createElement('div');
                 left.className = 'flex items-start gap-3 min-w-0';
@@ -683,7 +683,7 @@
                 checkbox.type = 'checkbox';
                 checkbox.checked = isChecked;
                 checkbox.disabled = !selectable;
-                checkbox.className = 'mt-0.5 w-4 h-4 rounded border-gray-300 dark:border-zinc-600 text-teal-600 focus:ring-teal-500 shrink-0 disabled:opacity-50';
+                checkbox.className = 'mt-0.5 w-4 h-4 rounded border-ws-border dark:border-ws-dark-border text-[#005e6a] focus:ring-bni-teal shrink-0 disabled:opacity-50';
                 checkbox.addEventListener('change', function () {
                     if (!selectable) return;
                     if (checkbox.checked) {
@@ -701,7 +701,7 @@
                 nameLine.className = 'flex flex-wrap items-center gap-1.5';
 
                 const nameEl = document.createElement('span');
-                nameEl.className = 'text-sm font-medium text-gray-900 dark:text-zinc-100 truncate';
+                nameEl.className = 'text-sm font-medium text-[#111111] dark:text-[#F8EEE8] truncate';
                 nameEl.textContent = item.full_name;
                 nameLine.appendChild(nameEl);
 
@@ -709,7 +709,7 @@
                     if (item.is_active) {
                         nameLine.appendChild(createBadge('Aktif', 'text-[10px] px-1.5 py-0.5 rounded font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'));
                     } else {
-                        nameLine.appendChild(createBadge('Nonaktif', 'text-[10px] px-1.5 py-0.5 rounded font-medium bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-zinc-400'));
+                        nameLine.appendChild(createBadge('Nonaktif', 'text-[10px] px-1.5 py-0.5 rounded font-medium bg-gray-100 text-gray-600 dark:bg-ws-dark-muted dark:text-stone-400'));
                     }
 
                     if (item.has_history) {
@@ -718,7 +718,7 @@
                 }
 
                 const metaLine = document.createElement('div');
-                metaLine.className = 'text-xs text-gray-500 dark:text-zinc-400 mt-0.5 flex flex-wrap items-center gap-x-2';
+                metaLine.className = 'text-xs text-stone-500 dark:text-stone-400 mt-0.5 flex flex-wrap items-center gap-x-2';
 
                 const nisSpan = document.createElement('span');
                 nisSpan.className = 'font-mono';
@@ -930,7 +930,7 @@
                 { data: 'action', name: 'action', className: 'px-4 py-3' }
             ],
             createdRow: function (row) {
-                $(row).addClass('user-row border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
+                $(row).addClass('user-row border-b dark:border-ws-dark-border hover:bg-ws-muted/60 dark:hover:bg-ws-dark-muted/60 transition-colors');
             }
         });
 

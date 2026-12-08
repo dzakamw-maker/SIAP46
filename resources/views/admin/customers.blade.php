@@ -38,15 +38,15 @@
 <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
     <form id="customersFilterForm" method="GET" action="{{ route('admin.customers') }}" class="flex flex-wrap items-end gap-2">
         <div>
-            <label for="custSearch" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Cari Nama / ID Rekening</label>
+            <label for="custSearch" class="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">Cari Nama / ID Rekening</label>
             <input type="text" id="custSearch" name="search" value="{{ $search ?? '' }}" placeholder="Nama atau nomor ID..."
-                class="w-52 py-2 px-3 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-sm">
+                class="w-52 py-2 px-3 text-sm bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] dark:placeholder-stone-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal shadow-sm">
         </div>
 
         <div>
-            <label for="custType" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Jenis Layanan</label>
+            <label for="custType" class="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">Jenis Layanan</label>
             <select id="custType" name="transaction_type_id"
-                class="py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-gray-700 dark:text-zinc-200 cursor-pointer">
+                class="py-2 pl-3 pr-8 text-sm bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal text-stone-700 dark:text-stone-200 cursor-pointer">
                 <option value="">Semua Layanan</option>
                 @foreach($transactionTypes as $type)
                     <option value="{{ $type->id }}" {{ ($selectedTypeId ?? null) == $type->id ? 'selected' : '' }}>
@@ -57,16 +57,16 @@
         </div>
 
         <div>
-            <label for="custDefault" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Status Default</label>
+            <label for="custDefault" class="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">Status Default</label>
             <select id="custDefault" name="is_default"
-                class="py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-gray-700 dark:text-zinc-200 cursor-pointer">
+                class="py-2 pl-3 pr-8 text-sm bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal text-stone-700 dark:text-stone-200 cursor-pointer">
                 <option value="" {{ ($defaultFilter ?? '') === '' ? 'selected' : '' }}>Semua</option>
                 <option value="1" {{ ($defaultFilter ?? '') === '1' ? 'selected' : '' }}>Identitas Default</option>
                 <option value="0" {{ ($defaultFilter ?? '') === '0' ? 'selected' : '' }}>Non-Default</option>
             </select>
         </div>
 
-        <button type="submit" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium shadow-sm transition-colors cursor-pointer">
+        <button type="submit" class="px-4 py-2 bg-bni-teal hover:bg-bni-teal-dark text-white rounded-lg text-sm font-medium shadow-sm transition-colors cursor-pointer">
             Filter
         </button>
 
@@ -77,16 +77,16 @@
         @endif
     </form>
 
-    <div class="text-xs text-gray-500 dark:text-zinc-400">
-        Total tersimpan: <strong class="text-gray-800 dark:text-zinc-100">{{ $totalCustomers }}</strong> nasabah
+    <div class="text-xs text-stone-500 dark:text-stone-400">
+        Total tersimpan: <strong class="text-[#111111] dark:text-[#F8EEE8]">{{ $totalCustomers }}</strong> nasabah
     </div>
 </div>
 
 <!-- Tabel Data Nasabah -->
-<div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
+<div class="bg-ws-card dark:bg-ws-dark-card rounded-xl shadow-sm border border-ws-border dark:border-ws-dark-border overflow-hidden">
     <div class="p-6 overflow-x-auto">
         <table id="customersTable" class="w-full text-sm text-left">
-            <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
+            <thead class="text-xs text-stone-500 dark:text-stone-400 uppercase bg-ws-muted dark:bg-ws-dark-muted">
                 <tr>
                     <th class="px-4 py-3 whitespace-nowrap rounded-l-lg">Nama Nasabah</th>
                     <th class="px-4 py-3 whitespace-nowrap">Layanan</th>
@@ -104,7 +104,7 @@
 
 <!-- Modal Edit Nasabah -->
 <div id="editCustomerModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/50 dark:bg-black/75 backdrop-blur-xs transition-opacity p-4">
-    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100 dark:border-zinc-800">
+    <div class="bg-ws-card dark:bg-ws-dark-card rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-ws-border dark:border-ws-dark-border">
         <div class="px-6 py-4 bg-gradient-to-r from-teal-700 to-teal-600 text-white flex items-center justify-between">
             <div>
                 <h3 class="text-base font-bold">Edit Data Nasabah</h3>
@@ -120,31 +120,31 @@
             @method('PUT')
 
             <div>
-                <label for="edit_customer_name" class="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">Nama Nasabah</label>
+                <label for="edit_customer_name" class="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Nama Nasabah</label>
                 <input type="text" id="edit_customer_name" name="customer_name" required maxlength="255"
-                    class="w-full py-2 px-3 text-sm bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    class="w-full py-2 px-3 text-sm bg-ws-muted/50 dark:bg-ws-dark-canvas border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal">
             </div>
 
             <div>
-                <label for="edit_customer_identifier" class="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">Nomor / ID Identitas</label>
+                <label for="edit_customer_identifier" class="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Nomor / ID Identitas</label>
                 <input type="text" id="edit_customer_identifier" name="customer_identifier" required maxlength="255"
-                    class="w-full py-2 px-3 text-sm bg-gray-50 dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 font-mono">
-                <p id="editCustSppHint" class="hidden text-[11px] text-teal-600 dark:text-teal-400 mt-1">
+                    class="w-full py-2 px-3 text-sm bg-ws-muted/50 dark:bg-ws-dark-canvas border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] rounded-lg focus:outline-none focus:ring-2 focus:ring-bni-teal font-mono">
+                <p id="editCustSppHint" class="hidden text-[11px] text-[#005e6a] dark:text-teal-400 mt-1">
                     Layanan Bayar SPP otomatis memastikan awalan 98844565 bila belum tercantum.
                 </p>
             </div>
 
-            <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-zinc-300 cursor-pointer">
+            <label class="flex items-center gap-2 text-sm text-stone-700 dark:text-stone-300 cursor-pointer">
                 <input type="checkbox" id="edit_customer_is_default" name="is_default" value="1"
-                    class="w-4 h-4 text-teal-600 rounded border-gray-300 dark:border-zinc-700 focus:ring-teal-500">
+                    class="w-4 h-4 text-teal-600 rounded border-ws-border dark:border-ws-dark-border focus:ring-teal-500">
                 <span>Jadikan Identitas Default untuk nama nasabah ini</span>
             </label>
 
-            <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-zinc-800">
-                <button type="button" onclick="closeCustomerEditModal()" class="px-4 py-2 text-sm font-medium text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-lg transition-colors cursor-pointer">
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-ws-border dark:border-ws-dark-border">
+                <button type="button" onclick="closeCustomerEditModal()" class="px-4 py-2 text-sm font-medium text-stone-600 dark:text-stone-300 bg-ws-muted dark:bg-ws-dark-muted hover:bg-stone-200/80 dark:hover:bg-[#352c27] rounded-lg transition-colors cursor-pointer">
                     Batal
                 </button>
-                <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-sm transition-colors cursor-pointer">
+                <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-bni-teal hover:bg-bni-teal-dark rounded-lg shadow-sm transition-colors cursor-pointer">
                     Simpan Perubahan
                 </button>
             </div>
@@ -201,16 +201,16 @@
                 }
             },
             columns: [
-                { data: 'customer_name', name: 'customer_name', className: 'px-4 py-3 font-medium text-gray-800 dark:text-zinc-100' },
-                { data: 'service_name', name: 'service_name', className: 'px-4 py-3 text-xs text-gray-600 dark:text-zinc-300' },
-                { data: 'customer_identifier', name: 'customer_identifier', className: 'px-4 py-3 font-mono text-xs text-gray-700 dark:text-zinc-300' },
+                { data: 'customer_name', name: 'customer_name', className: 'px-4 py-3 font-medium text-[#111111] dark:text-[#F8EEE8]' },
+                { data: 'service_name', name: 'service_name', className: 'px-4 py-3 text-xs text-stone-600 dark:text-stone-300' },
+                { data: 'customer_identifier', name: 'customer_identifier', className: 'px-4 py-3 font-mono text-xs text-stone-700 dark:text-stone-300' },
                 { data: 'status_badge', name: 'is_default', className: 'px-4 py-3 whitespace-nowrap' },
-                { data: 'transactions_count', name: 'transactions_count', className: 'px-4 py-3 text-right font-semibold text-gray-800 dark:text-zinc-100 whitespace-nowrap' },
-                { data: 'editor_name', name: 'editor_name', className: 'px-4 py-3 text-xs text-gray-500 dark:text-zinc-400' },
+                { data: 'transactions_count', name: 'transactions_count', className: 'px-4 py-3 text-right font-semibold text-[#111111] dark:text-[#F8EEE8] whitespace-nowrap' },
+                { data: 'editor_name', name: 'editor_name', className: 'px-4 py-3 text-xs text-stone-500 dark:text-stone-400' },
                 { data: 'action', name: 'action', className: 'px-4 py-3 text-center whitespace-nowrap' }
             ],
             createdRow: function (row) {
-                $(row).addClass('border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors');
+                $(row).addClass('border-b dark:border-ws-dark-border hover:bg-ws-muted/60 dark:hover:bg-ws-dark-muted/60 transition-colors');
             }
         });
 

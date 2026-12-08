@@ -33,7 +33,7 @@ class DashboardController extends Controller
                         str_contains($typeCode, 'materai') => 'bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300',
                         str_contains($typeCode, 'pln') => 'bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300',
                         str_contains($typeCode, 'dana') || str_contains($typeCode, 'gopay') || str_contains($typeCode, 'ovo') || str_contains($typeCode, 'shopee') => 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
-                        default => 'bg-gray-100 text-gray-800 dark:bg-zinc-800 dark:text-zinc-300',
+                        default => 'bg-ws-muted text-stone-800 dark:bg-ws-dark-muted dark:text-stone-200',
                     };
                     $name = e($trx->transactionType?->name ?? 'Transaksi');
 

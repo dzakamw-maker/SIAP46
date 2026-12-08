@@ -36,7 +36,7 @@ class StampController extends Controller
                         return '<span class="text-xs px-2.5 py-0.5 rounded-full font-medium bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300">Penjualan</span>';
                     }
 
-                    return '<span class="text-xs px-2.5 py-0.5 rounded-full font-medium bg-slate-100 text-slate-800 dark:bg-zinc-800 dark:text-zinc-300">Penyesuaian</span>';
+                    return '<span class="text-xs px-2.5 py-0.5 rounded-full font-medium bg-ws-muted text-stone-700 dark:bg-ws-dark-muted dark:text-stone-200">Penyesuaian</span>';
                 })
                 ->addColumn('qty_in', static fn (StampDutyRecord $rec): string => (int) $rec->quantity_purchased > 0 ? '+'.number_format((int) $rec->quantity_purchased, 0, ',', '.') : '-')
                 ->addColumn('qty_out', static fn (StampDutyRecord $rec): string => (int) $rec->quantity_sold > 0 ? '-'.number_format((int) $rec->quantity_sold, 0, ',', '.') : '-')
