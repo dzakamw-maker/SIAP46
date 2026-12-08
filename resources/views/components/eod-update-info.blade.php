@@ -40,9 +40,9 @@
             data-eod-popover-panel
             role="dialog"
             aria-label="Detail perubahan belum ter-update EOD"
-            class="hidden fixed z-50 w-[28rem] sm:w-[34rem] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white dark:bg-zinc-900 border border-amber-200 dark:border-amber-500/30 shadow-2xl p-4 sm:p-5 text-left text-[13px] text-slate-700 dark:text-zinc-200"
+            class="hidden fixed z-50 w-[28rem] sm:w-[34rem] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-ws-card dark:bg-ws-dark-card border border-amber-300/70 dark:border-amber-500/30 shadow-2xl p-4 sm:p-5 text-left text-[13px] text-stone-700 dark:text-stone-200"
         >
-            <div class="flex items-center justify-between gap-3 pb-3 mb-3.5 border-b border-slate-100 dark:border-zinc-800">
+            <div class="flex items-center justify-between gap-3 pb-3 mb-3.5 border-b border-ws-border dark:border-ws-dark-border">
                 <span class="text-sm font-semibold text-amber-900 dark:text-amber-300">Perubahan Belum Ter-update EOD</span>
                 <span class="text-xs px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-medium whitespace-nowrap">
                     {{ count($changes) > 0 ? count($changes).' aktivitas' : 'Perlu cek ulang' }}
@@ -51,10 +51,10 @@
 
             <!-- Ringkasan Selisih Posisi Sistem -->
             <div class="mb-4">
-                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-2">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-2">
                     Perubahan Posisi Sistem (Sejak EOD Terakhir)
                 </div>
-                <div class="space-y-2 bg-slate-50 dark:bg-zinc-800/60 rounded-xl p-3 border border-slate-100 dark:border-zinc-800">
+                <div class="space-y-2 bg-ws-muted/70 dark:bg-ws-dark-muted rounded-xl p-3 border border-ws-border dark:border-ws-dark-border">
                     @foreach(['bni', 'cash', 'stamp'] as $key)
                         @php
                             $item = $deltas[$key] ?? null;
@@ -69,17 +69,17 @@
                             $currText = $isStamp ? number_format((int) $item['current'], 0, ',', '.').' pcs' : 'Rp '.number_format((float) $item['current'], 0, ',', '.');
                         @endphp
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-3">
-                            <span class="font-medium text-slate-600 dark:text-zinc-300 whitespace-nowrap">{{ $item['label'] }}</span>
+                            <span class="font-medium text-stone-600 dark:text-stone-300 whitespace-nowrap">{{ $item['label'] }}</span>
                             <div class="flex flex-wrap items-center sm:justify-end gap-1.5 font-mono text-xs sm:text-[13px]">
                                 @if($hasChange)
-                                    <span class="text-slate-400 dark:text-zinc-500 whitespace-nowrap">{{ $prevText }}</span>
-                                    <span class="text-slate-400 dark:text-zinc-500">&rarr;</span>
-                                    <span class="font-semibold text-slate-800 dark:text-zinc-100 whitespace-nowrap">{{ $currText }}</span>
+                                    <span class="text-stone-400 dark:text-stone-500 whitespace-nowrap">{{ $prevText }}</span>
+                                    <span class="text-stone-400 dark:text-stone-500">&rarr;</span>
+                                    <span class="font-semibold text-[#111111] dark:text-[#F8EEE8] whitespace-nowrap">{{ $currText }}</span>
                                     <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap {{ $delta > 0 ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300' }}">
                                         {{ $deltaText }}
                                     </span>
                                 @else
-                                    <span class="text-slate-400 dark:text-zinc-500 whitespace-nowrap">Tidak berubah</span>
+                                    <span class="text-stone-400 dark:text-stone-500 whitespace-nowrap">Tidak berubah</span>
                                 @endif
                             </div>
                         </div>
@@ -89,7 +89,7 @@
 
             <!-- Daftar Aktivitas -->
             <div>
-                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-2">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-2">
                     Rincian Aktivitas Baru
                 </div>
                 @if(count($changes) > 0)
@@ -97,22 +97,22 @@
                         @foreach($changes as $change)
                             <li class="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-500/10 border border-amber-100 dark:border-amber-500/20">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="font-semibold text-slate-800 dark:text-zinc-100">{{ $change['title'] ?? 'Perubahan Data' }}</span>
+                                    <span class="font-semibold text-[#111111] dark:text-[#F8EEE8]">{{ $change['title'] ?? 'Perubahan Data' }}</span>
                                     @if(! empty($change['time']))
-                                        <span class="text-xs font-mono text-slate-400 dark:text-zinc-400 shrink-0">{{ $change['time'] }}</span>
+                                        <span class="text-xs font-mono text-stone-400 dark:text-stone-400 shrink-0">{{ $change['time'] }}</span>
                                     @endif
                                 </div>
                                 @if(! empty($change['detail']))
-                                    <div class="text-xs text-slate-600 dark:text-zinc-300 mt-0.5">{{ $change['detail'] }}</div>
+                                    <div class="text-xs text-stone-600 dark:text-stone-300 mt-0.5">{{ $change['detail'] }}</div>
                                 @endif
                                 @if(! empty($change['actor']))
-                                    <div class="text-[11px] text-slate-400 dark:text-zinc-500 mt-0.5">Oleh: {{ $change['actor'] }}</div>
+                                    <div class="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5">Oleh: {{ $change['actor'] }}</div>
                                 @endif
                             </li>
                         @endforeach
                     </ul>
                 @else
-                    <p class="text-xs text-slate-500 dark:text-zinc-400 italic leading-relaxed">
+                    <p class="text-xs text-stone-500 dark:text-stone-400 italic leading-relaxed">
                         Terdapat perubahan data setelah EOD terakhir dikirim. Silakan periksa kembali fisik uang/saldo dan perbarui laporan EOD.
                     </p>
                 @endif

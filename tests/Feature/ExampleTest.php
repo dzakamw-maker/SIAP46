@@ -99,7 +99,7 @@ class ExampleTest extends TestCase
         $adminResponse = $this->actingAs($admin)->get('/');
         $adminResponse->assertStatus(200);
         $adminResponse->assertSee('data-theme-toggle', false);
-        $adminResponse->assertSee('dark:bg-zinc-900', false);
+        $adminResponse->assertSee('dark:bg-ws-dark-card', false);
 
         $kasirRole = Role::create(['name' => 'Kasir']);
         $kasir = User::create([
@@ -113,7 +113,7 @@ class ExampleTest extends TestCase
         $kasirResponse = $this->actingAs($kasir)->get('/');
         $kasirResponse->assertStatus(200);
         $kasirResponse->assertSee('data-theme-toggle', false);
-        $kasirResponse->assertSee('dark:bg-zinc-900', false);
+        $kasirResponse->assertSee('dark:bg-ws-dark-card', false);
     }
 
     public function test_collapsible_sidebar_controls_render_in_admin_and_cashier_layouts(): void

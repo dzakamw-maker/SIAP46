@@ -25,7 +25,7 @@
         aria-expanded="false"
         aria-controls="{{ $popoverId }}"
         title="Lihat detail perbedaan jenis mutasi"
-        class="inline-flex items-center justify-center w-5 h-5 rounded-full text-gray-400 dark:text-zinc-500 {{ $triggerHoverClasses }} transition-colors cursor-pointer focus:outline-none"
+        class="inline-flex items-center justify-center w-5 h-5 rounded-full text-stone-400 dark:text-stone-500 {{ $triggerHoverClasses }} transition-colors cursor-pointer focus:outline-none"
     >
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -38,13 +38,13 @@
         data-mutation-info-popover
         role="region"
         aria-label="Detail pilihan jenis mutasi"
-        class="hidden fixed z-[70] w-80 sm:w-96 max-w-[calc(100vw-1rem)] max-h-[70vh] overflow-y-auto rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 shadow-2xl p-3 space-y-2 text-left"
+        class="hidden fixed z-[70] w-80 sm:w-96 max-w-[calc(100vw-1rem)] max-h-[70vh] overflow-y-auto rounded-xl bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border shadow-2xl p-3 space-y-2 text-left"
     >
-        <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-gray-100 dark:border-zinc-800">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-zinc-400">
+        <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-ws-border dark:border-ws-dark-border">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                 Panduan Jenis Mutasi
             </span>
-            <span data-mutation-pin-badge class="hidden text-[10px] font-medium px-1.5 py-0.5 rounded bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-zinc-400">
+            <span data-mutation-pin-badge class="hidden text-[10px] font-medium px-1.5 py-0.5 rounded bg-ws-muted dark:bg-ws-dark-muted text-stone-500 dark:text-stone-400">
                 Terkunci
             </span>
         </div>
@@ -53,10 +53,10 @@
             @foreach($types as $typeKey => $meta)
                 <div
                     data-mutation-item="{{ $typeKey }}"
-                    class="rounded-lg border border-gray-100 dark:border-zinc-800 p-2 transition-colors"
+                    class="rounded-lg border border-ws-border dark:border-ws-dark-border p-2 transition-colors"
                 >
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
-                        <span class="text-xs font-semibold text-gray-800 dark:text-zinc-100">
+                        <span class="text-xs font-semibold text-[#111111] dark:text-[#F8EEE8]">
                             {{ $meta['label'] }}
                         </span>
                         <div class="flex items-center gap-1 shrink-0">
@@ -73,7 +73,7 @@
                             @endif
                         </div>
                     </div>
-                    <p class="mt-1 text-[11px] leading-relaxed text-gray-600 dark:text-zinc-400">
+                    <p class="mt-1 text-[11px] leading-relaxed text-stone-600 dark:text-stone-400">
                         {{ $meta['description'] }}
                     </p>
                 </div>
@@ -109,8 +109,8 @@
                         container.querySelectorAll('[data-mutation-item]').forEach((item) => {
                             const isMatch = item.dataset.mutationItem === currentVal;
                             itemActiveClasses.forEach((cls) => item.classList.toggle(cls, isMatch));
-                            item.classList.toggle('border-gray-100', !isMatch);
-                            item.classList.toggle('dark:border-zinc-800', !isMatch);
+                            item.classList.toggle('border-ws-border', !isMatch);
+                            item.classList.toggle('dark:border-ws-dark-border', !isMatch);
                         });
                     }
 
@@ -303,7 +303,7 @@
                             notesBadgeEl.className = 'text-red-500 font-semibold';
                         } else {
                             notesBadgeEl.textContent = '(Opsional)';
-                            notesBadgeEl.className = 'text-xs font-normal text-gray-500 dark:text-zinc-400';
+                            notesBadgeEl.className = 'text-xs font-normal text-stone-500 dark:text-stone-400';
                         }
                     }
                 }

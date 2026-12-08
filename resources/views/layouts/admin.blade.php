@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="flex h-screen overflow-hidden bg-gray-100 dark:bg-zinc-950 transition-colors duration-200">
+<div class="flex h-screen overflow-hidden bg-ws-canvas dark:bg-ws-dark-canvas transition-colors duration-200">
     <!-- Mobile Sidebar Backdrop -->
     <div data-sidebar-backdrop onclick="window.toggleSidebar && window.toggleSidebar(false)" aria-hidden="true" class="fixed inset-0 z-30 bg-black/40 dark:bg-black/60 backdrop-blur-[1px] opacity-0 invisible pointer-events-none transition-all duration-200 md:hidden"></div>
 
     <!-- Sidebar -->
-    <aside id="appSidebar" data-sidebar class="w-64 shrink-0 bg-teal-800 dark:bg-[#004750] text-white flex flex-col border-r border-transparent dark:border-teal-900/60 transition-all duration-200 ease-in-out">
+    <aside id="appSidebar" data-sidebar class="w-64 shrink-0 bg-[#005e6a] dark:bg-[#004750] text-white flex flex-col border-r border-transparent dark:border-teal-900/60 transition-all duration-200 ease-in-out">
         <div data-sidebar-header class="h-16 px-4 flex items-center justify-between md:justify-center border-b border-teal-700 dark:border-white/10 shrink-0">
             <a href="{{ url('/') }}" data-sidebar-tooltip="Agen BNI Admin" aria-label="Agen BNI Admin" class="flex items-center justify-center">
                 <h1 data-sidebar-expanded-only class="text-xl font-bold whitespace-nowrap">Agen BNI Admin</h1>
@@ -225,15 +225,15 @@
 
     <!-- Main Content -->
     <main class="flex-1 min-w-0 flex flex-col overflow-hidden">
-        <header class="h-16 bg-white dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-800 flex items-center px-4 sm:px-6 justify-between gap-3 shrink-0 transition-colors duration-200">
+        <header class="h-16 bg-ws-card dark:bg-ws-dark-card border-b border-ws-border dark:border-ws-dark-border flex items-center px-4 sm:px-6 justify-between gap-3 shrink-0 transition-colors duration-200">
             <div class="flex items-center gap-3 min-w-0">
                 <x-sidebar-toggle class="p-2 shrink-0" />
-                <h2 class="text-lg sm:text-xl font-semibold text-gray-800 dark:text-zinc-100 truncate">@yield('page_title', 'Dashboard')</h2>
+                <h2 class="font-display text-2xl font-extrabold uppercase tracking-tight text-[#111111] dark:text-[#F8EEE8] truncate">@yield('page_title', 'Dashboard')</h2>
             </div>
             <div class="flex items-center gap-3 shrink-0">
                 <x-theme-toggle class="p-2" />
-                <span class="hidden sm:inline text-sm font-medium text-gray-600 dark:text-zinc-300">Halo, {{ auth()->user()->full_name }}</span>
-                <img class="h-8 w-8 rounded-full bg-gray-300 dark:bg-zinc-700" src="https://ui-avatars.com/api/?name={{ urlencode(auth()->user()->full_name) }}&background=0D8ABC&color=fff" alt="Profile">
+                <span class="hidden sm:inline text-sm font-medium text-stone-600 dark:text-stone-300">Halo, {{ auth()->user()->full_name }}</span>
+                <img class="h-8 w-8 rounded-full bg-ws-muted dark:bg-ws-dark-muted border border-ws-border dark:border-ws-dark-border" src="https://ui-avatars.com/api/?name={{ urlencode(auth()->user()->full_name) }}&background=005e6a&color=fff" alt="Profile">
             </div>
         </header>
         
@@ -245,17 +245,17 @@
 
 <!-- Logout Modal -->
 <div id="logoutModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/40 dark:bg-black/70 backdrop-blur-sm transition-opacity">
-    <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-lg p-6 max-w-sm w-full mx-4 border border-transparent dark:border-zinc-800">
+    <div class="bg-ws-card dark:bg-ws-dark-card rounded-2xl shadow-lg p-6 max-w-sm w-full mx-4 border border-ws-border dark:border-ws-dark-border">
         <div class="text-center">
             <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 dark:bg-red-500/15 mb-4">
                 <svg class="h-6 w-6 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
                 </svg>
             </div>
-            <h3 class="text-lg font-medium text-gray-900 dark:text-zinc-100 mb-2">Konfirmasi Logout</h3>
-            <p class="text-sm text-gray-500 dark:text-zinc-400 mb-6">Apakah Anda yakin ingin keluar dari aplikasi?</p>
+            <h3 class="text-lg font-bold text-[#111111] dark:text-[#F8EEE8] mb-2">Konfirmasi Logout</h3>
+            <p class="text-sm text-stone-500 dark:text-stone-400 mb-6">Apakah Anda yakin ingin keluar dari aplikasi?</p>
             <div class="flex justify-center space-x-3">
-                <button type="button" onclick="document.getElementById('logoutModal').classList.add('hidden')" class="px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-lg text-sm font-medium text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 cursor-pointer">
+                <button type="button" onclick="document.getElementById('logoutModal').classList.add('hidden')" class="px-4 py-2 bg-ws-muted dark:bg-ws-dark-muted border border-ws-border dark:border-ws-dark-border rounded-lg text-sm font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-200/70 dark:hover:bg-[#352c27] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-bni-teal cursor-pointer">
                     Batal
                 </button>
                 <form action="{{ route('logout') }}" method="POST" class="inline-block">
@@ -275,34 +275,34 @@
 <style>
     .dt-container {
         font-size: 0.875rem;
-        color: #374151;
+        color: #292524;
     }
     .dark .dt-container {
-        color: #e4e4e7;
+        color: #f8eee8;
     }
     .dt-container .dt-search input,
     .dt-container .dt-length select {
-        border: 1px solid #d1d5db;
+        border: 1px solid #d6ccc4;
         border-radius: 0.5rem;
         padding: 0.375rem 0.625rem;
         font-size: 0.875rem;
-        background-color: #ffffff;
-        color: #111827;
+        background-color: #f8eee8;
+        color: #111111;
         outline: none;
     }
     .dark .dt-container .dt-search input,
     .dark .dt-container .dt-length select {
-        border-color: #3f3f46;
-        background-color: #18181b;
-        color: #f4f4f5;
+        border-color: #332a24;
+        background-color: #14110f;
+        color: #f8eee8;
     }
     .dt-container .dt-length select {
         min-width: 4.25rem;
     }
     .dt-container .dt-search input:focus,
     .dt-container .dt-length select:focus {
-        border-color: #0d9488;
-        box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.2);
+        border-color: #005e6a;
+        box-shadow: 0 0 0 2px rgba(0, 94, 106, 0.22);
     }
     .dt-container table.dataTable {
         border-collapse: collapse !important;
@@ -337,54 +337,54 @@
         padding: 0.75rem 1rem;
     }
     .dt-container table.dataTable thead th {
-        border-bottom: 1px solid #e5e7eb !important;
+        border-bottom: 1px solid #e5dcd5 !important;
     }
     .dark .dt-container table.dataTable thead th {
-        border-bottom-color: #27272a !important;
+        border-bottom-color: #332a24 !important;
     }
     .dt-container table.dataTable tbody tr {
         background-color: transparent !important;
     }
     .dt-container table.dataTable tbody td {
-        border-bottom: 1px solid #f3f4f6;
+        border-bottom: 1px solid #efe7e0;
     }
     .dark .dt-container table.dataTable tbody td {
-        border-bottom-color: #27272a;
+        border-bottom-color: #29221e;
     }
     .dt-container .dt-paging .dt-paging-button {
         border-radius: 0.5rem !important;
         border: 1px solid transparent !important;
         padding: 0.3rem 0.7rem !important;
         margin: 0 2px !important;
-        color: #374151 !important;
+        color: #44403c !important;
     }
     .dark .dt-container .dt-paging .dt-paging-button {
-        color: #d4d4d8 !important;
+        color: #d6ccc4 !important;
     }
     .dt-container .dt-paging .dt-paging-button.current,
     .dt-container .dt-paging .dt-paging-button.current:hover {
-        background: #0d9488 !important;
+        background: #005e6a !important;
         color: #ffffff !important;
-        border-color: #0d9488 !important;
+        border-color: #005e6a !important;
     }
     .dt-container .dt-paging .dt-paging-button:hover:not(.disabled):not(.current) {
-        background: #f3f4f6 !important;
-        color: #111827 !important;
+        background: #f8eee8 !important;
+        color: #111111 !important;
     }
     .dark .dt-container .dt-paging .dt-paging-button:hover:not(.disabled):not(.current) {
-        background: #27272a !important;
-        color: #ffffff !important;
+        background: #29221e !important;
+        color: #f8eee8 !important;
     }
     .dt-container .dt-info,
     .dt-container .dt-length label,
     .dt-container .dt-search label {
         font-size: 0.75rem;
-        color: #6b7280;
+        color: #78716c;
     }
     .dark .dt-container .dt-info,
     .dark .dt-container .dt-length label,
     .dark .dt-container .dt-search label {
-        color: #a1a1aa;
+        color: #a8a29e;
     }
 </style>
 @endpush

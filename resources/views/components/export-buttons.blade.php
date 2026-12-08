@@ -33,21 +33,21 @@
     aria-modal="true"
     aria-labelledby="pdf-approver-modal-title"
 >
-    <div class="w-full max-w-md rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 shadow-2xl overflow-hidden">
+    <div class="w-full max-w-md rounded-2xl bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border shadow-2xl overflow-hidden">
         <form id="pdf-approver-form" class="p-5 space-y-4">
             <div class="flex items-start justify-between gap-3">
                 <div>
-                    <h3 id="pdf-approver-modal-title" class="text-base font-semibold text-gray-900 dark:text-zinc-100">
+                    <h3 id="pdf-approver-modal-title" class="text-base font-bold text-[#111111] dark:text-[#F8EEE8]">
                         Cetak Laporan PDF
                     </h3>
-                    <p class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
+                    <p class="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
                         Masukkan nama penanda tangan pada bagian <strong>Mengetahui / Memverifikasi</strong>.
                     </p>
                 </div>
                 <button
                     type="button"
                     data-pdf-modal-close
-                    class="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 rounded-lg p-1 transition-colors"
+                    class="text-stone-400 hover:text-stone-700 dark:hover:text-[#F8EEE8] rounded-lg p-1 transition-colors"
                     aria-label="Tutup"
                 >
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -57,7 +57,7 @@
             </div>
 
             <div>
-                <label for="pdf-approver-name-input" class="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1.5">
+                <label for="pdf-approver-name-input" class="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
                     Nama Yang Mengetahui
                 </label>
                 <input
@@ -65,9 +65,9 @@
                     type="text"
                     maxlength="100"
                     placeholder="Guru Pembimbing / Administrator"
-                    class="w-full rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-gray-900 dark:text-zinc-100 placeholder-gray-400 dark:placeholder-zinc-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 focus:outline-none"
+                    class="w-full rounded-lg border border-ws-border dark:border-ws-dark-border bg-ws-muted/60 dark:bg-ws-dark-canvas px-3 py-2 text-sm text-[#111111] dark:text-[#F8EEE8] placeholder-stone-400 dark:placeholder-stone-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 focus:outline-none"
                 />
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-zinc-400">
+                <p class="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
                     Opsional. Jika dikosongkan, akan menggunakan <em>Guru Pembimbing / Administrator</em>.
                 </p>
             </div>
@@ -76,7 +76,7 @@
                 <button
                     type="button"
                     data-pdf-modal-close
-                    class="px-3.5 py-2 rounded-lg border border-gray-300 dark:border-zinc-700 text-sm font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors"
+                    class="px-3.5 py-2 rounded-lg border border-ws-border dark:border-ws-dark-border bg-ws-muted dark:bg-ws-dark-muted text-sm font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-200/70 dark:hover:bg-[#352c27] transition-colors"
                 >
                     Batal
                 </button>

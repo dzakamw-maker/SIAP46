@@ -6,20 +6,20 @@
 @php
     $user = $user ?? auth()->user();
     $avatarClasses = $isCashier
-        ? 'bg-orange-100 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400'
-        : 'bg-teal-100 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400';
+        ? 'bg-orange-100 dark:bg-orange-500/15 text-editorial-orange dark:text-orange-400'
+        : 'bg-teal-100 dark:bg-teal-500/15 text-[#005e6a] dark:text-teal-400';
     $roleTextClasses = $isCashier
-        ? 'text-orange-600 dark:text-orange-400'
-        : 'text-teal-600 dark:text-teal-400';
+        ? 'text-editorial-orange dark:text-orange-400'
+        : 'text-[#005e6a] dark:text-teal-400';
     $formHeaderClasses = $isCashier
         ? 'bg-orange-50/40 dark:bg-orange-500/10'
         : 'bg-teal-50/50 dark:bg-teal-500/10';
     $inputFocusClasses = $isCashier
-        ? 'focus:border-orange-500 focus:ring-1 focus:ring-orange-500'
-        : 'focus:ring-teal-500 focus:border-teal-500';
+        ? 'focus:border-editorial-orange focus:ring-1 focus:ring-editorial-orange'
+        : 'focus:ring-bni-teal focus:border-bni-teal';
     $submitClasses = $isCashier
-        ? 'bg-orange-600 hover:bg-orange-700'
-        : 'bg-teal-600 hover:bg-teal-700';
+        ? 'bg-editorial-orange hover:bg-editorial-orange-dark'
+        : 'bg-bni-teal hover:bg-bni-teal-dark';
     $updateRoute = $isCashier ? route('kasir.password.update') : route('admin.password.update');
 @endphp
 
@@ -52,15 +52,15 @@
     @endif
 
     <!-- Kartu Informasi Akun Profil (Read-Only) -->
-    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
-        <div class="p-5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between bg-gray-50/50 dark:bg-zinc-800/50">
+    <div class="bg-ws-card dark:bg-ws-dark-card rounded-2xl shadow-sm border border-ws-border dark:border-ws-dark-border overflow-hidden">
+        <div class="p-5 border-b border-ws-border dark:border-ws-dark-border flex items-center justify-between bg-ws-muted/60 dark:bg-ws-dark-muted">
             <div class="flex items-center space-x-3">
                 <div class="w-10 h-10 rounded-xl {{ $avatarClasses }} flex items-center justify-center font-bold text-lg shrink-0">
                     {{ strtoupper(substr($user->full_name, 0, 1)) }}
                 </div>
                 <div>
-                    <h3 class="text-base font-bold text-gray-800 dark:text-zinc-100">{{ $user->full_name }}</h3>
-                    <p class="text-xs text-gray-500 dark:text-zinc-400">Role: <span class="font-semibold {{ $roleTextClasses }}">{{ $user->role?->name ?? ($isCashier ? 'Kasir' : 'Admin') }}</span></p>
+                    <h3 class="text-base font-bold text-[#111111] dark:text-[#F8EEE8]">{{ $user->full_name }}</h3>
+                    <p class="text-xs text-stone-500 dark:text-stone-400">Role: <span class="font-semibold {{ $roleTextClasses }}">{{ $user->role?->name ?? ($isCashier ? 'Kasir' : 'Admin') }}</span></p>
                 </div>
             </div>
             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
@@ -71,10 +71,10 @@
 
         <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-                <label class="block text-xs font-semibold text-gray-500 dark:text-zinc-400 uppercase tracking-wider mb-1">Username</label>
+                <label class="block text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider mb-1">Username</label>
                 <div class="relative">
                     <input type="text" value="{{ $user->username }}" readonly disabled
-                        class="w-full bg-gray-100 dark:bg-zinc-800/70 border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 rounded-lg p-2.5 {{ $isCashier ? 'pl-10 select-all' : '' }} font-mono text-sm cursor-not-allowed">
+                        class="w-full bg-ws-muted dark:bg-ws-dark-muted border border-ws-border dark:border-ws-dark-border text-stone-700 dark:text-stone-300 rounded-lg p-2.5 {{ $isCashier ? 'pl-10 select-all' : '' }} font-mono text-sm cursor-not-allowed">
                     @if($isCashier)
                     <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -84,7 +84,7 @@
                     @endif
                 </div>
                 @if($isCashier)
-                <p class="text-[11px] text-gray-400 dark:text-zinc-500 mt-1 flex items-center gap-1">
+                <p class="text-[11px] text-stone-400 dark:text-stone-500 mt-1 flex items-center gap-1">
                     <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     Username terkunci dan tidak dapat diubah.
                 </p>
@@ -93,32 +93,32 @@
 
             @if($isCashier)
             <div>
-                <label class="block text-xs font-semibold text-gray-500 dark:text-zinc-400 uppercase tracking-wider mb-1">NIS / Nomor Induk</label>
+                <label class="block text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider mb-1">NIS / Nomor Induk</label>
                 <input type="text" value="{{ $user->student_number ?? '-' }}" readonly disabled
-                    class="w-full bg-gray-100 dark:bg-zinc-800/70 border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 rounded-lg p-2.5 font-mono text-sm cursor-not-allowed">
+                    class="w-full bg-ws-muted dark:bg-ws-dark-muted border border-ws-border dark:border-ws-dark-border text-stone-700 dark:text-stone-300 rounded-lg p-2.5 font-mono text-sm cursor-not-allowed">
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-gray-500 dark:text-zinc-400 uppercase tracking-wider mb-1">Kelas / Rombel</label>
+                <label class="block text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider mb-1">Kelas / Rombel</label>
                 <input type="text" value="{{ $user->class_group ?? '-' }}" readonly disabled
-                    class="w-full bg-gray-100 dark:bg-zinc-800/70 border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 rounded-lg p-2.5 text-sm cursor-not-allowed">
+                    class="w-full bg-ws-muted dark:bg-ws-dark-muted border border-ws-border dark:border-ws-dark-border text-stone-700 dark:text-stone-300 rounded-lg p-2.5 text-sm cursor-not-allowed">
             </div>
             @endif
 
             <div>
-                <label class="block text-xs font-semibold text-gray-500 dark:text-zinc-400 uppercase tracking-wider mb-1">Terdaftar Sejak</label>
+                <label class="block text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider mb-1">Terdaftar Sejak</label>
                 <input type="text" value="{{ $user->created_at ? $user->created_at->format('d M Y') : '-' }}" readonly disabled
-                    class="w-full bg-gray-100 dark:bg-zinc-800/70 border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 rounded-lg p-2.5 text-sm cursor-not-allowed">
+                    class="w-full bg-ws-muted dark:bg-ws-dark-muted border border-ws-border dark:border-ws-dark-border text-stone-700 dark:text-stone-300 rounded-lg p-2.5 text-sm cursor-not-allowed">
             </div>
         </div>
     </div>
 
     <!-- Form Ubah Password -->
-    <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
-        <div class="p-5 border-b border-gray-100 dark:border-zinc-800 {{ $formHeaderClasses }} flex items-center justify-between">
+    <div class="bg-ws-card dark:bg-ws-dark-card rounded-2xl shadow-sm border border-ws-border dark:border-ws-dark-border overflow-hidden">
+        <div class="p-5 border-b border-ws-border dark:border-ws-dark-border {{ $formHeaderClasses }} flex items-center justify-between">
             <div>
-                <h3 class="text-base font-bold text-gray-800 dark:text-zinc-100">{{ $isCashier ? 'Perbarui Kata Sandi' : 'Perbarui Password Login' }}</h3>
-                <p class="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">{{ $isCashier ? 'Gunakan minimal 6 karakter kombinasi yang mudah Anda ingat.' : 'Minimal 6 karakter untuk keamanan akses panel Admin.' }}</p>
+                <h3 class="text-base font-bold text-[#111111] dark:text-[#F8EEE8]">{{ $isCashier ? 'Perbarui Kata Sandi' : 'Perbarui Password Login' }}</h3>
+                <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">{{ $isCashier ? 'Gunakan minimal 6 karakter kombinasi yang mudah Anda ingat.' : 'Minimal 6 karakter untuk keamanan akses panel Admin.' }}</p>
             </div>
             <svg class="w-6 h-6 {{ $roleTextClasses }} shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
@@ -130,12 +130,12 @@
             @method('PUT')
 
             <div>
-                <label for="password" class="block text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-1.5">
+                <label for="password" class="block text-sm font-semibold text-stone-700 dark:text-stone-300 mb-1.5">
                     Password Baru <span class="text-red-500">*</span>
                 </label>
                 <div class="relative">
                     <input type="password" name="password" id="password" required minlength="6" placeholder="Minimal 6 karakter"
-                        class="w-full rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 {{ $inputFocusClasses }} p-2.5 text-sm font-mono pr-10 transition-colors">
+                        class="w-full rounded-lg bg-ws-muted/50 dark:bg-ws-dark-canvas border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] dark:placeholder-stone-500 {{ $inputFocusClasses }} p-2.5 text-sm font-mono pr-10 transition-colors">
                     <button type="button" onclick="togglePasswordVisibility('password')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                     </button>
@@ -143,19 +143,19 @@
             </div>
 
             <div>
-                <label for="password_confirmation" class="block text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-1.5">
+                <label for="password_confirmation" class="block text-sm font-semibold text-stone-700 dark:text-stone-300 mb-1.5">
                     Konfirmasi Password Baru <span class="text-red-500">*</span>
                 </label>
                 <div class="relative">
                     <input type="password" name="password_confirmation" id="password_confirmation" required minlength="6" placeholder="Ulangi password baru"
-                        class="w-full rounded-lg bg-white dark:bg-zinc-950/60 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 {{ $inputFocusClasses }} p-2.5 text-sm font-mono pr-10 transition-colors">
+                        class="w-full rounded-lg bg-ws-muted/50 dark:bg-ws-dark-canvas border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] dark:placeholder-stone-500 {{ $inputFocusClasses }} p-2.5 text-sm font-mono pr-10 transition-colors">
                     <button type="button" onclick="togglePasswordVisibility('password_confirmation')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                     </button>
                 </div>
             </div>
 
-            <div class="pt-3 border-t border-gray-100 dark:border-zinc-800 flex justify-end">
+            <div class="pt-3 border-t border-ws-border dark:border-ws-dark-border flex justify-end">
                 <button type="submit" class="{{ $submitClasses }} text-white font-semibold px-5 py-2.5 rounded-lg text-sm shadow-sm transition-colors cursor-pointer">
                     Simpan Password Baru
                 </button>
