@@ -7,7 +7,7 @@
     aria-expanded="true"
     aria-controls="appSidebar"
     {{ $attributes->merge([
-        'class' => 'inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white/90 text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800/90 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-zinc-700 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#005e6a]/40 dark:focus:ring-teal-400/40',
+        'class' => 'inline-flex items-center justify-center rounded-xl border border-ws-border bg-ws-muted/80 text-stone-700 hover:text-[#111111] hover:bg-ws-muted dark:border-ws-dark-border dark:bg-ws-dark-muted dark:text-stone-300 dark:hover:text-[#F8EEE8] dark:hover:bg-[#352c27] transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#005e6a]/40 dark:focus:ring-teal-400/40',
     ]) }}
 >
     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

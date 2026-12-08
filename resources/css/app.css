@@ -8,11 +8,33 @@
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Barlow Condensed', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    --color-editorial-orange: #ff5400;
+    --color-editorial-orange-dark: #d94600;
+    --color-editorial-cream: #f8eee8;
+    --color-editorial-cream-soft: #fcf7f4;
+    --color-editorial-ink: #111111;
+    --color-editorial-dark: #14110f;
+    --color-editorial-dark-card: #1e1916;
+    --color-ws-canvas: #fbf6f2;
+    --color-ws-card: #fcf7f4;
+    --color-ws-muted: #f8eee8;
+    --color-ws-border: #e5dcd5;
+    --color-ws-dark-canvas: #14110f;
+    --color-ws-dark-card: #1e1916;
+    --color-ws-dark-muted: #29221e;
+    --color-ws-dark-border: #332a24;
     --color-bni-orange: #f15a23;
     --color-bni-orange-dark: #d94814;
     --color-bni-teal: #005e6a;
     --color-bni-teal-dark: #004750;
     --color-bni-teal-light: #e6f1f2;
+}
+
+@layer utilities {
+    .font-display {
+        font-family: var(--font-display);
+    }
 }
 
 @layer base {

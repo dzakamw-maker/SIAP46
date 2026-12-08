@@ -7,6 +7,9 @@
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}?v=4">
     <link rel="icon" type="image/png" sizes="64x64" href="{{ asset('favicon.png') }}?v=4">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=4">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script>
         (function () {
             const storageKey = 'siap46-theme';
@@ -93,7 +96,7 @@
                 tooltipEl.id = 'sidebarFloatingTooltip';
                 tooltipEl.setAttribute('role', 'tooltip');
                 tooltipEl.setAttribute('aria-hidden', 'true');
-                tooltipEl.className = 'fixed z-50 px-2.5 py-1.5 rounded-lg text-xs font-medium text-white bg-zinc-900 dark:bg-zinc-800 shadow-lg border border-zinc-700/80 whitespace-nowrap pointer-events-none opacity-0 invisible transition-opacity duration-100';
+                tooltipEl.className = 'fixed z-50 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#F8EEE8] bg-[#111111] dark:bg-ws-dark-muted shadow-lg border border-ws-dark-border whitespace-nowrap pointer-events-none opacity-0 invisible transition-opacity duration-100';
                 document.body.appendChild(tooltipEl);
                 return tooltipEl;
             }
@@ -310,7 +313,7 @@
     @vite(['resources/css/app.css'])
     @stack('styles')
 </head>
-<body class="bg-gray-50 dark:bg-zinc-950 text-gray-800 dark:text-zinc-100 font-sans antialiased transition-colors duration-200">
+<body class="bg-ws-canvas dark:bg-ws-dark-canvas text-[#111111] dark:text-[#F8EEE8] font-sans antialiased selection:bg-[#FF5400] selection:text-white transition-colors duration-200">
 
     @yield('content')
 
