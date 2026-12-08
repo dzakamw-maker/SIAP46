@@ -20,46 +20,46 @@
 <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
     <form id="cashierTransactionsFilterForm" method="GET" action="{{ route('kasir.transactions') }}" class="flex flex-wrap items-end gap-2">
         <div>
-            <label for="trxSearchInput" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Cari Nasabah / No. Trx</label>
+            <label for="trxSearchInput" class="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">Cari Nasabah / No. Trx</label>
             <input
                 type="text"
                 id="trxSearchInput"
                 name="search"
                 value="{{ $search ?? '' }}"
                 placeholder="Nama, ID, atau #1..."
-                class="w-44 py-2 px-3 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 dark:placeholder-zinc-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 shadow-sm"
+                class="w-44 py-2 px-3 text-sm bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] dark:placeholder-stone-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-editorial-orange focus:border-editorial-orange shadow-sm"
             >
         </div>
 
         <div>
-            <label for="trxStartDate" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Dari Tanggal</label>
+            <label for="trxStartDate" class="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">Dari Tanggal</label>
             <input
                 type="date"
                 id="trxStartDate"
                 name="start_date"
                 value="{{ $startDate ?? '' }}"
-                class="py-2 px-3 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 shadow-sm"
+                class="py-2 px-3 text-sm bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] rounded-lg focus:outline-none focus:ring-2 focus:ring-editorial-orange focus:border-editorial-orange shadow-sm"
             >
         </div>
 
         <div>
-            <label for="trxEndDate" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Sampai Tanggal</label>
+            <label for="trxEndDate" class="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">Sampai Tanggal</label>
             <input
                 type="date"
                 id="trxEndDate"
                 name="end_date"
                 value="{{ $endDate ?? '' }}"
-                class="py-2 px-3 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-zinc-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 shadow-sm"
+                class="py-2 px-3 text-sm bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border text-[#111111] dark:text-[#F8EEE8] rounded-lg focus:outline-none focus:ring-2 focus:ring-editorial-orange focus:border-editorial-orange shadow-sm"
             >
         </div>
 
         <div>
-            <label for="trxTypeFilter" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Jenis Transaksi</label>
+            <label for="trxTypeFilter" class="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">Jenis Transaksi</label>
             <select
                 name="transaction_type_id"
                 id="trxTypeFilter"
                 onchange="this.form.submit()"
-                class="py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 shadow-sm text-gray-700 dark:text-zinc-200 cursor-pointer"
+                class="py-2 pl-3 pr-8 text-sm bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border rounded-lg focus:outline-none focus:ring-2 focus:ring-editorial-orange focus:border-editorial-orange shadow-sm text-stone-700 dark:text-stone-200 cursor-pointer"
             >
                 <option value="">Semua Jenis</option>
                 @foreach($transactionTypes as $type)
@@ -71,12 +71,12 @@
         </div>
 
         <div>
-            <label for="trxCashierFilter" class="block text-[11px] font-medium text-gray-500 dark:text-zinc-400 mb-1">Kasir</label>
+            <label for="trxCashierFilter" class="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">Kasir</label>
             <select
                 name="cashier_id"
                 id="trxCashierFilter"
                 onchange="this.form.submit()"
-                class="py-2 pl-3 pr-8 text-sm bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 shadow-sm text-gray-700 dark:text-zinc-200 cursor-pointer"
+                class="py-2 pl-3 pr-8 text-sm bg-ws-card dark:bg-ws-dark-card border border-ws-border dark:border-ws-dark-border rounded-lg focus:outline-none focus:ring-2 focus:ring-editorial-orange focus:border-editorial-orange shadow-sm text-stone-700 dark:text-stone-200 cursor-pointer"
             >
                 <option value="">Semua Kasir</option>
                 @foreach($cashiers as $cashier)
@@ -87,7 +87,7 @@
             </select>
         </div>
 
-        <button type="submit" class="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-sm font-medium shadow-sm transition-colors cursor-pointer">
+        <button type="submit" class="px-4 py-2 bg-editorial-orange hover:bg-editorial-orange-dark text-white rounded-lg text-sm font-medium shadow-sm transition-colors cursor-pointer">
             Filter
         </button>
 
@@ -101,17 +101,17 @@
 </div>
 
 @if($hasActiveFilter)
-<div class="mb-3 text-xs text-gray-500 dark:text-zinc-400 flex flex-wrap items-center justify-between gap-2">
+<div class="mb-3 text-xs text-stone-500 dark:text-stone-400 flex flex-wrap items-center justify-between gap-2">
     <span>Menampilkan <strong>{{ $transactions->total() }}</strong> transaksi sesuai filter aktif.</span>
-    <a href="{{ route('kasir.transactions') }}" class="text-orange-600 dark:text-orange-400 hover:underline font-medium">Tampilkan Semua</a>
+    <a href="{{ route('kasir.transactions') }}" class="text-editorial-orange dark:text-orange-400 hover:underline font-medium">Tampilkan Semua</a>
 </div>
 @endif
 
-<div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-800 overflow-hidden">
+<div class="bg-ws-card dark:bg-ws-dark-card rounded-xl shadow-sm border border-ws-border dark:border-ws-dark-border overflow-hidden">
     <div class="p-6">
         <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
-                <thead class="text-xs text-gray-500 dark:text-zinc-400 uppercase bg-gray-50 dark:bg-zinc-800/70">
+                <thead class="text-xs text-stone-500 dark:text-stone-400 uppercase bg-ws-muted dark:bg-ws-dark-muted">
                     <tr>
                         <th class="px-4 py-3 rounded-l-lg">No. Trx</th>
                         <th class="px-4 py-3">Tanggal</th>
@@ -128,12 +128,12 @@
                 </thead>
                 <tbody>
                     @forelse($transactions as $trx)
-                    <tr class="border-b dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors">
-                        <td class="px-4 py-3 font-semibold text-gray-700 dark:text-zinc-300">#{{ $trx->transaction_number }}</td>
+                    <tr class="border-b dark:border-ws-dark-border hover:bg-ws-muted/60 dark:hover:bg-ws-dark-muted/60 transition-colors">
+                        <td class="px-4 py-3 font-semibold text-stone-700 dark:text-stone-300">#{{ $trx->transaction_number }}</td>
                         <td class="px-4 py-3">{{ $trx->transaction_date->format('d/m/Y') }}</td>
                         <td class="px-4 py-3">
-                            <div class="font-medium text-gray-800 dark:text-zinc-100">{{ $trx->customer->customer_name ?? '-' }}</div>
-                            <div class="text-xs text-gray-400 dark:text-zinc-500 font-mono">{{ $trx->customer->customer_identifier ?? '-' }}</div>
+                            <div class="font-medium text-[#111111] dark:text-[#F8EEE8]">{{ $trx->customer->customer_name ?? '-' }}</div>
+                            <div class="text-xs text-stone-400 dark:text-stone-500 font-mono">{{ $trx->customer->customer_identifier ?? '-' }}</div>
                         </td>
                         <td class="px-4 py-3">{{ $trx->transactionType->name }}</td>
                         <td class="px-4 py-3">{{ $trx->cashier->full_name }}</td>
@@ -143,14 +143,14 @@
                         <td class="px-4 py-3 text-right">{{ $trx->cash_received !== null ? 'Rp '.number_format($trx->cash_received, 0, ',', '.') : '-' }}</td>
                         <td class="px-4 py-3 text-right">{{ $trx->change_amount !== null ? 'Rp '.number_format($trx->change_amount, 0, ',', '.') : '-' }}</td>
                         <td class="px-4 py-3 text-center">
-                            <a href="{{ route('kasir.transactions.receipt', $trx->id) }}" class="inline-flex items-center gap-1.5 text-xs text-orange-600 dark:text-orange-400 hover:text-orange-800 dark:hover:text-orange-300 bg-orange-50 dark:bg-orange-500/10 hover:bg-orange-100 dark:hover:bg-orange-500/20 border border-orange-200 dark:border-orange-500/30 px-3 py-1 rounded-md font-medium transition-colors" title="Download Struk PDF">
+                            <a href="{{ route('kasir.transactions.receipt', $trx->id) }}" class="inline-flex items-center gap-1.5 text-xs text-editorial-orange dark:text-orange-400 hover:text-orange-800 dark:hover:text-orange-300 bg-orange-50 dark:bg-orange-500/10 hover:bg-orange-100 dark:hover:bg-orange-500/20 border border-orange-200 dark:border-orange-500/30 px-3 py-1 rounded-md font-medium transition-colors" title="Download Struk PDF">
                                 Struk PDF
                             </a>
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="11" class="px-4 py-8 text-center text-gray-500 dark:text-zinc-500">Belum ada data transaksi</td>
+                        <td colspan="11" class="px-4 py-8 text-center text-gray-500 dark:text-stone-500">Belum ada data transaksi</td>
                     </tr>
                     @endforelse
                 </tbody>
