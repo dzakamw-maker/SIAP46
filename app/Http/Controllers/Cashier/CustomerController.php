@@ -8,17 +8,25 @@ use App\Models\TransactionType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+/**
+ * Controller endpoint JSON untuk pencarian nasabah dan pengecekan nomor identitas default di form kasir.
+ */
 class CustomerController extends Controller
 {
+    /**
+     * Cari daftar nasabah default berdasarkan jenis transaksi dan kata kunci nama/identitas.
+     */
     public function searchCustomers(Request $request): JsonResponse
     {
         $typeId = $request->query('transaction_type_id');
         $search = trim((string) $request->query('q', ''));
 
+        // Kembalikan array kosong jika jenis layanan belum dipilih atau kata kunci kosong
         if (! $typeId || $search === '') {
             return response()->json([]);
         }
 
+        // Cari hanya nasabah yang ditandai default pada layanan terkait
         $query = Customer::where('transaction_type_id', $typeId)
             ->where('is_default', true)
             ->where(function ($q) use ($search): void {
@@ -26,6 +34,7 @@ class CustomerController extends Controller
                     ->orWhere('customer_name', 'like', "%{$search}%");
             });
 
+        // Ambil maksimal 10 nasabah default terbaru yang cocok untuk autocomplete
         $customers = $query->latest('updated_at')
             ->limit(10)
             ->get(['id', 'customer_identifier', 'customer_name', 'is_default']);
@@ -33,6 +42,9 @@ class CustomerController extends Controller
         return response()->json($customers);
     }
 
+    /**
+     * Periksa apakah nama nasabah sudah memiliki nomor rekening/identitas default pada layanan terpilih.
+     */
     public function checkCustomerDefault(Request $request): JsonResponse
     {
         $typeId = $request->query('transaction_type_id');
@@ -47,6 +59,7 @@ class CustomerController extends Controller
             ]);
         }
 
+        // Normalisasi prefiks kode institusi SPP sebelum membandingkan dengan identitas default
         $selectedType = TransactionType::find($typeId);
         $isSpp = $selectedType?->isSpp() ?? false;
 
@@ -62,6 +75,7 @@ class CustomerController extends Controller
             })
             ->first();
 
+        // Kembalikan info apakah nama nasabah sudah punya identitas default yang cocok
         if ($defaultCustomer) {
             return response()->json([
                 'has_default' => true,

@@ -16,8 +16,14 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
 
+/**
+ * Controller Admin untuk memantau mutasi stok materai, ekspor laporan, dan mengatur harga jual/modal materai.
+ */
 class StampController extends Controller
 {
+    /**
+     * Tampilkan riwayat pergerakan stok materai atau layani data tabel AJAX.
+     */
     public function stamps(Request $request): View|JsonResponse
     {
         $dateRange = Transaction::extractReportDateRange($request);
@@ -78,6 +84,9 @@ class StampController extends Controller
         ]);
     }
 
+    /**
+     * Ekspor laporan mutasi stok materai ke format Excel atau PDF.
+     */
     public function exportStamps(Request $request, string $format, ReportExportService $exporter): StreamedResponse|Response
     {
         $dateRange = Transaction::extractReportDateRange($request);
@@ -178,8 +187,12 @@ class StampController extends Controller
         );
     }
 
+    /**
+     * Perbarui harga jual dan harga modal (beli) materai pada pengaturan sistem.
+     */
     public function updateStampSettings(Request $request): RedirectResponse
     {
+        // Validasi harga jual tidak boleh lebih kecil dari harga beli (modal) materai
         $validated = $request->validate([
             'stamp_selling_price' => ['required', 'numeric', 'min:0', 'gte:stamp_cost_price'],
             'stamp_cost_price' => ['required', 'numeric', 'min:0'],
@@ -193,6 +206,7 @@ class StampController extends Controller
             'stamp_cost_price.min' => 'Harga beli (modal) materai tidak boleh negatif.',
         ]);
 
+        // Simpan harga jual dan harga modal materai dalam satuan rupiah bulat
         Setting::setValue(Setting::STAMP_SELLING_PRICE, (int) round((float) $validated['stamp_selling_price']));
         Setting::setValue(Setting::STAMP_COST_PRICE, (int) round((float) $validated['stamp_cost_price']));
 
@@ -211,6 +225,7 @@ class StampController extends Controller
      */
     private function buildStampsQuery(string $movementType, array $dateRange): Builder
     {
+        // Terapkan filter rentang tanggal dan jenis pergerakan stok (restock/sale/adjustment)
         return StampDutyRecord::with('cashier')
             ->when($dateRange['start_date'] !== null, fn (Builder $q) => $q->whereDate('record_date', '>=', $dateRange['start_date']))
             ->when($dateRange['end_date'] !== null, fn (Builder $q) => $q->whereDate('record_date', '<=', $dateRange['end_date']))
@@ -226,6 +241,7 @@ class StampController extends Controller
 
     private function resolveStampMovementLabel(StampDutyRecord $record): string
     {
+        // Ubah angka pergerakan stok menjadi label teks yang mudah dibaca pada tabel/ekspor
         if ((int) $record->quantity_purchased > 0) {
             return 'Restock Masuk';
         }

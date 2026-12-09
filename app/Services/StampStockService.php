@@ -5,6 +5,9 @@ namespace App\Services;
 use App\Models\StampDutyRecord;
 use App\Models\Transaction;
 
+/**
+ * Service untuk menjaga konsistensi dan rekonsiliasi stok materai terhadap data transaksi.
+ */
 class StampStockService
 {
     /**

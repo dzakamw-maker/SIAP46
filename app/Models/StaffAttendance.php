@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Model presensi shift harian kasir (jam masuk, jam pulang, dan durasi kerja).
+ */
 class StaffAttendance extends Model
 {
     use HasFactory;
@@ -22,6 +25,9 @@ class StaffAttendance extends Model
         ];
     }
 
+    /**
+     * Kasir pemilik catatan presensi ini.
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -89,6 +95,7 @@ class StaffAttendance extends Model
             return '-';
         }
 
+        // Konversi selisih menit kerja menjadi format jam dan menit (mis. 4j 30m)
         $totalMinutes = (int) $this->checked_in_at->diffInMinutes($this->checked_out_at);
         $hours = intdiv($totalMinutes, 60);
         $minutes = $totalMinutes % 60;
@@ -106,6 +113,7 @@ class StaffAttendance extends Model
             return '-';
         }
 
+        // Ubah zona waktu timestamp ke timezone aplikasi lalu format sebagai JJ:MM
         $formatted = $timestamp->timezone(config('app.timezone'))->format('H:i');
 
         return $withSuffix ? $formatted.' '.self::timezoneLabel() : $formatted;
@@ -117,6 +125,7 @@ class StaffAttendance extends Model
             return '';
         }
 
+        // Format angka jam/menit tanpa label zona waktu untuk nilai input <input type="time">
         return $timestamp->timezone(config('app.timezone'))->format('H:i');
     }
 }

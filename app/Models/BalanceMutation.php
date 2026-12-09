@@ -12,6 +12,9 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
+/**
+ * Model mutasi modal untuk mencatat perpindahan atau penambahan/penarikan saldo BNI dan kas fisik.
+ */
 class BalanceMutation extends Model
 {
     public const TYPE_TOPUP_BNI = 'topup_bni';
@@ -110,20 +113,24 @@ class BalanceMutation extends Model
      */
     public static function ensureSufficientBalances(CarbonInterface $date, array $deltas, ?DailyRecap $lockedRecap = null): void
     {
+        // Lewati kalkulasi jika mutasi hanya menambah saldo (tidak ada pengurangan)
         if ($deltas['bni_delta'] >= 0 && $deltas['cash_delta'] >= 0) {
             return;
         }
 
+        // Hitung posisi saldo BNI dan kas sistem terkini sebagai batas maksimal penarikan
         $balances = DailyRecap::calculateSystemBalancesForDate($date, $lockedRecap);
         $currentBniBalance = (float) $balances['system_bni_balance'];
         $currentCashAmount = (float) $balances['system_cash_amount'];
 
+        // Tolak jika penarikan saldo BNI melebihi sisa saldo BNI sistem saat ini
         if ($deltas['bni_delta'] < 0 && ($currentBniBalance + $deltas['bni_delta']) < 0) {
             throw ValidationException::withMessages([
                 'amount' => 'Nominal penarikan melebihi sisa saldo BNI saat ini (Rp '.number_format($currentBniBalance, 0, ',', '.').').',
             ]);
         }
 
+        // Tolak jika penarikan kas tunai melebihi sisa kas laci sistem saat ini
         if ($deltas['cash_delta'] < 0 && ($currentCashAmount + $deltas['cash_delta']) < 0) {
             throw ValidationException::withMessages([
                 'amount' => 'Nominal melebihi sisa kas tunai laci saat ini (Rp '.number_format($currentCashAmount, 0, ',', '.').').',
@@ -178,15 +185,18 @@ class BalanceMutation extends Model
         string $actorFallback,
         ?Closure $afterCreate = null,
     ): string {
+        // Hitung arah perubahan saldo (+/-) lalu simpan mutasi secara atomik
         $deltas = self::deltasFor($type, $amount);
 
         DB::transaction(function () use ($date, $type, $amount, $notes, $deltas, $afterCreate): void {
+            // Kunci rekap hari terkait agar pengecekan saldo tidak balapan antar permintaan
             $lockedRecap = DailyRecap::whereDate('recap_date', $date)
                 ->lockForUpdate()
                 ->first();
 
             self::ensureSufficientBalances($date, $deltas, $lockedRecap);
 
+            // Jika saldo cukup, simpan catatan mutasi modal baru ke database
             self::create([
                 'mutation_date' => $date->toDateString(),
                 'type' => $type,
@@ -197,11 +207,13 @@ class BalanceMutation extends Model
                 'notes' => $notes,
             ]);
 
+            // Jalankan callback tambahan (mis. update saldo berjalan atau rekalkulasi EOD) jika disediakan
             if ($afterCreate !== null) {
                 $afterCreate($lockedRecap, $deltas);
             }
         });
 
+        // Tandai EOD hari tersebut perlu diperbarui karena ada mutasi baru
         $label = self::TYPES[$type]['label'];
 
         DailyRecap::markNeedsEodUpdateForDate($date, [
@@ -229,6 +241,7 @@ class BalanceMutation extends Model
             return '';
         }
 
+        // Susun tag dampak singkat (contoh: "+BNI, -Kas") berdasarkan arah delta
         $parts = [];
         if ($spec['bni_sign'] !== 0) {
             $parts[] = ($spec['bni_sign'] > 0 ? '+' : '-').'BNI';

@@ -15,6 +15,9 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Service untuk mengekspor laporan operasional ke format Excel (.xlsx) dan PDF.
+ */
 class ReportExportService
 {
     /**
@@ -25,6 +28,7 @@ class ReportExportService
      */
     public function buildMetadata(string $periodLabel, array $filterNotes, string $countLabel): array
     {
+        // Kembalikan pasangan key-value metadata untuk dicetak di bagian atas file laporan
         return [
             'Periode' => $periodLabel,
             'Filter Aktif' => empty($filterNotes) ? 'Semua Data' : implode(' | ', $filterNotes),
@@ -54,6 +58,7 @@ class ReportExportService
         array $numericColumns = [],
         ?array $totalRow = null,
     ): StreamedResponse {
+        // Inisialisasi workbook Excel baru dan hitung jumlah kolom tabel
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Laporan');

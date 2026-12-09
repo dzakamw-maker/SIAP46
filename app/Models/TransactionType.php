@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Model jenis layanan transaksi (Tarik Tunai, Transfer, SPP, Materai, dll.) beserta tarif defaultnya.
+ */
 class TransactionType extends Model
 {
     protected $guarded = [];
@@ -40,18 +43,28 @@ class TransactionType extends Model
         ];
     }
 
+    /**
+     * Ambil tarif admin default berdasarkan kode layanan.
+     */
     public static function defaultAdminFeeForCode(string $code): int
     {
         return self::DEFAULT_FEE_OVERRIDES[strtolower($code)]['admin'] ?? self::DEFAULT_ADMIN_FEE;
     }
 
+    /**
+     * Ambil tarif fee agen default berdasarkan kode layanan.
+     */
     public static function defaultAgentFeeForCode(string $code): int
     {
         return self::DEFAULT_FEE_OVERRIDES[strtolower($code)]['agent'] ?? self::DEFAULT_AGENT_FEE;
     }
 
+    /**
+     * Cek apakah jenis transaksi ini merupakan layanan pembelian materai.
+     */
     public function isMaterai(): bool
     {
+        // Cek apakah kode atau nama layanan mengandung kata 'materai' / 'mtr'
         $code = strtolower((string) $this->code);
         $name = strtolower((string) $this->name);
 
@@ -60,16 +73,24 @@ class TransactionType extends Model
             || str_contains($name, 'materai');
     }
 
+    /**
+     * Cek apakah jenis transaksi ini merupakan layanan tarik tunai.
+     */
     public function isTarikTunai(): bool
     {
+        // Cek apakah kode atau nama layanan mengandung kata 'tarik'
         $code = strtolower((string) $this->code);
         $name = strtolower((string) $this->name);
 
         return str_contains($code, 'tarik') || str_contains($name, 'tarik');
     }
 
+    /**
+     * Cek apakah jenis transaksi ini merupakan layanan pembayaran SPP.
+     */
     public function isSpp(): bool
     {
+        // Cek apakah kode atau nama layanan mengandung kata 'spp'
         $code = strtolower((string) $this->code);
         $name = strtolower((string) $this->name);
 

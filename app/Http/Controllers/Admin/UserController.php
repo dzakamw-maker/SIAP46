@@ -16,10 +16,16 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
 
+/**
+ * Controller Admin untuk manajemen akun pengguna (CRUD, impor massal spreadsheet, dan aktivasi/nonaktif kasir).
+ */
 class UserController extends Controller
 {
     private const ALLOWED_ROLES = ['Admin', 'Kasir'];
 
+    /**
+     * Tampilkan daftar pengguna atau layani permintaan DataTables AJAX.
+     */
     public function users(Request $request): View|JsonResponse
     {
         $search = trim((string) $request->query('search', ''));
@@ -119,6 +125,9 @@ class UserController extends Controller
         ));
     }
 
+    /**
+     * Kembalikan daftar seluruh akun Kasir beserta status aktifnya untuk pilihan aksi massal.
+     */
     public function cashierOptions(): JsonResponse
     {
         $cashierUsers = User::whereRelation('role', 'name', 'Kasir')
@@ -144,6 +153,9 @@ class UserController extends Controller
         return response()->json(['cashiers' => $cashiers]);
     }
 
+    /**
+     * Tampilkan halaman form tambah pengguna baru.
+     */
     public function createUser(): View
     {
         $roles = $this->availableRoles();
@@ -151,6 +163,9 @@ class UserController extends Controller
         return view('admin.users-create', compact('roles'));
     }
 
+    /**
+     * Validasi dan simpan akun pengguna baru ke database.
+     */
     public function storeUser(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -176,6 +191,9 @@ class UserController extends Controller
         return redirect()->route('admin.users')->with('success', 'User '.$validated['full_name'].' berhasil ditambahkan!');
     }
 
+    /**
+     * Unduh template Excel (.xlsx) untuk impor akun Kasir secara massal.
+     */
     public function downloadUserTemplate(): StreamedResponse
     {
         $headers = [
@@ -197,6 +215,9 @@ class UserController extends Controller
         }, 200, $headers);
     }
 
+    /**
+     * Proses impor akun Kasir dari file Excel/CSV melalui UserImportService.
+     */
     public function importUsers(Request $request, UserImportService $importer): RedirectResponse
     {
         $request->validate([
@@ -222,6 +243,9 @@ class UserController extends Controller
         return redirect()->route('admin.users')->with('success', $result['message']);
     }
 
+    /**
+     * Tampilkan halaman form edit data pengguna.
+     */
     public function editUser(User $user): View
     {
         $roles = $this->availableRoles();
@@ -229,6 +253,9 @@ class UserController extends Controller
         return view('admin.users-edit', compact('user', 'roles'));
     }
 
+    /**
+     * Perbarui data akun pengguna (password hanya diubah jika kolom password diisi).
+     */
     public function updateUser(Request $request, User $user): RedirectResponse
     {
         $validated = $request->validate([
@@ -272,39 +299,57 @@ class UserController extends Controller
         return redirect()->route('admin.users')->with('success', 'Data user '.$user->full_name.' berhasil diperbarui!');
     }
 
+    /**
+     * Tampilkan halaman konfirmasi hapus pengguna jika memenuhi syarat penghapusan.
+     */
     public function deleteUser(User $user): View|RedirectResponse
     {
         if ($blockedRedirect = $this->ensureCanDeleteUser($user)) {
             return $blockedRedirect;
         }
 
+        // Jika lolos validasi histori operasional, tampilkan halaman konfirmasi hapus
         return view('admin.users-delete', compact('user'));
     }
 
+    /**
+     * Hapus akun pengguna secara permanen setelah lolos validasi histori operasional.
+     */
     public function destroyUser(User $user): RedirectResponse
     {
         if ($blockedRedirect = $this->ensureCanDeleteUser($user)) {
             return $blockedRedirect;
         }
 
+        // Hapus akun pengguna secara permanen dari database setelah lolos validasi
         $fullName = $user->full_name;
         $user->delete();
 
         return redirect()->route('admin.users')->with('success', 'User '.$fullName.' berhasil dihapus secara permanen.');
     }
 
+    /**
+     * Aktifkan kembali akun Kasir yang dipilih secara massal.
+     */
     public function activateCashiers(Request $request): RedirectResponse
     {
         return $this->toggleSelectedCashiersStatus($request, true);
     }
 
+    /**
+     * Nonaktifkan akun Kasir yang dipilih secara massal.
+     */
     public function deactivateAllCashiers(Request $request): RedirectResponse
     {
         return $this->toggleSelectedCashiersStatus($request, false);
     }
 
+    /**
+     * Ubah status aktif/nonaktif satu akun pengguna dengan menjaga minimal satu Admin tetap aktif.
+     */
     public function toggleUserStatus(User $user): RedirectResponse
     {
+        // Cegah Admin menonaktifkan akunnya sendiri atau menonaktifkan satu-satunya Admin aktif tersisa
         if ($user->id === (auth()->id() ?? 0)) {
             return back(fallback: route('admin.users'))
                 ->with('error', 'Anda tidak dapat mengubah status aktif akun Anda sendiri.');
@@ -325,6 +370,7 @@ class UserController extends Controller
             }
         }
 
+        // Ubah nilai is_active akun lalu kembali ke halaman sebelumnya dengan pesan status
         $user->update(['is_active' => $nextActive]);
         $statusLabel = $nextActive ? 'diaktifkan kembali' : 'dinonaktifkan';
 
@@ -332,6 +378,9 @@ class UserController extends Controller
             ->with('success', "Akun {$user->full_name} berhasil {$statusLabel}.");
     }
 
+    /**
+     * Hapus permanen akun Kasir terpilih yang belum memiliki histori transaksi, presensi, mutasi, atau EOD.
+     */
     public function deleteAllCashiers(Request $request): RedirectResponse
     {
         $resolved = $this->resolveSelectedCashiers($request);
@@ -339,6 +388,7 @@ class UserController extends Controller
             return $resolved['error'];
         }
 
+        // Tolak penghapusan massal jika ada kasir terpilih yang sudah memiliki histori operasional
         $cashierIds = $resolved['ids'];
         if (User::anyHasOperationalHistory($cashierIds)) {
             return redirect()->route('admin.users')->with(

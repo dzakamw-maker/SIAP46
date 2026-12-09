@@ -21,8 +21,14 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
 
+/**
+ * Controller Admin untuk memantau seluruh transaksi, mengekspor laporan, dan membatalkan/menghapus transaksi.
+ */
 class TransactionController extends Controller
 {
+    /**
+     * Tampilkan daftar transaksi dengan filter atau layani permintaan DataTables AJAX.
+     */
     public function transactions(Request $request): View|JsonResponse
     {
         $dateRange = Transaction::extractReportDateRange($request);
@@ -81,6 +87,9 @@ class TransactionController extends Controller
         ]);
     }
 
+    /**
+     * Ekspor daftar transaksi ke format Excel atau PDF sesuai filter yang sedang aktif.
+     */
     public function exportTransactions(Request $request, string $format, ReportExportService $exporter): StreamedResponse|Response
     {
         $dateRange = Transaction::extractReportDateRange($request);
@@ -198,12 +207,16 @@ class TransactionController extends Controller
         );
     }
 
+    /**
+     * Hapus transaksi, kembalikan stok materai jika terkait, hapus nasabah yatim, dan rekalkulasi saldo BNI.
+     */
     public function destroyTransaction(Transaction $transaction, BniTrailService $bniTrail): RedirectResponse
     {
         $txDate = $transaction->transaction_date
             ? Carbon::parse($transaction->transaction_date)
             : today();
 
+        // Tolak penghapusan jika EOD pada tanggal transaksi sudah diverifikasi dan dikunci oleh Guru
         if (DailyRecap::isLockedForDate($txDate)) {
             return redirect()->route('admin.transactions')->with(
                 'error',
@@ -211,6 +224,7 @@ class TransactionController extends Controller
             );
         }
 
+        // Simpan info ringkas transaksi sebelum dihapus untuk log perubahan EOD
         $trxNumber = $transaction->transaction_number;
         $txTypeName = $transaction->transactionType?->name ?? 'Transaksi';
         $txAmount = (float) $transaction->amount;
@@ -221,6 +235,7 @@ class TransactionController extends Controller
 
             $isMaterai = $transaction->transactionType?->isMaterai() ?? false;
 
+            // Jika transaksi adalah pembelian materai, kembalikan stok materai yang sempat terpotong
             if ($isMaterai) {
                 $relatedStamp = StampDutyRecord::whereDate('record_date', $txDate)
                     ->where('quantity_sold', '>', 0)
@@ -254,6 +269,7 @@ class TransactionController extends Controller
                 }
             }
 
+            // Bersihkan data nasabah jika tidak lagi memiliki transaksi lain agar tabel nasabah tetap rapi
             $customer = $transaction->customer;
             $transaction->delete();
 
@@ -261,11 +277,13 @@ class TransactionController extends Controller
                 $customer->delete();
             }
 
+            // Rekalkulasi ulang rantai saldo BNI di tanggal transaksi jika ada saldo awal yang terlacak
             if ($startingBalance !== null) {
                 $bniTrail->recalculateForDate(Carbon::parse($txDate), $startingBalance);
             }
         });
 
+        // Tandai EOD pada tanggal transaksi perlu diperbarui karena ada transaksi yang dihapus
         DailyRecap::markNeedsEodUpdateForDate($txDate, [
             'action' => 'transaction_deleted',
             'title' => 'Hapus Transaksi #'.$trxNumber,

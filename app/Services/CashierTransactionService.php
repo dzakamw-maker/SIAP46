@@ -11,6 +11,9 @@ use App\Models\TransactionType;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * Service inti untuk memproses transaksi kasir (validasi stok/saldo, kalkulasi biaya, hingga tutup buku).
+ */
 class CashierTransactionService
 {
     /**
@@ -22,6 +25,7 @@ class CashierTransactionService
      */
     public function process(TransactionType $type, array $validated, array $options = []): array
     {
+        // Siapkan stok materai & tarif dasar sebelum membedakan alur materai vs layanan reguler
         $isMaterai = $type->isMaterai();
         $isSpp = $type->isSpp();
 
@@ -29,11 +33,13 @@ class CashierTransactionService
         $stampPrice = (float) Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
         $quantityPurchased = 1;
 
+        // Validasi stok materai dan hitung nominal transaksi sesuai jenis layanan
         if ($isMaterai) {
             $hasStampQty = ! empty($options['has_stamp_quantity']);
             $hasAmount = ! empty($options['has_amount']);
             $quantityPurchased = $hasStampQty ? (int) $validated['stamp_quantity'] : 1;
 
+            // Tolak jika stok materai kosong atau kurang dari jumlah yang dibeli
             if ($stampsStock <= 0) {
                 return [
                     'ok' => false,
@@ -64,14 +70,17 @@ class CashierTransactionService
         $customerName = trim((string) $validated['customer_name']);
         $customerIdent = trim((string) ($validated['customer_identifier'] ?? ''));
 
+        // Pembayaran SPP sekolah wajib diawali kode institusi 98844565
         if ($isSpp && $customerIdent !== '' && ! str_starts_with($customerIdent, '98844565')) {
             $customerIdent = '98844565'.$customerIdent;
         }
 
+        // Transaksi materai tidak mewajibkan nomor identitas nasabah, buat kode unik otomatis jika kosong
         if ($isMaterai && $customerIdent === '') {
             $customerIdent = 'MTR-'.now()->format('YmdHis').'-'.strtoupper(Str::random(4));
         }
 
+        // Cari apakah nasabah sudah punya identitas default pada layanan ini
         $existingDefault = Customer::where('transaction_type_id', $type->id)
             ->where('is_default', true)
             ->where(function ($q) use ($customerName): void {
@@ -87,8 +96,10 @@ class CashierTransactionService
             $customerIdent
         );
 
+        // Pada Tarik Tunai, uang yang dibayar nasabah di loket hanyalah biaya admin (pokoknya cair dari laci ke nasabah)
         $totalPayment = $amount + $adminFee;
         $dueAmount = $type->isTarikTunai() ? $adminFee : $totalPayment;
+        // Validasi uang tunai yang diterima tidak kurang dari tagihan, lalu hitung kembalian
         $cashReceived = isset($validated['cash_received']) && $validated['cash_received'] !== ''
             ? (float) $validated['cash_received']
             : $dueAmount;
@@ -113,16 +124,19 @@ class CashierTransactionService
             $quantityPurchased, $stampPrice, $stampsStock,
             &$txNumber, &$createdTransaction, &$createdCustomer, &$insufficientBniBalance
         ): void {
+            // Kunci baris rekap hari ini dan nomor urut transaksi untuk mencegah race condition antar kasir
             $todayRecap = DailyRecap::whereDate('recap_date', today())
                 ->lockForUpdate()
                 ->first();
 
+            // Hitung estimasi saldo BNI setelah transaksi dan batalkan jika saldo BNI akan minus
             $currentBniBalance = $this->resolveCurrentBniBalance($todayRecap);
             $isTarikTunai = $type->isTarikTunai();
 
             $bniBalanceAfter = null;
             if ($currentBniBalance !== null) {
-                if ($isMaterai) {
+                // Validasi stok materai dan hitung nominal transaksi sesuai jenis layanan
+        if ($isMaterai) {
                     $bniBalanceAfter = $currentBniBalance;
                 } elseif ($isTarikTunai) {
                     $bniBalanceAfter = $currentBniBalance + $amount;
@@ -137,6 +151,7 @@ class CashierTransactionService
                 return;
             }
 
+            // Simpan atau perbarui data nasabah serta catat transaksi dengan nomor urut baru
             if (! $isMaterai && $shouldBeDefault && $existingDefault && $existingDefault->customer_identifier !== $customerIdent) {
                 $existingDefault->update(['is_default' => false]);
             }
@@ -174,7 +189,8 @@ class CashierTransactionService
                 'notes' => $validated['notes'] ?? null,
             ]);
 
-            if ($isMaterai) {
+            // Validasi stok materai dan hitung nominal transaksi sesuai jenis layanan
+        if ($isMaterai) {
                 StampDutyRecord::create([
                     'record_date' => today(),
                     'quantity_sold' => $quantityPurchased,
@@ -201,6 +217,7 @@ class CashierTransactionService
             ];
         }
 
+        // Tandai EOD hari ini perlu diperbarui jika kasir sudah sempat menutup buku sebelumnya
         DailyRecap::markNeedsEodUpdateForDate(today(), [
             'action' => 'transaction_created',
             'title' => 'Transaksi Baru #'.$txNumber,
@@ -216,8 +233,12 @@ class CashierTransactionService
         ];
     }
 
+    /**
+     * Tentukan apakah nomor rekening/identitas nasabah harus disimpan sebagai default.
+     */
     private function resolveIsDefault(bool $isMaterai, mixed $isDefaultInput, ?Customer $existingDefault, string $customerIdent): bool
     {
+        // Validasi stok materai dan hitung nominal transaksi sesuai jenis layanan
         if ($isMaterai) {
             return false;
         }
@@ -233,6 +254,9 @@ class CashierTransactionService
         return $existingDefault !== null && $existingDefault->customer_identifier === $customerIdent;
     }
 
+    /**
+     * Ambil saldo BNI terkini dari kalkulasi rekap hari ini atau transaksi terakhir yang tercatat.
+     */
     private function resolveCurrentBniBalance(?DailyRecap $todayRecap): ?float
     {
         if ($todayRecap && $todayRecap->opening_bni_balance !== null) {

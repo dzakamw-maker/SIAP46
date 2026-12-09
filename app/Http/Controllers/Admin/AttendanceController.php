@@ -18,13 +18,20 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
 
+/**
+ * Controller Admin untuk mengelola presensi kasir, kuota kasir aktif harian, dan ekspor laporan absensi.
+ */
 class AttendanceController extends Controller
 {
+    /**
+     * Tampilkan daftar presensi kasir atau layani data tabel AJAX beserta pengaturan kuota harian.
+     */
     public function attendance(Request $request): View|JsonResponse
     {
         $dateRange = Transaction::extractReportDateRange($request);
         $filters = $this->extractAttendanceFilters($request);
 
+        // Layani permintaan server-side DataTables jika dipanggil lewat AJAX
         if ($request->ajax()) {
             $query = $this->buildAttendanceQuery($filters, $dateRange);
 
@@ -70,8 +77,12 @@ class AttendanceController extends Controller
         ]);
     }
 
+    /**
+     * Perbarui batas maksimal kasir yang dapat bertugas bersamaan dalam satu hari.
+     */
     public function updateCashierQuota(Request $request): RedirectResponse
     {
+        // Validasi kuota maksimal kasir (1 s.d. 20) lalu simpan ke tabel settings
         $validated = $request->validate([
             'max_daily_cashiers' => ['required', 'integer', 'min:1', 'max:20'],
         ], [
@@ -87,8 +98,12 @@ class AttendanceController extends Controller
             ->with('success', 'Target kasir harian berhasil diperbarui menjadi '.$validated['max_daily_cashiers'].' siswa.');
     }
 
+    /**
+     * Ekspor laporan presensi kasir ke format Excel atau PDF sesuai filter aktif.
+     */
     public function exportAttendance(Request $request, string $format, ReportExportService $exporter): StreamedResponse|Response
     {
+        // Susun ringkasan statistik dan kirim data presensi ke exporter Excel/PDF
         $dateRange = Transaction::extractReportDateRange($request);
         $filters = $this->extractAttendanceFilters($request);
 
@@ -189,8 +204,12 @@ class AttendanceController extends Controller
         );
     }
 
+    /**
+     * Koreksi jam masuk, jam pulang, serta catatan siswa/guru pada data presensi tertentu.
+     */
     public function updateAttendance(Request $request, StaffAttendance $attendance): RedirectResponse
     {
+        // Validasi kuota maksimal kasir (1 s.d. 20) lalu simpan ke tabel settings
         $validated = $request->validate([
             'checked_in_time' => ['nullable', 'date_format:H:i'],
             'checked_out_time' => ['nullable', 'date_format:H:i'],
@@ -203,6 +222,7 @@ class AttendanceController extends Controller
             'teacher_note.max' => 'Catatan guru maksimal 255 karakter.',
         ]);
 
+        // Konversi input jam masuk/pulang (H:i) sesuai zona waktu aplikasi lalu validasi urutannya
         $dateStr = $attendance->attendance_date?->format('Y-m-d') ?? today()->format('Y-m-d');
         $timezone = config('app.timezone');
 
@@ -232,6 +252,7 @@ class AttendanceController extends Controller
             ]);
         }
 
+        // Simpan perubahan jam masuk/pulang dan catatan ke database
         $attendance->update([
             'checked_in_at' => $checkedInAt,
             'checked_out_at' => $checkedOutAt,

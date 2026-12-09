@@ -13,10 +13,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Yajra\DataTables\Facades\DataTables;
 
+/**
+ * Controller Admin untuk mengelola data nasabah (daftar, ubah identitas/default, dan hapus).
+ */
 class CustomerController extends Controller
 {
+    /**
+     * Tampilkan halaman daftar nasabah atau layani permintaan DataTables AJAX.
+     */
     public function customers(Request $request): View|JsonResponse
     {
+        // Susun query nasabah beserta jumlah transaksi untuk filter pencarian & status default
         $search = trim((string) $request->query('search', ''));
         $selectedTypeId = $request->filled('transaction_type_id') ? (int) $request->query('transaction_type_id') : null;
         $defaultFilter = trim((string) $request->query('is_default', ''));
@@ -35,6 +42,7 @@ class CustomerController extends Controller
             ->orderByDesc('is_default')
             ->orderBy('customer_name');
 
+        // Layani permintaan server-side DataTables jika dipanggil lewat AJAX
         if ($request->ajax()) {
             return DataTables::eloquent($baseQuery)
                 ->addColumn('service_name', static fn (Customer $c): string => e($c->transactionType?->name ?? '-'))
@@ -89,6 +97,9 @@ class CustomerController extends Controller
         ));
     }
 
+    /**
+     * Perbarui data nasabah, termasuk penandaan identitas default dan prefiks nomor SPP.
+     */
     public function updateCustomer(Request $request, Customer $customer): RedirectResponse
     {
         $customer->loadMissing('transactionType');
@@ -102,6 +113,7 @@ class CustomerController extends Controller
             'customer_identifier.required' => 'Nomor / ID identitas nasabah wajib diisi.',
         ]);
 
+        // Normalisasi prefiks SPP dan cegah duplikasi nomor identitas pada layanan yang sama
         $customerName = trim($validated['customer_name']);
         $customerIdent = trim($validated['customer_identifier']);
 
@@ -122,7 +134,9 @@ class CustomerController extends Controller
 
         $isDefault = $request->boolean('is_default');
 
+        // Simpan pembaruan data nasabah sekaligus mencatat siapa yang terakhir mengedit
         DB::transaction(function () use ($customer, $customerName, $customerIdent, $isDefault): void {
+            // Pastikan hanya ada satu identitas default per nama nasabah dan jenis layanan
             if ($isDefault) {
                 Customer::where('transaction_type_id', $customer->transaction_type_id)
                     ->where('id', '!=', $customer->id)
@@ -142,8 +156,12 @@ class CustomerController extends Controller
             ->with('success', 'Data nasabah '.$customerName.' berhasil diperbarui.');
     }
 
+    /**
+     * Hapus data nasabah jika belum pernah digunakan dalam transaksi apa pun.
+     */
     public function destroyCustomer(Customer $customer): RedirectResponse
     {
+        // Tolak penghapusan jika nasabah masih terhubung dengan riwayat transaksi
         if ($customer->transactions()->exists()) {
             return redirect()->route('admin.customers')->with(
                 'error',

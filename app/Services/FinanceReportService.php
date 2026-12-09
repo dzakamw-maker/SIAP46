@@ -9,6 +9,9 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
+/**
+ * Service untuk menyusun ringkasan laporan keuangan, rincian per layanan, dan tren harian.
+ */
 class FinanceReportService
 {
     /**
@@ -33,10 +36,12 @@ class FinanceReportService
      */
     public function summarizePeriod(?string $startDate, ?string $endDate): array
     {
+        // Ambil transaksi dan catatan stok materai pada rentang tanggal terpilih
         $transactions = $this->periodTransactions($startDate, $endDate);
         $stampSales = $this->periodStampRecords($startDate, $endDate, 'sale');
         $stampRestocks = $this->periodStampRecords($startDate, $endDate, 'restock');
 
+        // Jumlahkan total nominal, biaya admin, fee agen, dan total pembayaran
         $totalTransactions = $transactions->count();
         $totalAmount = round((float) $transactions->sum('amount'), 2);
         $totalAdminFee = round((float) $transactions->sum('admin_fee'), 2);
@@ -50,6 +55,7 @@ class FinanceReportService
         $stampSellingPrice = max(1, Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000));
         $stampCostPrice = (float) Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
 
+        // Hitung kuantitas terjual & omzet materai dari log stok, atau estimasikan dari nominal transaksi
         if ($stampSales->isNotEmpty()) {
             $materaiQtySold = (int) $stampSales->sum('quantity_sold');
             $materaiRevenue = round((float) $stampSales->sum('amount'), 2);
@@ -58,10 +64,12 @@ class FinanceReportService
             $materaiQtySold = $materaiRevenue > 0 ? (int) round($materaiRevenue / $stampSellingPrice) : 0;
         }
 
+        // Laba bersih = total fee agen layanan + margin penjualan materai (omzet - HPP)
         $materaiCogs = round($materaiQtySold * $stampCostPrice, 2);
         $materaiProfit = round($materaiRevenue - $materaiCogs, 2);
         $netProfit = round($totalAgentFee + $materaiProfit, 2);
 
+        // Kembalikan seluruh metrik ringkasan periode dalam satu array terstruktur
         return [
             'total_transactions' => $totalTransactions,
             'total_amount' => $totalAmount,
@@ -99,6 +107,7 @@ class FinanceReportService
      */
     public function serviceBreakdown(?string $startDate, ?string $endDate): Collection
     {
+        // Ambil transaksi dan catatan stok materai pada rentang tanggal terpilih
         $transactions = $this->periodTransactions($startDate, $endDate);
         if ($transactions->isEmpty()) {
             return collect();

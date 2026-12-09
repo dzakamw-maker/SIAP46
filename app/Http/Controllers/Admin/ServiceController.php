@@ -14,8 +14,14 @@ use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Yajra\DataTables\Facades\DataTables;
 
+/**
+ * Controller Admin untuk mengelola katalog jenis layanan transaksi beserta tarif admin dan fee agen.
+ */
 class ServiceController extends Controller
 {
+    /**
+     * Tampilkan daftar layanan transaksi atau layani data tabel AJAX.
+     */
     public function services(Request $request): View|JsonResponse
     {
         $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
@@ -78,10 +84,14 @@ class ServiceController extends Controller
         return view('admin.services', compact('totalServices', 'stampSellingPrice', 'defaultAdminFee', 'defaultAgentFee'));
     }
 
+    /**
+     * Tambahkan layanan transaksi baru dengan kode slug unik (tarif materai otomatis 0).
+     */
     public function storeService(Request $request): RedirectResponse
     {
         $validated = $this->validateServiceRequest($request);
 
+        // Buat slug kode layanan unik agar tidak bentrok dengan layanan yang sudah ada
         $baseCode = Str::slug($validated['name'], '_');
         if ($baseCode === '') {
             $baseCode = 'layanan';
@@ -94,6 +104,7 @@ class ServiceController extends Controller
             $suffix++;
         }
 
+        // Tarif layanan materai dikunci 0 karena margin diambil dari selisih harga jual & modal
         $service = new TransactionType([
             'code' => $code,
             'name' => trim($validated['name']),
@@ -112,10 +123,14 @@ class ServiceController extends Controller
         return redirect()->route('admin.services')->with('success', 'Layanan '.$service->name.' berhasil ditambahkan!');
     }
 
+    /**
+     * Perbarui nama, tarif, deskripsi, dan status aktif layanan transaksi.
+     */
     public function updateService(Request $request, TransactionType $transactionType): RedirectResponse
     {
         $validated = $this->validateServiceRequest($request);
 
+        // Perbarui nama, tarif (materai tetap 0), deskripsi, dan status aktif
         $adminFee = $transactionType->isMaterai()
             ? 0
             : (float) $validated['default_admin_fee'];
@@ -134,8 +149,12 @@ class ServiceController extends Controller
         return redirect()->route('admin.services')->with('success', 'Layanan '.$transactionType->name.' berhasil diperbarui!');
     }
 
+    /**
+     * Hapus layanan transaksi jika belum pernah memiliki riwayat transaksi maupun data nasabah.
+     */
     public function destroyService(TransactionType $transactionType): RedirectResponse
     {
+        // Cegah penghapusan layanan yang sudah dipakai di transaksi atau data nasabah
         $hasUsage = Transaction::where('transaction_type_id', $transactionType->id)->exists()
             || Customer::where('transaction_type_id', $transactionType->id)->exists();
 

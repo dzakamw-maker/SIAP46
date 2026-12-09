@@ -13,6 +13,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
+/**
+ * Controller pengelolaan stok dan restock materai dari sisi kasir.
+ */
 class StampController extends Controller
 {
     public function __construct(
@@ -20,8 +23,12 @@ class StampController extends Controller
         private readonly StampStockService $stampStock,
     ) {}
 
+    /**
+     * Tampilkan halaman stok materai terkini dan riwayat restock terakhir.
+     */
     public function stamps(): View
     {
+        // Rekonsiliasi anomali stok lalu ambil sisa stok, harga modal, dan 10 riwayat restock terakhir
         $this->stampStock->reconcileIfNeeded();
 
         $stampsStock = StampDutyRecord::latest('id')->value('remaining_stock') ?? 0;
@@ -38,6 +45,9 @@ class StampController extends Controller
         return view('cashier.stamps', compact('stampsStock', 'recentRestocks', 'stampCostPrice', 'hasActiveShift', 'isTodayEodVerified'));
     }
 
+    /**
+     * Catat penambahan stok (restock) materai dan tandai EOD perlu diperbarui jika diperlukan.
+     */
     public function storeStamp(Request $request): RedirectResponse
     {
         if ($blocked = $this->shiftService->guardActiveShift('quantity_purchased')) {
@@ -60,6 +70,7 @@ class StampController extends Controller
             'notes.max' => 'Catatan maksimal 255 karakter.',
         ]);
 
+        // Tolak restock jika tanggal yang dipilih sudah diverifikasi dan dikunci oleh Guru
         $recordDate = Carbon::parse($validated['record_date']);
         if (DailyRecap::isLockedForDate($recordDate)) {
             return back()->withErrors([
@@ -67,9 +78,11 @@ class StampController extends Controller
             ])->withInput();
         }
 
+        // Tambahkan jumlah beli ke stok terakhir dan tandai EOD perlu diperbarui jika diperlukan
         $latestRecord = StampDutyRecord::latest('id')->first();
         $currentStock = $latestRecord ? (int) $latestRecord->remaining_stock : 0;
         $quantityPurchased = (int) $validated['quantity_purchased'];
+        // Hitung total harga beli otomatis dari harga modal jika kolom amount dikosongkan
         $unitCost = Setting::getInt(Setting::STAMP_COST_PRICE, 10000);
         $amount = isset($validated['amount'])
             ? (float) $validated['amount']

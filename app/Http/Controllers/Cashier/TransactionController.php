@@ -15,6 +15,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 
+/**
+ * Controller transaksi kasir: riwayat transaksi, pemrosesan transaksi baru, dan cetak struk PDF.
+ */
 class TransactionController extends Controller
 {
     public function __construct(
@@ -22,11 +25,16 @@ class TransactionController extends Controller
         private readonly CashierTransactionService $transactionService,
     ) {}
 
+    /**
+     * Tampilkan daftar riwayat transaksi dengan filter tanggal, jenis layanan, kasir, dan pencarian.
+     */
     public function transactions(Request $request): View
     {
+        // Terapkan filter rentang tanggal, layanan, kasir, dan kata kunci pencarian dari query string
         $dateRange = Transaction::extractReportDateRange($request);
         $filters = Transaction::extractReportFilters($request);
 
+        // Ambil data transaksi terfilter dengan paginasi 15 baris per halaman
         $transactions = Transaction::filterReport($filters, $dateRange)
             ->paginate(15)
             ->withQueryString();
@@ -46,8 +54,12 @@ class TransactionController extends Controller
         ]);
     }
 
+    /**
+     * Validasi status loket, shift kasir, dan input form lalu proses transaksi baru melalui service.
+     */
     public function storeTransaction(Request $request): RedirectResponse
     {
+        // Pastikan loket belum dikunci EOD, modal awal sudah dibuka, shift kasir aktif, dan layanan aktif
         if (DailyRecap::isLockedForDate(today())) {
             return back()->withErrors([
                 'transaction_type_id' => 'Loket hari ini sudah ditutup dan diverifikasi Guru. Transaksi baru tidak dapat diproses.',
@@ -90,6 +102,7 @@ class TransactionController extends Controller
             'notes' => ['nullable', 'string', 'max:255'],
         ];
 
+        // Untuk transaksi materai, jumlah pembelian wajib diisi jika nominal tidak diberikan manual
         if ($isMaterai && ! $request->filled('amount') && ! $request->filled('stamp_quantity')) {
             $rules['stamp_quantity'] = ['required', 'integer', 'min:1'];
         }
@@ -107,6 +120,7 @@ class TransactionController extends Controller
             'cash_received.min' => 'Uang diterima tidak boleh bernilai negatif.',
         ]);
 
+        // Delegasikan pemrosesan transaksi atomik (stok, saldo BNI, nasabah, dan EOD) ke service
         $type = $selectedType ?? TransactionType::findOrFail($validated['transaction_type_id']);
 
         $result = $this->transactionService->process($type, $validated, [
@@ -115,6 +129,7 @@ class TransactionController extends Controller
             'is_default' => $request->input('is_default'),
         ]);
 
+        // Jika proses gagal (misal stok/saldo kurang), kembali ke form dengan pesan error
         if (! $result['ok']) {
             return redirect()->back()
                 ->withInput()
@@ -126,8 +141,12 @@ class TransactionController extends Controller
             ->with('receipt_transaction_id', $result['transaction']->id);
     }
 
+    /**
+     * Generate dan unduh struk transaksi berukuran kertas thermal (80mm) dalam format PDF.
+     */
     public function downloadReceipt(Transaction $transaction): Response
     {
+        // Muat relasi transaksi lalu render template struk ukuran kertas thermal 80mm ke PDF
         $transaction->loadMissing(['customer', 'transactionType', 'cashier']);
 
         $dateSlug = $transaction->transaction_date?->format('Ymd') ?? now()->format('Ymd');

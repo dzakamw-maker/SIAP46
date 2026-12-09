@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Model rekapitulasi harian (EOD) yang menyimpan saldo awal, saldo akhir fisik/sistem, dan status tutup buku.
+ */
 class DailyRecap extends Model
 {
     use HasFactory;
@@ -114,10 +117,12 @@ class DailyRecap extends Model
      */
     public function getPendingEodSummary(?array $liveBalances = null): ?array
     {
+        // Ringkasan hanya relevan jika EOD sudah ditutup, tertunda update, dan belum diverifikasi guru
         if (! $this->is_closed || ! $this->needs_eod_update || $this->verified_by !== null) {
             return null;
         }
 
+        // Bandingkan snapshot saldo saat EOD dikirim dengan posisi saldo sistem terbaru
         $targetDate = $this->recap_date ? Carbon::parse($this->recap_date) : today();
         $live = $liveBalances ?? static::calculateSystemBalancesForDate($targetDate, $this);
 
@@ -161,10 +166,12 @@ class DailyRecap extends Model
      */
     public static function calculateSystemBalancesForDate(Carbon $date, ?self $recap = null): array
     {
+        // Ambil modal awal BNI dan kas laci dari rekap tanggal terkait
         $recap ??= static::whereDate('recap_date', $date)->first();
         $openingBni = (float) ($recap?->opening_bni_balance ?? 0);
         $openingCash = (float) ($recap?->opening_cash_balance ?? 0);
 
+        // Ambil semua transaksi pada tanggal target beserta jenis layanannya
         $dayTransactions = Transaction::with('transactionType')
             ->whereDate('transaction_date', $date)
             ->get();
@@ -172,19 +179,24 @@ class DailyRecap extends Model
         $txBniNet = 0.0;
         $cashInSystem = $openingCash;
 
+        // Akumulasikan dampak bersih seluruh transaksi pada saldo BNI dan kas fisik
         foreach ($dayTransactions as $tx) {
             $type = $tx->transactionType;
             if ($type?->isTarikTunai()) {
+                // Tarik tunai: saldo BNI bertambah, kas laci berkurang pokok + bertambah admin
                 $txBniNet += (float) $tx->amount;
                 $cashInSystem += ((float) $tx->admin_fee - (float) $tx->amount);
             } else {
+                // Layanan setor/transfer/SPP mengurangi saldo BNI (materai tidak menyentuh BNI)
                 if (! $type?->isMaterai()) {
                     $txBniNet -= (float) $tx->amount;
                 }
+                // Seluruh pembayaran nasabah masuk menambah kas laci
                 $cashInSystem += (float) $tx->total_payment;
             }
         }
 
+        // Jumlahkan seluruh delta mutasi modal pada tanggal tersebut
         $mutationTotals = BalanceMutation::whereDate('mutation_date', $date)
             ->selectRaw('COALESCE(SUM(bni_delta), 0) as bni_sum, COALESCE(SUM(cash_delta), 0) as cash_sum')
             ->first();
@@ -192,6 +204,7 @@ class DailyRecap extends Model
         $mutationBni = (float) ($mutationTotals->bni_sum ?? 0);
         $mutationCash = (float) ($mutationTotals->cash_sum ?? 0);
 
+        // Gunakan modal awal jika ada, atau fallback ke bni_balance_after transaksi terakhir
         if ($recap && $recap->opening_bni_balance !== null) {
             $bniBalanceSystem = $openingBni + $txBniNet + $mutationBni;
         } else {
@@ -199,8 +212,10 @@ class DailyRecap extends Model
             $bniBalanceSystem = ($latestBniTx ? (float) $latestBniTx->bni_balance_after : 0.0) + $mutationBni;
         }
 
+        // Tambahkan dampak bersih mutasi modal ke saldo kas fisik
         $cashInSystem += $mutationCash;
 
+        // Ambil sisa stok materai terakhir hingga tanggal target
         $stampStock = StampDutyRecord::whereDate('record_date', '<=', $date)
             ->orderByDesc('record_date')
             ->orderByDesc('id')
@@ -228,6 +243,7 @@ class DailyRecap extends Model
      */
     public function resolveExpectedAndDiscrepancy(): array
     {
+        // Prioritaskan snapshot saldo sistem yang tersimpan saat kasir menutup EOD
         $hasSnapshot = $this->system_bni_balance !== null
             && $this->system_cash_amount !== null
             && $this->system_stamp_count !== null;
@@ -239,10 +255,12 @@ class DailyRecap extends Model
                 'system_stamp_count' => (int) $this->system_stamp_count,
             ];
         } else {
-            $targetDate = $this->recap_date ? Carbon::parse($this->recap_date) : today();
+            // Bandingkan snapshot saldo saat EOD dikirim dengan posisi saldo sistem terbaru
+        $targetDate = $this->recap_date ? Carbon::parse($this->recap_date) : today();
             $system = static::calculateSystemBalancesForDate($targetDate, $this);
         }
 
+        // Hitung selisih (aktual - sistem) hanya jika EOD sudah ditutup
         $diffBni = ($this->is_closed && $this->bni_balance_remaining !== null)
             ? round((float) $this->bni_balance_remaining - $system['system_bni_balance'], 2)
             : null;
@@ -253,6 +271,7 @@ class DailyRecap extends Model
             ? ((int) $this->stamp_remaining_value - $system['system_stamp_count'])
             : null;
 
+        // Tandai ada selisih (discrepancy) jika perbedaan BNI/kas >= Rp 0,01 atau stok materai berbeda
         $hasDiscrepancy = ($diffBni !== null && abs($diffBni) >= 0.01)
             || ($diffCash !== null && abs($diffCash) >= 0.01)
             || ($diffStamp !== null && $diffStamp !== 0);

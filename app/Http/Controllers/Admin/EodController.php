@@ -20,8 +20,14 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
 
+/**
+ * Controller Admin untuk memantau laporan tutup buku harian (EOD), melihat detail, ekspor, dan verifikasi guru.
+ */
 class EodController extends Controller
 {
+    /**
+     * Tampilkan daftar rekap harian (EOD) atau layani data tabel AJAX.
+     */
     public function eod(Request $request): View|JsonResponse
     {
         $dateRange = Transaction::extractReportDateRange($request);
@@ -167,6 +173,9 @@ class EodController extends Controller
         ]);
     }
 
+    /**
+     * Ambil rincian lengkap rekap harian (transaksi, mutasi, dan selisih saldo) dalam format JSON untuk modal detail.
+     */
     public function eodDetail(DailyRecap $dailyRecap): JsonResponse
     {
         $dailyRecap->loadMissing(['openedBy', 'recordedBy', 'verifiedBy']);
@@ -262,6 +271,9 @@ class EodController extends Controller
         ]);
     }
 
+    /**
+     * Ekspor daftar rekap harian (EOD) ke format Excel atau PDF sesuai filter aktif.
+     */
     public function exportEod(Request $request, string $format, ReportExportService $exporter): StreamedResponse|Response
     {
         $dateRange = Transaction::extractReportDateRange($request);
@@ -394,8 +406,12 @@ class EodController extends Controller
         );
     }
 
+    /**
+     * Verifikasi dan kunci permanen laporan EOD setelah kasir menutup shift dan tidak ada perubahan tertunda.
+     */
     public function verifyEod(Request $request, DailyRecap $dailyRecap): RedirectResponse
     {
+        // Pastikan EOD sudah ditutup kasir, belum diverifikasi sebelumnya, dan tidak ada perubahan tertunda
         if (! $dailyRecap->is_closed) {
             return back()->withErrors([
                 'eod' => 'Laporan EOD tanggal '.$dailyRecap->recap_date->format('d/m/Y').' belum dapat diverifikasi karena kasir belum mengirim laporan tutup shift (EOD).',
@@ -414,6 +430,7 @@ class EodController extends Controller
             ]);
         }
 
+        // Simpan ID guru verifikator serta gabungkan catatan guru ke catatan EOD jika diisi
         $dailyRecap->update([
             'verified_by' => auth()->id(),
             'notes' => $request->filled('teacher_note')
@@ -424,8 +441,12 @@ class EodController extends Controller
         return back()->with('success', 'Laporan Rekap Harian tanggal '.$dailyRecap->recap_date->format('d/m/Y').' berhasil diverifikasi!');
     }
 
+    /**
+     * Ambil filter status verifikasi EOD ('verified', 'pending', atau semua).
+     */
     private function extractVerificationStatus(Request $request): string
     {
+        // Terima hanya nilai status 'verified' atau 'pending', selain itu anggap tampilkan semua
         $status = (string) $request->query('verification_status', '');
 
         return in_array($status, ['verified', 'pending'], true) ? $status : '';
@@ -436,6 +457,7 @@ class EodController extends Controller
      */
     private function buildEodQuery(string $verificationStatus, array $dateRange): Builder
     {
+        // Filter rekap EOD berdasarkan rentang tanggal dan status verifikasi
         return DailyRecap::with(['openedBy', 'recordedBy', 'verifiedBy'])
             ->when($dateRange['start_date'] !== null, fn (Builder $q) => $q->whereDate('recap_date', '>=', $dateRange['start_date']))
             ->when($dateRange['end_date'] !== null, fn (Builder $q) => $q->whereDate('recap_date', '<=', $dateRange['end_date']))

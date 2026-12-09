@@ -14,10 +14,17 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Yajra\DataTables\Facades\DataTables;
 
+/**
+ * Controller dashboard Admin untuk ringkasan metrik harian, tren 14 hari, dan transaksi terbaru.
+ */
 class DashboardController extends Controller
 {
+    /**
+     * Tampilkan dashboard Admin atau sediakan data transaksi terbaru untuk DataTables AJAX.
+     */
     public function dashboard(Request $request, FinanceReportService $financeReport): View|JsonResponse
     {
+        // Layani tabel 5 transaksi terbaru untuk widget DataTables di dashboard Admin
         if ($request->ajax()) {
             $query = Transaction::with(['customer', 'transactionType'])
                 ->latest('id')
@@ -45,6 +52,7 @@ class DashboardController extends Controller
                 ->toJson();
         }
 
+        // Hitung ringkasan transaksi, profit bersih, dan stok materai hari ini
         $today = today();
         $todayStr = $today->toDateString();
 
@@ -57,6 +65,7 @@ class DashboardController extends Controller
         $todayNetProfit = $todaySummary['net_profit'];
         $currentStampStock = (int) (StampDutyRecord::latest('id')->value('remaining_stock') ?? 0);
 
+        // Gunakan saldo BNI fisik yang sudah ditutup jika EOD selesai, atau saldo sistem berjalan jika loket masih buka
         $todayRecap = DailyRecap::with(['openedBy', 'verifiedBy'])->whereDate('recap_date', $today)->first();
         $latestBniRecap = DailyRecap::latest('recap_date')->first();
         if ($todayRecap && $todayRecap->opening_bni_balance !== null) {
@@ -68,6 +77,7 @@ class DashboardController extends Controller
             $latestBniBalance = (float) ($latestBniRecap?->bni_balance_remaining ?? 0);
         }
 
+        // Ambil kuota kasir aktif, daftar presensi hari ini, tren 14 hari, dan layanan teratas
         $maxCashiersCount = max(1, Setting::getInt(Setting::MAX_DAILY_CASHIERS, 3));
         $totalCashiersCount = $maxCashiersCount;
         $presentCashiersCount = StaffAttendance::whereDate('attendance_date', $today)
@@ -84,6 +94,7 @@ class DashboardController extends Controller
         $trendDays = $financeReport->dailyTrend(14, $today);
         $topServices = $financeReport->topServices($today->copy()->subDays(29)->toDateString(), $todayStr, 5);
 
+        // Kirim seluruh metrik ringkasan dan data grafik ke tampilan dashboard Admin
         return view('admin.dashboard', compact(
             'todayTransactionsCount',
             'todayTotalNominal',

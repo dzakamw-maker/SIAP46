@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Reader\Csv;
 
+/**
+ * Service untuk mengimpor akun Kasir secara massal dari file Excel/CSV beserta deteksi header & pembersihan baris.
+ */
 class UserImportService
 {
     private const CORRUPTED_TOKENS = [
@@ -34,6 +37,7 @@ class UserImportService
      */
     public function importFromSpreadsheet(UploadedFile $file, ?string $fallbackPassword = null): array
     {
+        // Baca seluruh baris dari file Excel/CSV yang diunggah
         $rows = $this->readSpreadsheetRows($file);
 
         if (empty($rows)) {
@@ -48,6 +52,7 @@ class UserImportService
             ['description' => 'Siswa / Kasir BNI']
         );
 
+        // Deteksi posisi baris header awal, pemetaan kolom, dan judul kelas jika ada
         ['startIndex' => $startIndex, 'colMap' => $colMap, 'detectedClassTitle' => $detectedClassFromTitle] = $this->resolveInitialLayout($rows);
 
         $createdCount = 0;
@@ -96,6 +101,7 @@ class UserImportService
 
                 $passwordToUse = $this->resolvePassword($parsed['password'], $parsed['nis'], $fallbackPassword, $username);
 
+                // Jika username sudah terdaftar, perbarui data akun; jika belum, buat akun Kasir baru
                 $existing = User::where('username', $username)->first();
                 if ($existing) {
                     $updateData = [

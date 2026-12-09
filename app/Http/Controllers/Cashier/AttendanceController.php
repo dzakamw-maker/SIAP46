@@ -11,12 +11,18 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Controller untuk menangani presensi masuk dan pulang shift kasir harian.
+ */
 class AttendanceController extends Controller
 {
     public function __construct(
         private readonly CashierShiftService $shiftService,
     ) {}
 
+    /**
+     * Catat presensi masuk kasir atau perbarui catatan shift jika sudah masuk.
+     */
     public function storeAttendance(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -25,6 +31,7 @@ class AttendanceController extends Controller
             'student_note.max' => 'Catatan kehadiran maksimal 255 karakter.',
         ]);
 
+        // Pastikan kasir belum menutup shift hari ini dan loket belum dikunci oleh EOD terverifikasi
         $existing = $this->shiftService->todayUserAttendance();
 
         if ($existing && $existing->hasCheckedOut()) {
@@ -43,7 +50,9 @@ class AttendanceController extends Controller
             ]);
         }
 
+        // Kunci penghitungan kasir aktif agar kuota maksimal harian tidak terlampaui secara bersamaan
         $quotaError = null;
+        // Jika ini presensi masuk pertama hari ini, cek kuota maksimal kasir aktif
         $attendance = DB::transaction(function () use ($existing, $isFirstCheckIn, $note, &$quotaError): ?StaffAttendance {
             if ($isFirstCheckIn) {
                 $maxDailyCashiers = max(1, Setting::getInt(Setting::MAX_DAILY_CASHIERS, 3));
@@ -77,6 +86,7 @@ class AttendanceController extends Controller
             ]);
         }
 
+        // Kembalikan pesan sukses sesuai apakah ini presensi masuk baru atau sekadar pembaruan catatan
         $message = $isFirstCheckIn
             ? 'Presensi masuk berhasil dicatat pada pukul '.$attendance->formattedCheckInTime().'!'
             : 'Catatan shift hari ini berhasil diperbarui!';
@@ -84,6 +94,9 @@ class AttendanceController extends Controller
         return redirect()->route('kasir.dashboard')->with('success', $message);
     }
 
+    /**
+     * Catat presensi pulang kasir setelah memastikan aturan EOD untuk kasir terakhir terpenuhi.
+     */
     public function checkoutAttendance(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -92,6 +105,7 @@ class AttendanceController extends Controller
             'student_note.max' => 'Catatan kehadiran maksimal 255 karakter.',
         ]);
 
+        // Validasi presensi masuk, status sudah pulang, serta aturan EOD untuk kasir terakhir
         $attendance = null;
         $alreadyCheckedOut = false;
         $blockedReason = null;
@@ -107,7 +121,8 @@ class AttendanceController extends Controller
                     ->where('user_id', auth()->id())
                     ->first();
 
-            if (! $attendance) {
+            // Kembalikan error jika belum presensi masuk, sudah pulang, atau masih diblokir EOD
+        if (! $attendance) {
                 return;
             }
 
@@ -136,6 +151,7 @@ class AttendanceController extends Controller
             $attendance->update($updates);
         });
 
+        // Kembalikan error jika belum presensi masuk, sudah pulang, atau masih diblokir EOD
         if (! $attendance) {
             return back()->withErrors([
                 'student_note' => 'Anda belum mencatat presensi masuk hari ini.',

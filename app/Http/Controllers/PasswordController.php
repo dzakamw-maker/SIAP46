@@ -7,8 +7,14 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
+/**
+ * Controller untuk pengelolaan ubah password akun Admin maupun Kasir yang sedang login.
+ */
 class PasswordController extends Controller
 {
+    /**
+     * Tampilkan form ubah password sesuai konteks rute (Admin atau Kasir).
+     */
     public function showPasswordForm(Request $request): View
     {
         return view('profile.password', [
@@ -17,8 +23,12 @@ class PasswordController extends Controller
         ]);
     }
 
+    /**
+     * Validasi dan simpan password baru pengguna yang sedang login.
+     */
     public function updatePassword(Request $request): RedirectResponse
     {
+        // Validasi panjang minimal dan konfirmasi password baru
         $validated = $request->validate([
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ], [
@@ -27,12 +37,14 @@ class PasswordController extends Controller
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
         ]);
 
+        // Simpan password baru (otomatis ter-hash oleh cast model User) lalu arahkan kembali
         /** @var User $user */
         $user = auth()->user();
         $user->update([
             'password' => $validated['password'],
         ]);
 
+        // Tentukan rute redirect kembali sesuai peran (kasir atau admin)
         $redirectRoute = $request->routeIs('kasir.*') ? 'kasir.password' : 'admin.password';
 
         return redirect()->route($redirectRoute)

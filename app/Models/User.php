@@ -14,6 +14,9 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 
+/**
+ * Model pengguna sistem (Admin dan Kasir) untuk autentikasi, otorisasi, dan riwayat aktivitas.
+ */
 #[Fillable(['role_id', 'full_name', 'student_number', 'class_group', 'username', 'password', 'is_active'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -78,11 +81,13 @@ class User extends Authenticatable
      */
     public static function anyHasOperationalHistory(Collection|array $userIds): bool
     {
+        // Normalisasi ID user agar unik dan bertipe integer sebelum dicek
         $ids = self::normalizeUserIds($userIds);
         if ($ids === []) {
             return false;
         }
 
+        // Cek cepat di seluruh tabel operasional (transaksi, presensi, materai, mutasi, dan rekap EOD)
         foreach (self::OPERATIONAL_HISTORY_COLUMNS as $modelClass => $column) {
             if ($modelClass::whereIn($column, $ids)->exists()) {
                 return true;
@@ -100,12 +105,15 @@ class User extends Authenticatable
      */
     public static function idsWithOperationalHistory(Collection|array $userIds): array
     {
+        // Normalisasi ID user agar unik dan bertipe integer sebelum dicek
         $ids = self::normalizeUserIds($userIds);
         if ($ids === []) {
             return [];
         }
 
+        // Kumpulkan semua ID user dari tabel operasional maupun kolom opened/recorded/verified di DailyRecap
         $matchedIds = collect();
+        // Cek cepat di seluruh tabel operasional (transaksi, presensi, materai, mutasi, dan rekap EOD)
         foreach (self::OPERATIONAL_HISTORY_COLUMNS as $modelClass => $column) {
             $matchedIds = $matchedIds->merge(
                 $modelClass::whereIn($column, $ids)->distinct()->pluck($column)
@@ -119,6 +127,7 @@ class User extends Authenticatable
             ->map(fn ($id): int => (int) $id)
             ->intersect($ids);
 
+        // Gabungkan seluruh ID unik dari tabel operasional dan DailyRecap
         return $matchedIds
             ->merge($recapIds)
             ->map(fn ($id): int => (int) $id)

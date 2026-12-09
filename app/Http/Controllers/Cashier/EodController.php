@@ -10,14 +10,21 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
+/**
+ * Controller laporan tutup buku harian (End of Day / EOD) dari sisi kasir.
+ */
 class EodController extends Controller
 {
     public function __construct(
         private readonly CashierShiftService $shiftService,
     ) {}
 
+    /**
+     * Tampilkan halaman formulir dan perbandingan saldo sistem vs fisik untuk EOD hari ini.
+     */
     public function eod(): View
     {
+        // Ambil data rekap hari ini serta posisi saldo sistem sebagai pembanding angka fisik
         $recap = DailyRecap::with(['openedBy', 'recordedBy', 'verifiedBy'])->whereDate('recap_date', today())->first();
         $hasOpeningBalance = $recap && $recap->opening_bni_balance !== null;
 
@@ -41,8 +48,12 @@ class EodController extends Controller
         ));
     }
 
+    /**
+     * Simpan laporan EOD fisik kasir, catat snapshot saldo sistem, dan tutup status loket sementara.
+     */
     public function storeEod(Request $request): RedirectResponse
     {
+        // Tolak jika shift tidak aktif, EOD sudah dikunci guru, atau ditutup ulang tanpa revisi/perubahan baru
         if ($blocked = $this->shiftService->guardActiveShift('actual_bni_balance')) {
             return $blocked->withInput();
         }
@@ -60,6 +71,7 @@ class EodController extends Controller
             ]);
         }
 
+        // Validasi angka saldo BNI fisik, uang tunai fisik, dan sisa stok materai fisik
         $validated = $request->validate([
             'actual_bni_balance' => ['required', 'numeric', 'min:0'],
             'actual_cash_amount' => ['required', 'numeric', 'min:0'],
@@ -74,8 +86,10 @@ class EodController extends Controller
             'actual_stamp_count.integer' => 'Sisa materai fisik harus berupa bilangan bulat.',
         ]);
 
+        // Ambil snapshot saldo sistem saat EOD dikirim lalu simpan angka fisik & total aset akhir
         $systemBalances = DailyRecap::calculateSystemBalancesForDate(today());
 
+        // Hitung total nilai aset fisik (BNI + kas + nilai stok materai)
         $bniActual = (float) $validated['actual_bni_balance'];
         $cashActual = (float) $validated['actual_cash_amount'];
         $stampCount = (int) $validated['actual_stamp_count'];

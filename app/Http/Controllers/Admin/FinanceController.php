@@ -20,8 +20,14 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
 
+/**
+ * Controller Admin untuk laporan keuangan, rincian pendapatan per layanan, dan manajemen mutasi modal.
+ */
 class FinanceController extends Controller
 {
+    /**
+     * Tampilkan ringkasan keuangan, grafik/rincian layanan, dan daftar mutasi modal.
+     */
     public function finance(Request $request, FinanceReportService $financeReport): View|JsonResponse
     {
         $dateRange = Transaction::extractReportDateRange($request);
@@ -114,6 +120,9 @@ class FinanceController extends Controller
         ]);
     }
 
+    /**
+     * Ekspor laporan keuangan dan rincian mutasi modal ke format Excel atau PDF.
+     */
     public function exportFinance(
         Request $request,
         string $format,
@@ -210,8 +219,12 @@ class FinanceController extends Controller
         );
     }
 
+    /**
+     * Catat mutasi modal baru oleh Admin lalu rekalkulasi jejak saldo BNI pada tanggal tersebut.
+     */
     public function storeMutation(Request $request, BniTrailService $bniTrail): RedirectResponse
     {
+        // Validasi input mutasi lalu catat secara atomik dan rekalkulasi saldo BNI bila berubah
         $validated = BalanceMutation::validateRequest($request, requireDate: true);
         $mutationDate = Carbon::parse($validated['mutation_date']);
         $amount = (float) $validated['amount'];
@@ -235,6 +248,9 @@ class FinanceController extends Controller
             ->with('success', $label.' sebesar Rp '.number_format($amount, 0, ',', '.').' berhasil dicatat.');
     }
 
+    /**
+     * Hapus mutasi modal, rekalkulasi ulang saldo BNI harian, dan tandai EOD perlu pembaruan jika perlu.
+     */
     public function destroyMutation(BalanceMutation $balanceMutation, BniTrailService $bniTrail): RedirectResponse
     {
         $mutationDate = $balanceMutation->mutation_date
@@ -244,6 +260,7 @@ class FinanceController extends Controller
         $mutationTypeLabel = BalanceMutation::TYPES[$balanceMutation->type]['label'] ?? $balanceMutation->type;
         $mutationAmount = (float) $balanceMutation->amount;
 
+        // Hapus mutasi dalam transaksi DB, rekalkulasi saldo BNI, dan sinkronkan snapshot EOD jika sudah terverifikasi
         DB::transaction(function () use ($balanceMutation, $mutationDate, $bniTrail): void {
             $bniDelta = (float) $balanceMutation->bni_delta;
             $balanceMutation->delete();
@@ -258,6 +275,7 @@ class FinanceController extends Controller
             $this->syncVerifiedRecapSystemBalances($mutationDate, $lockedRecap);
         });
 
+        // Tandai EOD pada tanggal mutasi agar kasir/admin tahu ada perubahan pasca tutup buku
         DailyRecap::markNeedsEodUpdateForDate($mutationDate, [
             'action' => 'mutation_deleted',
             'title' => 'Hapus Mutasi: '.$mutationTypeLabel,
@@ -275,10 +293,12 @@ class FinanceController extends Controller
      */
     private function syncVerifiedRecapSystemBalances(Carbon $mutationDate, ?DailyRecap $recap): void
     {
+        // Lewati jika rekap tanggal tersebut belum ditutup atau belum diverifikasi guru
         if (! $recap || ! $recap->is_closed || $recap->verified_by === null) {
             return;
         }
 
+        // Hitung ulang saldo sistem lalu tandai bahwa Admin melakukan penyesuaian pasca-EOD
         $updatedBalances = DailyRecap::calculateSystemBalancesForDate($mutationDate, $recap);
         $recap->update([
             'system_bni_balance' => $updatedBalances['system_bni_balance'],

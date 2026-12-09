@@ -10,6 +10,9 @@ use App\Services\FinanceReportService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
+/**
+ * Controller halaman utama ('/') yang mengarahkan tampilan sesuai peran pengguna atau tamu.
+ */
 class HomeController extends Controller
 {
     /**
@@ -24,6 +27,7 @@ class HomeController extends Controller
         AdminDashboardController $adminDashboard,
         CashierDashboardController $cashierDashboard,
     ): View {
+        // Jika sudah login, tampilkan dashboard sesuai peran tanpa mengubah URL root
         if (auth()->check()) {
             $roleName = auth()->user()->role?->name;
             if ($roleName === 'Admin') {
@@ -37,9 +41,11 @@ class HomeController extends Controller
             abort(403, 'Akses ditolak. Anda tidak memiliki izin untuk halaman ini.');
         }
 
+        // Jika belum login, siapkan harga materai & layanan aktif untuk halaman beranda publik
         $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
         $transactionTypes = TransactionType::where('is_active', true)->orderBy('id')->get();
 
+        // Kirim data harga materai & layanan aktif ke tampilan beranda publik
         return view('home', compact('stampSellingPrice', 'transactionTypes'));
     }
 }

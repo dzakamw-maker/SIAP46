@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Model penyimpanan konfigurasi sistem berbasis key-value (harga materai, kuota kasir harian, dll.).
+ */
 class Setting extends Model
 {
     protected $guarded = [];
@@ -19,8 +22,10 @@ class Setting extends Model
      */
     public static function getInt(string $key, int $default): int
     {
+        // Ambil nilai string dari tabel settings berdasarkan key
         $val = static::where('key', $key)->value('value');
 
+        // Kembalikan dalam bentuk integer, atau pakai nilai default jika key belum ada
         return $val !== null ? (int) $val : $default;
     }
 
@@ -29,6 +34,7 @@ class Setting extends Model
      */
     public static function setValue(string $key, string|int|float $value): void
     {
+        // Buat baris baru jika key belum ada, atau perbarui nilainya jika sudah ada
         static::updateOrCreate(
             ['key' => $key],
             ['value' => (string) $value]

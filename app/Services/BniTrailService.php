@@ -7,6 +7,9 @@ use App\Models\DailyRecap;
 use App\Models\Transaction;
 use Carbon\Carbon;
 
+/**
+ * Service untuk melacak dan merekalkulasi jejak saldo BNI secara kronologis per tanggal.
+ */
 class BniTrailService
 {
     /**
@@ -14,11 +17,13 @@ class BniTrailService
      */
     public function resolveStartingBalanceForDate(Carbon $date, ?DailyRecap $recap = null): ?float
     {
+        // Jika rekap harian sudah memiliki modal awal BNI, langsung gunakan sebagai titik awal
         $recap ??= DailyRecap::whereDate('recap_date', $date)->first();
         if ($recap && $recap->opening_bni_balance !== null) {
             return (float) $recap->opening_bni_balance;
         }
 
+        // Jika belum ada modal awal, cari transaksi pertama yang mencatat bni_balance_after lalu hitung mundur saldo awalnya
         $firstTrackedTx = Transaction::with('transactionType')
             ->whereDate('transaction_date', $date)
             ->whereNotNull('bni_balance_after')
@@ -51,10 +56,12 @@ class BniTrailService
         $recap = DailyRecap::whereDate('recap_date', $date)->first();
         $startingBalance ??= $this->resolveStartingBalanceForDate($date, $recap);
 
+        // Hentikan rekalkulasi jika tanggal tersebut tidak memiliki acuan saldo awal BNI
         if ($startingBalance === null) {
             return;
         }
 
+        // Ambil seluruh transaksi dan mutasi modal pada tanggal tersebut
         $remainingTxs = Transaction::with('transactionType')
             ->whereDate('transaction_date', $date)
             ->orderBy('created_at')
@@ -66,6 +73,7 @@ class BniTrailService
             ->orderBy('id')
             ->get();
 
+        // Gabungkan transaksi dan mutasi modal dalam satu lini masa agar urutan saldo tetap kronologis
         $events = collect();
         foreach ($remainingTxs as $tx) {
             $events->push([
@@ -87,6 +95,7 @@ class BniTrailService
             ]);
         }
 
+        // Urutkan gabungan event berdasarkan waktu dibuat, jenis event, lalu ID
         $sortedEvents = $events->sort(function (array $a, array $b): int {
             if ($a['sort_ts'] !== $b['sort_ts']) {
                 return $a['sort_ts'] <=> $b['sort_ts'];
@@ -119,17 +128,20 @@ class BniTrailService
             $txIsMaterai = $type?->isMaterai() ?? false;
             $txIsTarik = $type?->isTarikTunai() ?? false;
 
+            // Materai tidak memotong saldo BNI; Tarik Tunai menambah saldo BNI, layanan lain mengurangi saldo BNI
             if (! $txIsMaterai) {
                 $runningBalance = $txIsTarik
                     ? $runningBalance + (float) $remainingTx->amount
                     : $runningBalance - (float) $remainingTx->amount;
             }
 
+            // Perbarui kolom bni_balance_after transaksi hanya jika nilainya berubah
             if ((float) $remainingTx->bni_balance_after !== $runningBalance) {
                 $remainingTx->update(['bni_balance_after' => $runningBalance]);
             }
         }
 
+        // Jika loket hari tersebut belum ditutup EOD, sinkronkan sisa saldo BNI di rekap harian
         if ($recap && ! $recap->is_closed) {
             $recap->update(['bni_balance_remaining' => $runningBalance]);
         }

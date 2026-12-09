@@ -16,6 +16,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
+/**
+ * Controller dashboard kasir untuk menampilkan ringkasan shift, saldo live, dan pembukaan modal awal loket.
+ */
 class DashboardController extends Controller
 {
     public function __construct(
@@ -23,11 +26,16 @@ class DashboardController extends Controller
         private readonly StampStockService $stampStock,
     ) {}
 
+    /**
+     * Tampilkan halaman dashboard kasir beserta status shift, saldo berjalan, dan transaksi hari ini.
+     */
     public function dashboard(): View
     {
+        // Rekonsiliasi stok materai dan pastikan layanan default (Bayar SPP) tersedia
         $this->stampStock->reconcileIfNeeded();
         $this->ensureDefaultTransactionTypesExist();
 
+        // Ambil daftar layanan aktif, sisa stok materai, dan transaksi hari ini
         $types = TransactionType::where('is_active', true)->get();
         $stampsStock = StampDutyRecord::latest('id')->value('remaining_stock') ?? 0;
         $todayTransactions = Transaction::with(['customer', 'transactionType'])
@@ -42,6 +50,7 @@ class DashboardController extends Controller
         $suggestedBniBalance = $suggestedOpening['bni'];
         $suggestedCashBalance = $suggestedOpening['cash'];
 
+        // Hitung posisi saldo berjalan (live) dan status kuota/presensi shift kasir
         $todayAttendance = $this->shiftService->todayUserAttendance();
         $hasAttendance = $todayAttendance !== null;
         $hasCheckedOut = $todayAttendance?->hasCheckedOut() ?? false;
@@ -90,8 +99,12 @@ class DashboardController extends Controller
         ));
     }
 
+    /**
+     * Simpan modal awal (saldo BNI dan kas fisik) untuk membuka loket kasir hari ini.
+     */
     public function storeOpeningBalance(Request $request): RedirectResponse
     {
+        // Pastikan kasir punya shift aktif, loket belum dikunci EOD, dan belum pernah dibuka hari ini
         if ($blocked = $this->shiftService->guardActiveShift('opening_bni_balance')) {
             return $blocked;
         }
@@ -120,12 +133,14 @@ class DashboardController extends Controller
             'opening_cash_balance.min' => 'Nominal saldo kas fisik tidak boleh bernilai negatif.',
         ]);
 
+        // Gunakan kas fisik yang diinput manual, atau fallback ke saran saldo akhir hari sebelumnya
         $bniBalance = (float) $validated['opening_bni_balance'];
         $suggestedCashBalance = DailyRecap::resolveSuggestedOpeningBalancesForDate(today())['cash'];
         $cashBalance = array_key_exists('opening_cash_balance', $validated) && $validated['opening_cash_balance'] !== null
             ? (float) $validated['opening_cash_balance']
             : $suggestedCashBalance;
 
+        // Simpan data modal awal ke tabel daily_recaps untuk hari ini
         DailyRecap::updateOrCreate(
             ['recap_date' => today()],
             [
