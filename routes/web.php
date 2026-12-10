@@ -108,6 +108,9 @@ Route::middleware('auth')->group(function () {
         // Dashboard kasir, pencatatan transaksi, dan pencarian nasabah
         Route::get('/', [CashierDashboardController::class, 'dashboard'])->name('kasir.dashboard');
         Route::get('/transactions', [CashierTransactionController::class, 'transactions'])->name('kasir.transactions');
+        Route::get('/transactions/export/{format}', [CashierTransactionController::class, 'exportTransactions'])
+            ->whereIn('format', ['excel', 'pdf'])
+            ->name('kasir.transactions.export');
         Route::post('/transactions', [CashierTransactionController::class, 'storeTransaction'])->name('kasir.transactions.store');
         Route::get('/transactions/{transaction}/receipt', [CashierTransactionController::class, 'downloadReceipt'])->name('kasir.transactions.receipt');
 

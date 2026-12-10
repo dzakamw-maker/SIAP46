@@ -9,11 +9,13 @@ use App\Models\TransactionType;
 use App\Models\User;
 use App\Services\CashierShiftService;
 use App\Services\CashierTransactionService;
+use App\Services\ReportExportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Controller transaksi kasir: riwayat transaksi, pemrosesan transaksi baru, dan cetak struk PDF.
@@ -52,6 +54,14 @@ class TransactionController extends Controller
             'selectedCashierId' => $filters['cashier_id'],
             'search' => $filters['search'],
         ]);
+    }
+
+    /**
+     * Ekspor riwayat transaksi ke format Excel atau PDF sesuai filter yang sedang aktif.
+     */
+    public function exportTransactions(Request $request, string $format, ReportExportService $exporter): StreamedResponse|Response
+    {
+        return $exporter->exportTransactionsReport($request, $format);
     }
 
     /**

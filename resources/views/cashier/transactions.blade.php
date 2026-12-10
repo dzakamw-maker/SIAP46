@@ -98,6 +98,12 @@
             </a>
         @endif
     </form>
+
+    <x-export-buttons
+        form-id="cashierTransactionsFilterForm"
+        :excel-url="route('kasir.transactions.export', ['format' => 'excel'] + request()->except('page'))"
+        :pdf-url="route('kasir.transactions.export', ['format' => 'pdf'] + request()->except('page'))"
+    />
 </div>
 
 @if($hasActiveFilter)
