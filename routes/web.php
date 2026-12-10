@@ -73,6 +73,9 @@ Route::middleware('auth')->group(function () {
 
         // Pengelolaan layanan transaksi, data nasabah, dan akun pengguna
         Route::get('/services', [AdminServiceController::class, 'services'])->name('admin.services');
+        Route::get('/services/export/{format}', [AdminServiceController::class, 'exportServices'])
+            ->whereIn('format', ['excel', 'pdf'])
+            ->name('admin.services.export');
         Route::post('/services', [AdminServiceController::class, 'storeService'])->name('admin.services.store');
         Route::put('/services/{transactionType}', [AdminServiceController::class, 'updateService'])->name('admin.services.update');
         Route::delete('/services/{transactionType}', [AdminServiceController::class, 'destroyService'])->name('admin.services.destroy');

@@ -79,9 +79,15 @@
                 <h3 class="text-lg font-semibold text-[#111111] dark:text-[#F8EEE8]">Daftar Layanan &amp; Tarif Resmi Loket</h3>
                 <p class="text-sm text-stone-500 dark:text-stone-400">Hanya Admin yang dapat mengubah tarif biaya admin. Layanan nonaktif otomatis disembunyikan di POS kasir dan beranda.</p>
             </div>
-            <span class="text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30 shrink-0">
-                {{ $totalServices }} Layanan Terdaftar
-            </span>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <span class="text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30 shrink-0">
+                    {{ $totalServices }} Layanan Terdaftar
+                </span>
+                <x-export-buttons
+                    :excel-url="route('admin.services.export', ['format' => 'excel'])"
+                    :pdf-url="route('admin.services.export', ['format' => 'pdf'])"
+                />
+            </div>
         </div>
 
         <div class="overflow-x-auto">

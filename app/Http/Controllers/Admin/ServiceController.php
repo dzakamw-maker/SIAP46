@@ -7,11 +7,14 @@ use App\Models\Customer;
 use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\TransactionType;
+use App\Services\ReportExportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
 
 /**
@@ -82,6 +85,82 @@ class ServiceController extends Controller
         $defaultAgentFee = TransactionType::DEFAULT_AGENT_FEE;
 
         return view('admin.services', compact('totalServices', 'stampSellingPrice', 'defaultAdminFee', 'defaultAgentFee'));
+    }
+
+    /**
+     * Ekspor daftar layanan dan tarif resmi loket ke format Excel atau PDF.
+     */
+    public function exportServices(string $format, ReportExportService $exporter): StreamedResponse|Response
+    {
+        $stampSellingPrice = Setting::getInt(Setting::STAMP_SELLING_PRICE, 11000);
+        $services = TransactionType::orderByDesc('is_active')->orderBy('name')->get();
+
+        $metadata = $exporter->buildMetadata(
+            'Master Data Layanan',
+            ['Harga Jual Materai: Rp '.number_format($stampSellingPrice, 0, ',', '.')],
+            $services->count().' layanan',
+        );
+
+        $dateSlug = now()->format('Y-m-d_His');
+
+        if ($format === 'excel') {
+            $headers = [
+                'No',
+                'Nama Layanan',
+                'Kode',
+                'Tarif Admin',
+                'Fee Agen',
+                'Keterangan',
+                'Status',
+            ];
+
+            $rows = $services->values()->map(static function (TransactionType $service, int $index) use ($stampSellingPrice): array {
+                $description = $service->description ?: '-';
+                if ($service->isMaterai()) {
+                    $materaiNote = 'Harga jual Rp '.number_format($stampSellingPrice, 0, ',', '.');
+                    $description = $description === '-' ? $materaiNote : $description.' ('.$materaiNote.')';
+                }
+
+                return [
+                    $index + 1,
+                    $service->name,
+                    $service->code,
+                    $service->isMaterai() ? 0 : (float) $service->default_admin_fee,
+                    $service->isMaterai() ? 0 : (float) $service->default_agent_fee,
+                    $description,
+                    $service->is_active ? 'Aktif' : 'Nonaktif',
+                ];
+            })->all();
+
+            return $exporter->downloadExcel(
+                "laporan_layanan_tarif_{$dateSlug}.xlsx",
+                'Daftar Layanan & Tarif — SIAP46 Agen BNI 46 Sekolah',
+                $metadata,
+                $headers,
+                $rows,
+                [3, 4],
+                [0],
+            );
+        }
+
+        $activeCount = $services->where('is_active', true)->count();
+
+        return $exporter->downloadPdf(
+            "laporan_layanan_tarif_{$dateSlug}.pdf",
+            'admin.exports.services-pdf',
+            [
+                'reportTitle' => 'Daftar Layanan & Tarif Resmi Loket',
+                'metadata' => $metadata,
+                'services' => $services,
+                'stampSellingPrice' => $stampSellingPrice,
+                'summary' => [
+                    'total' => $services->count(),
+                    'active' => $activeCount,
+                    'inactive' => $services->count() - $activeCount,
+                ],
+            ],
+            'portrait',
+        );
     }
 
     /**
