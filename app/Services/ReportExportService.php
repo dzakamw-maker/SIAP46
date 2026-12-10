@@ -3,7 +3,11 @@
 namespace App\Services;
 
 use App\Models\StaffAttendance;
+use App\Models\Transaction;
+use App\Models\TransactionType;
+use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -278,5 +282,125 @@ class ReportExportService
 
         $textValue = $value === null || $value === '' ? '-' : (string) $value;
         $sheet->setCellValueExplicit($cell, $textValue, DataType::TYPE_STRING);
+    }
+
+    /**
+     * Mengekspor laporan transaksi ke format Excel (.xlsx) atau PDF sesuai filter aktif.
+     */
+    public function exportTransactionsReport(Request $request, string $format): StreamedResponse|Response
+    {
+        $dateRange = Transaction::extractReportDateRange($request);
+        $filters = Transaction::extractReportFilters($request);
+
+        $transactions = Transaction::filterReport($filters, $dateRange)->get();
+
+        $totalAmount = (float) $transactions->sum('amount');
+        $totalAdminFee = (float) $transactions->sum('admin_fee');
+        $totalPayment = (float) $transactions->sum('total_payment');
+
+        $filterNotes = [];
+        if ($filters['transaction_type_id'] !== null) {
+            $typeName = TransactionType::where('id', $filters['transaction_type_id'])->value('name');
+            if ($typeName) {
+                $filterNotes[] = 'Jenis: '.$typeName;
+            }
+        }
+        if ($filters['cashier_id'] !== null) {
+            $cashierName = User::where('id', $filters['cashier_id'])->value('full_name');
+            if ($cashierName) {
+                $filterNotes[] = 'Kasir: '.$cashierName;
+            }
+        }
+        if ($filters['search'] !== '') {
+            $filterNotes[] = 'Cari: "'.$filters['search'].'"';
+        }
+
+        $metadata = $this->buildMetadata(
+            $dateRange['period_label'],
+            $filterNotes,
+            $transactions->count().' transaksi',
+        );
+
+        $dateSlug = now()->format('Y-m-d_His');
+
+        if ($format === 'excel') {
+            $headers = [
+                'No. Trx',
+                'Tanggal',
+                'Nama Nasabah',
+                'No. Rekening / ID',
+                'Jenis Transaksi',
+                'Kasir',
+                'Nominal',
+                'Biaya Admin',
+                'Total Bayar',
+                'Uang Dibayar',
+                'Kembalian',
+                'Saldo BNI Setelah',
+                'Catatan',
+            ];
+
+            $rows = $transactions->map(static function (Transaction $trx): array {
+                return [
+                    '#'.$trx->transaction_number,
+                    $trx->transaction_date?->format('d/m/Y') ?? '-',
+                    $trx->customer?->customer_name ?? '-',
+                    $trx->customer?->customer_identifier ?? '-',
+                    $trx->transactionType?->name ?? '-',
+                    $trx->cashier?->full_name ?? '-',
+                    (float) $trx->amount,
+                    (float) $trx->admin_fee,
+                    (float) $trx->total_payment,
+                    $trx->cash_received !== null ? (float) $trx->cash_received : null,
+                    $trx->change_amount !== null ? (float) $trx->change_amount : null,
+                    $trx->bni_balance_after !== null ? (float) $trx->bni_balance_after : null,
+                    $trx->notes ?? '-',
+                ];
+            })->all();
+
+            $totalRow = [
+                'TOTAL',
+                '',
+                $transactions->count().' Transaksi',
+                '',
+                '',
+                '',
+                $totalAmount,
+                $totalAdminFee,
+                $totalPayment,
+                null,
+                null,
+                null,
+                '',
+            ];
+
+            return $this->downloadExcel(
+                "laporan_transaksi_{$dateSlug}.xlsx",
+                'Laporan Transaksi — SIAP46 Agen BNI 46 Sekolah',
+                $metadata,
+                $headers,
+                $rows,
+                [6, 7, 8, 9, 10, 11],
+                [],
+                $totalRow,
+            );
+        }
+
+        return $this->downloadPdf(
+            "laporan_transaksi_{$dateSlug}.pdf",
+            'admin.exports.transactions-pdf',
+            [
+                'reportTitle' => 'Laporan Transaksi Agen BNI 46',
+                'metadata' => $metadata,
+                'transactions' => $transactions,
+                'summary' => [
+                    'count' => $transactions->count(),
+                    'total_amount' => $totalAmount,
+                    'total_admin_fee' => $totalAdminFee,
+                    'total_payment' => $totalPayment,
+                ],
+            ],
+            'landscape',
+        );
     }
 }
