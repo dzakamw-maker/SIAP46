@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\TransactionType;
+use App\Services\ReportExportService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
 
 /**
@@ -23,24 +26,7 @@ class CustomerController extends Controller
      */
     public function customers(Request $request): View|JsonResponse
     {
-        // Susun query nasabah beserta jumlah transaksi untuk filter pencarian & status default
-        $search = trim((string) $request->query('search', ''));
-        $selectedTypeId = $request->filled('transaction_type_id') ? (int) $request->query('transaction_type_id') : null;
-        $defaultFilter = trim((string) $request->query('is_default', ''));
-
-        $baseQuery = Customer::with(['transactionType', 'editor'])
-            ->withCount('transactions')
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $query->where(function (Builder $q) use ($search): void {
-                    $q->where('customer_name', 'like', "%{$search}%")
-                        ->orWhere('customer_identifier', 'like', "%{$search}%");
-                });
-            })
-            ->when($selectedTypeId !== null, fn (Builder $q) => $q->where('transaction_type_id', $selectedTypeId))
-            ->when($defaultFilter === '1', fn (Builder $q) => $q->where('is_default', true))
-            ->when($defaultFilter === '0', fn (Builder $q) => $q->where('is_default', false))
-            ->orderByDesc('is_default')
-            ->orderBy('customer_name');
+        [$baseQuery, $search, $selectedTypeId, $defaultFilter] = $this->buildCustomersFilterQuery($request);
 
         // Layani permintaan server-side DataTables jika dipanggil lewat AJAX
         if ($request->ajax()) {
@@ -95,6 +81,122 @@ class CustomerController extends Controller
             'selectedTypeId',
             'defaultFilter'
         ));
+    }
+
+    /**
+     * Ekspor daftar nasabah ke format Excel atau PDF sesuai filter yang sedang aktif.
+     */
+    public function exportCustomers(Request $request, string $format, ReportExportService $exporter): StreamedResponse|Response
+    {
+        [$baseQuery, $search, $selectedTypeId, $defaultFilter] = $this->buildCustomersFilterQuery($request);
+
+        $customers = $baseQuery->get();
+
+        $filterNotes = [];
+        if ($search !== '') {
+            $filterNotes[] = 'Cari: "'.$search.'"';
+        }
+        if ($selectedTypeId !== null) {
+            $typeName = TransactionType::where('id', $selectedTypeId)->value('name');
+            if ($typeName) {
+                $filterNotes[] = 'Layanan: '.$typeName;
+            }
+        }
+        if ($defaultFilter === '1') {
+            $filterNotes[] = 'Status: Identitas Default';
+        } elseif ($defaultFilter === '0') {
+            $filterNotes[] = 'Status: Non-Default';
+        }
+
+        $metadata = $exporter->buildMetadata(
+            'Semua Data',
+            $filterNotes,
+            $customers->count().' nasabah',
+        );
+
+        $dateSlug = now()->format('Y-m-d_His');
+
+        if ($format === 'excel') {
+            $headers = [
+                'No',
+                'Nama Nasabah',
+                'Layanan',
+                'Nomor / ID Identitas',
+                'Status Default',
+                'Riwayat Trx',
+                'Terakhir Diedit',
+            ];
+
+            $rows = $customers->values()->map(static function (Customer $customer, int $index): array {
+                return [
+                    $index + 1,
+                    $customer->customer_name,
+                    $customer->transactionType?->name ?? '-',
+                    $customer->customer_identifier,
+                    $customer->is_default ? 'Default' : 'Reguler',
+                    (int) $customer->transactions_count,
+                    $customer->editor?->full_name ?? '-',
+                ];
+            })->all();
+
+            return $exporter->downloadExcel(
+                "laporan_nasabah_{$dateSlug}.xlsx",
+                'Daftar Data Nasabah — SIAP46 Agen BNI 46 Sekolah',
+                $metadata,
+                $headers,
+                $rows,
+                [],
+                [0, 5],
+            );
+        }
+
+        $defaultCount = $customers->where('is_default', true)->count();
+        $totalTransactions = (int) $customers->sum('transactions_count');
+
+        return $exporter->downloadPdf(
+            "laporan_nasabah_{$dateSlug}.pdf",
+            'admin.exports.customers-pdf',
+            [
+                'reportTitle' => 'Daftar Data Nasabah SIAP46',
+                'metadata' => $metadata,
+                'customers' => $customers,
+                'summary' => [
+                    'total' => $customers->count(),
+                    'default' => $defaultCount,
+                    'regular' => $customers->count() - $defaultCount,
+                    'transactions' => $totalTransactions,
+                ],
+            ],
+            'portrait',
+        );
+    }
+
+    /**
+     * Menyusun query filter daftar nasabah beserta nilai filter aktif untuk tampilan dan ekspor.
+     *
+     * @return array{0: Builder<Customer>, 1: string, 2: ?int, 3: string}
+     */
+    private function buildCustomersFilterQuery(Request $request): array
+    {
+        $search = trim((string) $request->query('search', ''));
+        $selectedTypeId = $request->filled('transaction_type_id') ? (int) $request->query('transaction_type_id') : null;
+        $defaultFilter = trim((string) $request->query('is_default', ''));
+
+        $baseQuery = Customer::with(['transactionType', 'editor'])
+            ->withCount('transactions')
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $query->where(function (Builder $q) use ($search): void {
+                    $q->where('customer_name', 'like', "%{$search}%")
+                        ->orWhere('customer_identifier', 'like', "%{$search}%");
+                });
+            })
+            ->when($selectedTypeId !== null, fn (Builder $q) => $q->where('transaction_type_id', $selectedTypeId))
+            ->when($defaultFilter === '1', fn (Builder $q) => $q->where('is_default', true))
+            ->when($defaultFilter === '0', fn (Builder $q) => $q->where('is_default', false))
+            ->orderByDesc('is_default')
+            ->orderBy('customer_name');
+
+        return [$baseQuery, $search, $selectedTypeId, $defaultFilter];
     }
 
     /**

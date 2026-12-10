@@ -82,6 +82,9 @@ Route::middleware('auth')->group(function () {
 
         // Rute pengelolaan data nasabah
         Route::get('/customers', [AdminCustomerController::class, 'customers'])->name('admin.customers');
+        Route::get('/customers/export/{format}', [AdminCustomerController::class, 'exportCustomers'])
+            ->whereIn('format', ['excel', 'pdf'])
+            ->name('admin.customers.export');
         Route::put('/customers/{customer}', [AdminCustomerController::class, 'updateCustomer'])->name('admin.customers.update');
         Route::delete('/customers/{customer}', [AdminCustomerController::class, 'destroyCustomer'])->name('admin.customers.destroy');
 

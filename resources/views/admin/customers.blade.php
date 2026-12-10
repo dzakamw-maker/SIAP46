@@ -77,8 +77,15 @@
         @endif
     </form>
 
-    <div class="text-xs text-stone-500 dark:text-stone-400">
-        Total tersimpan: <strong class="text-[#111111] dark:text-[#F8EEE8]">{{ $totalCustomers }}</strong> nasabah
+    <div class="flex flex-wrap items-center gap-3">
+        <div class="text-xs text-stone-500 dark:text-stone-400">
+            Total tersimpan: <strong class="text-[#111111] dark:text-[#F8EEE8]">{{ $totalCustomers }}</strong> nasabah
+        </div>
+        <x-export-buttons
+            form-id="customersFilterForm"
+            :excel-url="route('admin.customers.export', ['format' => 'excel'] + request()->except('page'))"
+            :pdf-url="route('admin.customers.export', ['format' => 'pdf'] + request()->except('page'))"
+        />
     </div>
 </div>
 
