@@ -141,6 +141,12 @@
             Import Siswa
         </button>
 
+        <x-export-buttons
+            form-id="userFilterForm"
+            :excel-url="route('admin.users.export', ['format' => 'excel'] + request()->except('page'))"
+            :pdf-url="route('admin.users.export', ['format' => 'pdf'] + request()->except('page'))"
+        />
+
         <!-- Tombol Tambah User (Kompak / W-Auto) -->
         <a href="{{ route('admin.users.create') }}" class="w-auto bg-bni-teal hover:bg-bni-teal-dark text-white px-4 py-2 rounded-lg text-sm font-medium inline-flex items-center shadow-sm whitespace-nowrap transition-colors">
             <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

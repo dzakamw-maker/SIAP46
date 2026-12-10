@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\ReportExportService;
 use App\Services\UserImportService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 use Illuminate\View\View;
@@ -28,36 +31,7 @@ class UserController extends Controller
      */
     public function users(Request $request): View|JsonResponse
     {
-        $search = trim((string) $request->query('search', ''));
-        $selectedRole = trim((string) $request->query('role', ''));
-        $selectedStatus = $request->query('status');
-
-        $roles = $this->availableRoles();
-        $adminRoleId = $roles->firstWhere('name', 'Admin')?->id;
-
-        $baseQuery = User::with('role')
-            ->when($search !== '', function ($query) use ($search): void {
-                $query->where(function ($q) use ($search): void {
-                    $q->where('full_name', 'like', "%{$search}%")
-                        ->orWhere('username', 'like', "%{$search}%")
-                        ->orWhere('student_number', 'like', "%{$search}%")
-                        ->orWhere('class_group', 'like', "%{$search}%");
-                });
-            })
-            ->when($selectedRole !== '', function ($query) use ($selectedRole): void {
-                $query->whereRelation('role', 'name', $selectedRole);
-            })
-            ->when($selectedStatus !== null && $selectedStatus !== '', function ($query) use ($selectedStatus): void {
-                $query->where('is_active', (bool) $selectedStatus);
-            })
-            ->orderByRaw('
-                CASE
-                    WHEN users.id = ? THEN 0
-                    WHEN role_id = ? THEN 1
-                    ELSE 2
-                END
-            ', [auth()->id() ?? 0, $adminRoleId ?? 0])
-            ->latest('id');
+        [$baseQuery, $search, $selectedRole, $selectedStatus, $roles] = $this->buildUsersFilterQuery($request);
 
         if ($request->ajax()) {
             return DataTables::eloquent($baseQuery)
@@ -123,6 +97,132 @@ class UserController extends Controller
             'activeCashierCount',
             'inactiveCashierCount'
         ));
+    }
+
+    /**
+     * Ekspor daftar user ke format Excel atau PDF sesuai filter yang sedang aktif.
+     */
+    public function exportUsers(Request $request, string $format, ReportExportService $exporter): StreamedResponse|Response
+    {
+        [$baseQuery, $search, $selectedRole, $selectedStatus] = $this->buildUsersFilterQuery($request);
+
+        $users = $baseQuery->get();
+
+        $filterNotes = [];
+        if ($search !== '') {
+            $filterNotes[] = 'Cari: "'.$search.'"';
+        }
+        if ($selectedRole !== '') {
+            $filterNotes[] = 'Role: '.$selectedRole;
+        }
+        if ($selectedStatus !== null && $selectedStatus !== '') {
+            $filterNotes[] = 'Status: '.((string) $selectedStatus === '1' ? 'Aktif' : 'Nonaktif');
+        }
+
+        $metadata = $exporter->buildMetadata(
+            'Semua Data',
+            $filterNotes,
+            $users->count().' pengguna',
+        );
+
+        $dateSlug = now()->format('Y-m-d_His');
+
+        if ($format === 'excel') {
+            $headers = [
+                'No',
+                'Nama Lengkap',
+                'Username',
+                'Role',
+                'NIS',
+                'Kelas',
+                'Status',
+            ];
+
+            $rows = $users->values()->map(static function (User $user, int $index): array {
+                return [
+                    $index + 1,
+                    $user->full_name,
+                    $user->username,
+                    $user->role?->name ?? '-',
+                    $user->student_number ?: '-',
+                    $user->class_group ?: '-',
+                    $user->is_active ? 'Aktif' : 'Nonaktif',
+                ];
+            })->all();
+
+            return $exporter->downloadExcel(
+                "laporan_user_{$dateSlug}.xlsx",
+                'Daftar Akun Pengguna — SIAP46 Agen BNI 46 Sekolah',
+                $metadata,
+                $headers,
+                $rows,
+                [],
+                [0],
+            );
+        }
+
+        $adminCount = $users->filter(static fn (User $u): bool => $u->role?->name === 'Admin')->count();
+        $cashierCount = $users->filter(static fn (User $u): bool => $u->role?->name === 'Kasir')->count();
+        $activeCount = $users->where('is_active', true)->count();
+
+        return $exporter->downloadPdf(
+            "laporan_user_{$dateSlug}.pdf",
+            'admin.exports.users-pdf',
+            [
+                'reportTitle' => 'Daftar Akun Pengguna SIAP46',
+                'metadata' => $metadata,
+                'users' => $users,
+                'summary' => [
+                    'total' => $users->count(),
+                    'admin' => $adminCount,
+                    'cashier' => $cashierCount,
+                    'active' => $activeCount,
+                    'inactive' => $users->count() - $activeCount,
+                ],
+            ],
+            'portrait',
+        );
+    }
+
+    /**
+     * Menyusun query filter daftar pengguna beserta nilai filter aktif untuk tampilan dan ekspor.
+     *
+     * @return array{0: Builder<User>, 1: string, 2: string, 3: mixed, 4: Collection<int, Role>}
+     */
+    private function buildUsersFilterQuery(Request $request): array
+    {
+        $search = trim((string) $request->query('search', ''));
+        $selectedRole = trim((string) $request->query('role', ''));
+        $selectedStatus = $request->query('status');
+
+        $roles = $this->availableRoles();
+        $adminRoleId = $roles->firstWhere('name', 'Admin')?->id;
+
+        $baseQuery = User::with('role')
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($q) use ($search): void {
+                    $q->where('full_name', 'like', "%{$search}%")
+                        ->orWhere('username', 'like', "%{$search}%")
+                        ->orWhere('student_number', 'like', "%{$search}%")
+                        ->orWhere('class_group', 'like', "%{$search}%");
+                });
+            })
+            ->when($selectedRole !== '', function ($query) use ($selectedRole): void {
+                $query->whereRelation('role', 'name', $selectedRole);
+            })
+            ->when($selectedStatus !== null && $selectedStatus !== '', function ($query) use ($selectedStatus): void {
+                $query->where('is_active', (bool) $selectedStatus);
+            })
+            ->orderByRaw('
+                CASE
+                    WHEN users.id = ? THEN 0
+                    WHEN role_id = ? THEN 1
+                    ELSE 2
+                END
+            ', [auth()->id() ?? 0, $adminRoleId ?? 0])
+            ->latest('id');
+
+        return [$baseQuery, $search, $selectedRole, $selectedStatus, $roles];
     }
 
     /**

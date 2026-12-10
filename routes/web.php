@@ -89,6 +89,9 @@ Route::middleware('auth')->group(function () {
         Route::delete('/customers/{customer}', [AdminCustomerController::class, 'destroyCustomer'])->name('admin.customers.destroy');
 
         // Rute manajemen akun pengguna, impor Excel, dan ubah status kasir
+        Route::get('/users/export/{format}', [AdminUserController::class, 'exportUsers'])
+            ->whereIn('format', ['excel', 'pdf'])
+            ->name('admin.users.export');
         Route::get('/users/create', [AdminUserController::class, 'createUser'])->name('admin.users.create');
         Route::post('/users', [AdminUserController::class, 'storeUser'])->name('admin.users.store');
         Route::get('/users/template', [AdminUserController::class, 'downloadUserTemplate'])->name('admin.users.template');
@@ -135,7 +138,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/attendance/checkout', [CashierAttendanceController::class, 'checkoutAttendance'])->name('kasir.attendance.checkout');
         Route::get('/eod', [CashierEodController::class, 'eod'])->name('kasir.eod');
         Route::post('/eod', [CashierEodController::class, 'storeEod'])->name('kasir.eod.store');
-        
+
         // Rute ubah password akun Kasir
         Route::get('/password', [PasswordController::class, 'showPasswordForm'])->name('kasir.password');
         Route::put('/password', [PasswordController::class, 'updatePassword'])->name('kasir.password.update');
