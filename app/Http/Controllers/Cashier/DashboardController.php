@@ -43,7 +43,7 @@ class DashboardController extends Controller
             ->latest()
             ->get();
 
-        $openingBalance = DailyRecap::with('openedBy')->whereDate('recap_date', today())->first();
+        $openingBalance = DailyRecap::with(['openedBy', 'openingVerifiedBy'])->whereDate('recap_date', today())->first();
         $hasOpeningBalance = $openingBalance && $openingBalance->opening_bni_balance !== null;
 
         $suggestedOpening = DailyRecap::resolveSuggestedOpeningBalancesForDate(today());

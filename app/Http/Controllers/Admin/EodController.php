@@ -16,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
@@ -178,7 +179,7 @@ class EodController extends Controller
      */
     public function eodDetail(DailyRecap $dailyRecap): JsonResponse
     {
-        $dailyRecap->loadMissing(['openedBy', 'recordedBy', 'verifiedBy']);
+        $dailyRecap->loadMissing(['openedBy', 'openingVerifiedBy', 'recordedBy', 'verifiedBy']);
         $audit = $dailyRecap->resolveExpectedAndDiscrepancy();
         $date = $dailyRecap->recap_date ?? today();
 
@@ -221,6 +222,10 @@ class EodController extends Controller
                 'actual_cash_amount' => $dailyRecap->cash_amount !== null ? (float) $dailyRecap->cash_amount : null,
                 'actual_stamp_count' => $dailyRecap->stamp_remaining_value !== null ? (int) $dailyRecap->stamp_remaining_value : null,
                 'opened_by' => $dailyRecap->openedBy?->full_name,
+                'opening_verified' => $dailyRecap->isOpeningVerified(),
+                'opening_verified_by' => $dailyRecap->openingVerifiedBy?->full_name,
+                'opening_verified_at' => $dailyRecap->opening_verified_at?->format('d/m/Y H:i'),
+                'opening_verification_note' => $dailyRecap->opening_verification_note,
                 'recorded_by' => $dailyRecap->recordedBy?->full_name,
                 'recorded_class' => $dailyRecap->recordedBy?->class_group,
                 'verified_by' => $dailyRecap->verifiedBy?->full_name,
@@ -439,6 +444,92 @@ class EodController extends Controller
         ]);
 
         return back()->with('success', 'Laporan Rekap Harian tanggal '.$dailyRecap->recap_date->format('d/m/Y').' berhasil diverifikasi!');
+    }
+
+    /**
+     * Validasi (dan opsional koreksi) modal awal loket serta presensi kasir pembuka oleh Admin.
+     */
+    public function verifyOpening(Request $request, DailyRecap $dailyRecap): RedirectResponse
+    {
+        if ($dailyRecap->opening_bni_balance === null) {
+            return back()->withErrors([
+                'opening' => 'Modal awal untuk tanggal '.$dailyRecap->recap_date->format('d/m/Y').' belum diinput oleh kasir.',
+            ]);
+        }
+
+        if ($dailyRecap->verified_by !== null) {
+            return back()->withErrors([
+                'opening' => 'Rekap tanggal '.$dailyRecap->recap_date->format('d/m/Y').' sudah terkunci karena EOD telah diverifikasi.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'opening_bni_balance' => ['required', 'numeric', 'min:0'],
+            'opening_cash_balance' => ['required', 'numeric', 'min:0'],
+            'opening_verification_note' => ['nullable', 'string', 'max:255'],
+            'attendance_teacher_note' => ['nullable', 'string', 'max:255'],
+        ], [
+            'opening_bni_balance.required' => 'Nominal saldo awal BNI wajib diisi.',
+            'opening_bni_balance.numeric' => 'Nominal saldo awal BNI harus berupa angka valid.',
+            'opening_bni_balance.min' => 'Nominal saldo awal BNI tidak boleh negatif.',
+            'opening_cash_balance.required' => 'Nominal saldo awal kas fisik wajib diisi.',
+            'opening_cash_balance.numeric' => 'Nominal saldo awal kas fisik harus berupa angka valid.',
+            'opening_cash_balance.min' => 'Nominal saldo awal kas fisik tidak boleh negatif.',
+            'opening_verification_note.max' => 'Catatan validasi maksimal 255 karakter.',
+            'attendance_teacher_note.max' => 'Catatan presensi guru maksimal 255 karakter.',
+        ]);
+
+        $newBni = (float) $validated['opening_bni_balance'];
+        $newCash = (float) $validated['opening_cash_balance'];
+        $oldBni = (float) $dailyRecap->opening_bni_balance;
+        $oldCash = (float) ($dailyRecap->opening_cash_balance ?? 0);
+        $hasNominalChange = abs($newBni - $oldBni) >= 0.01 || abs($newCash - $oldCash) >= 0.01;
+        $note = trim((string) ($validated['opening_verification_note'] ?? ''));
+
+        DB::transaction(function () use ($dailyRecap, $validated, $newBni, $newCash, $hasNominalChange, $note, $request): void {
+            $updateData = [
+                'opening_bni_balance' => $newBni,
+                'opening_cash_balance' => $newCash,
+                'opening_verified_by' => auth()->id(),
+                'opening_verified_at' => now(),
+                'opening_verification_note' => $note !== '' ? $note : null,
+            ];
+
+            if (! $dailyRecap->is_closed) {
+                $updateData['bni_balance_remaining'] = $newBni;
+                $updateData['cash_amount'] = $newCash;
+            }
+
+            $dailyRecap->update($updateData);
+
+            if ($dailyRecap->is_closed && $hasNominalChange) {
+                DailyRecap::markNeedsEodUpdateForDate($dailyRecap->recap_date, [
+                    'action' => 'opening_adjusted',
+                    'title' => 'Koreksi Modal Awal oleh Admin',
+                    'detail' => 'BNI Awal: Rp '.number_format($newBni, 0, ',', '.').' | Kas Awal: Rp '.number_format($newCash, 0, ',', '.'),
+                    'actor' => auth()->user()?->full_name ?? 'Admin',
+                ]);
+            }
+
+            if ($dailyRecap->opened_by !== null && $request->has('attendance_teacher_note')) {
+                $attendance = StaffAttendance::whereDate('attendance_date', $dailyRecap->recap_date)
+                    ->where('user_id', $dailyRecap->opened_by)
+                    ->first();
+
+                if ($attendance) {
+                    $teacherNote = trim((string) ($validated['attendance_teacher_note'] ?? ''));
+                    $attendance->update([
+                        'teacher_note' => $teacherNote !== '' ? $teacherNote : null,
+                    ]);
+                }
+            }
+        });
+
+        $message = $hasNominalChange
+            ? 'Modal awal tanggal '.$dailyRecap->recap_date->format('d/m/Y').' berhasil dikoreksi dan divalidasi!'
+            : 'Data kasir awal tanggal '.$dailyRecap->recap_date->format('d/m/Y').' berhasil divalidasi!';
+
+        return back()->with('success', $message);
     }
 
     /**

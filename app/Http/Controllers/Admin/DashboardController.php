@@ -66,7 +66,7 @@ class DashboardController extends Controller
         $currentStampStock = (int) (StampDutyRecord::latest('id')->value('remaining_stock') ?? 0);
 
         // Gunakan saldo BNI fisik yang sudah ditutup jika EOD selesai, atau saldo sistem berjalan jika loket masih buka
-        $todayRecap = DailyRecap::with(['openedBy', 'verifiedBy'])->whereDate('recap_date', $today)->first();
+        $todayRecap = DailyRecap::with(['openedBy', 'openingVerifiedBy', 'verifiedBy'])->whereDate('recap_date', $today)->first();
         $latestBniRecap = DailyRecap::latest('recap_date')->first();
         if ($todayRecap && $todayRecap->opening_bni_balance !== null) {
             $liveBalances = DailyRecap::calculateSystemBalancesForDate($today, $todayRecap);
@@ -91,6 +91,12 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
+        $openerAttendance = $todayRecap?->opened_by
+            ? StaffAttendance::whereDate('attendance_date', $today)
+                ->where('user_id', $todayRecap->opened_by)
+                ->first()
+            : null;
+
         $trendDays = $financeReport->dailyTrend(14, $today);
         $topServices = $financeReport->topServices($today->copy()->subDays(29)->toDateString(), $todayStr, 5);
 
@@ -109,6 +115,7 @@ class DashboardController extends Controller
             'totalCashiersCount',
             'presentCashiersCount',
             'todayAttendances',
+            'openerAttendance',
             'trendDays',
             'topServices'
         ));

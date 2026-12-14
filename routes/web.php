@@ -69,6 +69,7 @@ Route::middleware('auth')->group(function () {
             ->whereIn('format', ['excel', 'pdf'])
             ->name('admin.eod.export');
         Route::post('/eod/{dailyRecap}/verify', [AdminEodController::class, 'verifyEod'])->name('admin.eod.verify');
+        Route::post('/eod/{dailyRecap}/verify-opening', [AdminEodController::class, 'verifyOpening'])->name('admin.eod.verify-opening');
         Route::post('/settings/stamp-prices', [AdminStampController::class, 'updateStampSettings'])->name('admin.settings.stamp-prices');
 
         // Pengelolaan layanan transaksi, data nasabah, dan akun pengguna

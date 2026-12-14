@@ -33,12 +33,23 @@ class DailyRecap extends Model
             'needs_eod_update' => 'boolean',
             'admin_adjusted_after_eod' => 'boolean',
             'pending_eod_changes' => 'array',
+            'opening_verified_at' => 'datetime',
         ];
     }
 
     public function openedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'opened_by');
+    }
+
+    public function openingVerifiedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'opening_verified_by');
+    }
+
+    public function isOpeningVerified(): bool
+    {
+        return $this->opening_verified_by !== null;
     }
 
     public function recordedBy(): BelongsTo
@@ -256,7 +267,7 @@ class DailyRecap extends Model
             ];
         } else {
             // Bandingkan snapshot saldo saat EOD dikirim dengan posisi saldo sistem terbaru
-        $targetDate = $this->recap_date ? Carbon::parse($this->recap_date) : today();
+            $targetDate = $this->recap_date ? Carbon::parse($this->recap_date) : today();
             $system = static::calculateSystemBalancesForDate($targetDate, $this);
         }
 
