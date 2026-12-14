@@ -162,6 +162,7 @@
                         <div class="flex justify-between"><span class="text-gray-400">Saldo Awal BNI:</span><span id="detailOpeningBni" class="font-mono font-medium text-[#111111] dark:text-[#F8EEE8]">-</span></div>
                         <div class="flex justify-between"><span class="text-gray-400">Saldo Awal Kas Laci:</span><span id="detailOpeningCash" class="font-mono font-medium text-[#111111] dark:text-[#F8EEE8]">-</span></div>
                         <div class="flex justify-between gap-4"><span class="text-gray-400 shrink-0">Catatan:</span><span id="detailNotes" class="text-right text-stone-700 dark:text-stone-300">-</span></div>
+                        <div class="flex justify-between gap-4"><span class="text-gray-400 shrink-0">Validasi Awal:</span><span id="detailOpeningValidation" class="text-right text-stone-700 dark:text-stone-300">-</span></div>
                     </div>
                 </div>
 
@@ -523,6 +524,9 @@
             document.getElementById('detailOpeningBni').textContent = recap.opening_bni_balance !== null ? formatRpValue(recap.opening_bni_balance) : '-';
             document.getElementById('detailOpeningCash').textContent = recap.opening_cash_balance !== null ? formatRpValue(recap.opening_cash_balance) : '-';
             document.getElementById('detailNotes').textContent = recap.notes || '-';
+            document.getElementById('detailOpeningValidation').textContent = recap.opening_verified
+                ? `Tervalidasi oleh ${recap.opening_verified_by || 'Admin'}${recap.opening_verified_at ? ' (' + recap.opening_verified_at + ')' : ''}`
+                : 'Belum divalidasi';
 
             document.getElementById('detailSysBni').textContent = formatRpValue(audit.system_bni_balance);
             document.getElementById('detailSysCash').textContent = formatRpValue(audit.system_cash_amount);

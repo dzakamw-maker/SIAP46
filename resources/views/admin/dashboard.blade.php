@@ -43,6 +43,58 @@
                 </div>
             </div>
 
+            <!-- Validasi Kasir Awal Hari Ini -->
+            <div class="bg-ws-card dark:bg-ws-dark-card rounded-xl shadow-sm border border-ws-border dark:border-ws-dark-border p-5 mb-5">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="font-semibold text-[#111111] dark:text-[#F8EEE8]">Validasi Kasir Awal Hari Ini</h3>
+                            @if(! $todayRecap || $todayRecap->opening_bni_balance === null)
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-ws-muted dark:bg-ws-dark-muted text-stone-500 dark:text-stone-400">
+                                    Loket Belum Dibuka
+                                </span>
+                            @elseif($todayRecap->isOpeningVerified())
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
+                                    Tervalidasi • {{ $todayRecap->openingVerifiedBy?->full_name ?? 'Admin' }} ({{ $todayRecap->opening_verified_at?->format('H:i') }})
+                                </span>
+                            @else
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300">
+                                    Menunggu Validasi Admin
+                                </span>
+                            @endif
+                        </div>
+
+                        @if($todayRecap && $todayRecap->opening_bni_balance !== null)
+                            <p class="text-xs text-stone-500 dark:text-stone-400">
+                                Pembuka: <strong class="text-stone-700 dark:text-stone-200">{{ $todayRecap->openedBy?->full_name ?? 'Kasir' }}</strong>
+                                @if($openerAttendance)
+                                    • Masuk: <strong class="text-stone-700 dark:text-stone-200">{{ $openerAttendance->formattedCheckInTime() }}</strong>
+                                @endif
+                                • BNI Awal: <strong class="font-mono text-[#111111] dark:text-[#F8EEE8]">Rp {{ number_format((float) $todayRecap->opening_bni_balance, 0, ',', '.') }}</strong>
+                                • Kas Laci Awal: <strong class="font-mono text-[#111111] dark:text-[#F8EEE8]">Rp {{ number_format((float) ($todayRecap->opening_cash_balance ?? 0), 0, ',', '.') }}</strong>
+                            </p>
+                            @if(filled($todayRecap->notes))
+                                <p class="text-xs text-stone-400 dark:text-stone-500">Catatan kasir: {{ $todayRecap->notes }}</p>
+                            @endif
+                            @if(filled($todayRecap->opening_verification_note))
+                                <p class="text-xs text-[#005e6a] dark:text-teal-400">Catatan validasi: {{ $todayRecap->opening_verification_note }}</p>
+                            @endif
+                        @else
+                            <p class="text-xs text-stone-400 dark:text-stone-500">Belum ada kasir yang menginput modal awal loket untuk hari ini.</p>
+                        @endif
+                    </div>
+
+                    @if($todayRecap && $todayRecap->opening_bni_balance !== null && ! $todayRecap->verified_by)
+                        <div class="shrink-0">
+                            <button type="button" onclick="openOpeningValidationModal()"
+                                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#005e6a] hover:bg-[#004a54] text-white transition-colors cursor-pointer">
+                                {{ $todayRecap->isOpeningVerified() ? 'Perbarui Validasi / Koreksi' : 'Validasi / Koreksi' }}
+                            </button>
+                        </div>
+                    @endif
+                </div>
+            </div>
+
             <!-- Tren 14 Hari & Layanan Teratas -->
             @php
                 $maxTrendProfit = max(1, (float) collect($trendDays ?? [])->max('net_profit'));
@@ -186,10 +238,79 @@
                     </div>
                 </div>
             </div>
+            @if($todayRecap && $todayRecap->opening_bni_balance !== null && ! $todayRecap->verified_by)
+                <div id="openingValidationModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div class="bg-ws-card dark:bg-ws-dark-card rounded-xl shadow-xl border border-ws-border dark:border-ws-dark-border w-full max-w-md p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-base font-bold text-[#111111] dark:text-[#F8EEE8]">Validasi &amp; Koreksi Kasir Awal</h3>
+                            <button type="button" onclick="closeOpeningValidationModal()" class="text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 text-lg leading-none cursor-pointer">&times;</button>
+                        </div>
+
+                        <form method="POST" action="{{ route('admin.eod.verify-opening', $todayRecap) }}" class="space-y-4">
+                            @csrf
+                            <div>
+                                <label for="val_opening_bni" class="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Saldo Awal Rekening BNI (Rp)</label>
+                                <input id="val_opening_bni" type="number" step="0.01" min="0" name="opening_bni_balance" required
+                                    value="{{ old('opening_bni_balance', (float) $todayRecap->opening_bni_balance) }}"
+                                    class="w-full rounded-lg border border-ws-border dark:border-ws-dark-border bg-white dark:bg-ws-dark-muted px-3 py-2 text-sm text-[#111111] dark:text-[#F8EEE8]">
+                            </div>
+                            <div>
+                                <label for="val_opening_cash" class="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Saldo Awal Kas Laci (Rp)</label>
+                                <input id="val_opening_cash" type="number" step="0.01" min="0" name="opening_cash_balance" required
+                                    value="{{ old('opening_cash_balance', (float) ($todayRecap->opening_cash_balance ?? 0)) }}"
+                                    class="w-full rounded-lg border border-ws-border dark:border-ws-dark-border bg-white dark:bg-ws-dark-muted px-3 py-2 text-sm text-[#111111] dark:text-[#F8EEE8]">
+                            </div>
+                            <div>
+                                <label for="val_opening_note" class="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Catatan Validasi Modal Awal (Opsional)</label>
+                                <input id="val_opening_note" type="text" maxlength="255" name="opening_verification_note"
+                                    value="{{ old('opening_verification_note', $todayRecap->opening_verification_note) }}"
+                                    placeholder="Misal: Nominal sesuai fisik laci"
+                                    class="w-full rounded-lg border border-ws-border dark:border-ws-dark-border bg-white dark:bg-ws-dark-muted px-3 py-2 text-sm text-[#111111] dark:text-[#F8EEE8]">
+                            </div>
+                            @if($openerAttendance)
+                                <div>
+                                    <label for="val_attendance_note" class="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                                        Catatan Guru Presensi Pembuka ({{ $openerAttendance->user?->full_name ?? 'Kasir' }} • {{ $openerAttendance->formattedCheckInTime() }})
+                                    </label>
+                                    <input id="val_attendance_note" type="text" maxlength="255" name="attendance_teacher_note"
+                                        value="{{ old('attendance_teacher_note', $openerAttendance->teacher_note) }}"
+                                        placeholder="Catatan kehadiran shift awal"
+                                        class="w-full rounded-lg border border-ws-border dark:border-ws-dark-border bg-white dark:bg-ws-dark-muted px-3 py-2 text-sm text-[#111111] dark:text-[#F8EEE8]">
+                                </div>
+                            @endif
+
+                            <div class="flex justify-end gap-2 pt-2">
+                                <button type="button" onclick="closeOpeningValidationModal()"
+                                    class="px-4 py-2 rounded-lg text-xs font-semibold border border-ws-border dark:border-ws-dark-border text-stone-600 dark:text-stone-300 hover:bg-ws-muted dark:hover:bg-ws-dark-muted cursor-pointer">
+                                    Batal
+                                </button>
+                                <button type="submit"
+                                    class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#005e6a] hover:bg-[#004a54] text-white cursor-pointer">
+                                    Simpan &amp; Validasi
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            @endif
 @endsection
 
 @push('scripts')
 <script>
+    function openOpeningValidationModal() {
+        const modal = document.getElementById('openingValidationModal');
+        if (modal) {
+            modal.classList.remove('hidden');
+        }
+    }
+
+    function closeOpeningValidationModal() {
+        const modal = document.getElementById('openingValidationModal');
+        if (modal) {
+            modal.classList.add('hidden');
+        }
+    }
+
     $(function () {
         window.initAdminDataTable('#dashboardRecentTable', {
             processing: true,

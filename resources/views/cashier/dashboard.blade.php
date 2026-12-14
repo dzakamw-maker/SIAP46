@@ -81,7 +81,16 @@
             </span>
         </div>
     </div>
-    <div class="flex items-center gap-2 text-xs">
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+        @if($openingBalance->isOpeningVerified())
+            <span title="{{ $openingBalance->opening_verification_note ?? '' }}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30">
+                Modal Awal Tervalidasi ({{ $openingBalance->openingVerifiedBy?->full_name ?? 'Admin' }})
+            </span>
+        @else
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
+                Menunggu Validasi Admin
+            </span>
+        @endif
         @if($openingBalance->is_closed && $openingBalance->needs_eod_update)
             <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
                 Perlu Update EOD
